@@ -38,5 +38,8 @@ describe('temporizadores', () => {
     expect(timerRemainingSeconds(running, afterEnd)).toBe(0)
     expect(formatCountdown(-3)).toBe('00:00')
     expect(formatCountdown(125)).toBe('02:05')
+    expect(formatCountdown(3599)).toBe('59:59')
+    expect(formatCountdown(3600)).toBe('1:00:00')
+    expect(formatCountdown(36_065)).toBe('10:01:05')
   })
 })

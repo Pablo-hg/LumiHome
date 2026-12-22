@@ -31,5 +31,7 @@ export function timerHasFinished(timer: Timer, now: Date) {
 
 export function formatCountdown(seconds: number) {
   const safeSeconds = Math.max(0, Math.floor(seconds))
-  return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`
+  const twoDigits = (value: number) => String(value).padStart(2, '0')
+  const hours = Math.floor(safeSeconds / 3600)
+  return `${hours ? `${hours}:` : ''}${twoDigits(Math.floor(safeSeconds / 60) % 60)}:${twoDigits(safeSeconds % 60)}`
 }

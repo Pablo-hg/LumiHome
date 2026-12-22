@@ -997,10 +997,6 @@
   .theme-option-check { position: absolute; right: 5px; top: 5px; }
 }
 
-@media (max-width: 720px) {
-  .tablet-shell[data-theme] .settings-header { background: color-mix(in srgb, var(--theme-surface-solid) 96%, transparent); border-color: var(--theme-border); box-shadow: var(--theme-shadow); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tablet-shell[data-theme] { transition: none; }
 }

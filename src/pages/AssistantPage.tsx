@@ -498,7 +498,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const summary = pending ? assistantCommandSummary(pending.plan.command, assistantLanguage, now) : null
 
   return <div hidden={!visible} className={`assistant-page fullscreen-page page-enter ${pending ? 'has-pending' : ''}`}>
-    <div className="assistant-chat-header" data-swipe-block>
+    <div className="assistant-chat-header">
       {!compact ? <PageHeader pageLabel="¿En qué te ayudo?" /> : null}
       <button type="button" className="assistant-new-chat" onClick={startNewChat} disabled={processing} title={tx('Nuevo chat')}><MessageSquarePlus size={18} aria-hidden="true" />{tx('Nuevo chat')}</button>
     </div>
@@ -546,11 +546,11 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       </section> : null}
     </div>
 
-    {!compact && messages.length <= 1 ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')} data-swipe-block>
+    {!compact && messages.length <= 1 ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')}>
       {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void submit(tx(suggestion))}>{tx(suggestion)}</button>)}
     </div> : null}
 
-    {written ? <form className="assistant-composer" data-swipe-block onSubmit={onSubmit}>
+    {written ? <form className="assistant-composer" onSubmit={onSubmit}>
       <div>
         <textarea id={inputId} aria-label={tx('Escribe o dicta una petición')} value={input} onChange={(event) => setInput(event.target.value)} placeholder={tx('Escribe o dicta una petición')} rows={2} disabled={!enabled || processing || pending !== null} />
         {voiceEnabled ? <button type="button" className={listening ? 'is-listening' : ''} onClick={() => void toggleListening()} disabled={!enabled || (processing && pending === null && !listening && !speaking)} aria-label={listening ? tx('Detener dictado') : tx('Iniciar dictado')}>{listening ? <MicOff size={21} /> : <Mic size={21} />}</button> : null}

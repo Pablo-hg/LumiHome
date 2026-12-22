@@ -72,6 +72,7 @@ describe('protección de gestos de navegación', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nueva nota' }))
     fireEvent.click(screen.getByRole('button', { name: /^Texto/ }))
     const editor = document.querySelector<HTMLTextAreaElement>('.note-editor textarea')!
+    fireEvent.change(editor, { target: { value: 'Texto que se está editando' } })
     editor.focus()
     fireEvent.touchStart(editor, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchEnd(editor, { touches: [], changedTouches: [touch(350, 200)] })
@@ -98,6 +99,101 @@ describe('protección de gestos de navegación', () => {
     fireEvent.touchStart(day, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchEnd(day, { touches: [], changedTouches: [touch(350, 200)] })
     expect(screen.getByText('Reloj', { selector: '.welcome' })).toBeVisible()
+  })
+
+  it.each([
+    ['un día del calendario', '.calendar-widget-month-grid > button'],
+    ['los próximos eventos', '.calendar-widget-agenda .calendar-event-line'],
+    ['el widget de Tiempo', '.responsive-weather-widget'],
+    ['el título de una nota', '.notes-widget-note-title'],
+    ['el texto de una nota', '.notes-widget-note-body'],
+  ])('en Inicio cambia de página al deslizar desde %s, y no al mover en vertical', (_name, selector) => {
+    const state = structuredClone(loadDashboardState())
+    state.preferences.showUpcomingCalendarHolidays = true
+    state.notes = [{ id: 'nota', type: 'text', title: 'Compra', content: 'Pan', drawing: [], drawingPosition: 'below', drawingVisible: true, color: 'violet', pinned: true, reminderAt: null, archived: false, createdAt: '2026-11-10T06:30:00Z', updatedAt: '2026-11-10T06:30:00Z' }]
+    window.localStorage.setItem(storageKey, JSON.stringify(state))
+    render(<App />)
+    const find = () => document.querySelector(selector)!
+    fireEvent.touchStart(find(), { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
+    fireEvent.touchMove(find(), { touches: [touch(500, 260)], changedTouches: [touch(500, 260)] })
+    fireEvent.touchEnd(find(), { touches: [], changedTouches: [touch(350, 265)] })
+    expect(screen.getByRole('button', { name: 'Ir a Inicio' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.touchStart(find(), { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
+    fireEvent.touchEnd(find(), { touches: [], changedTouches: [touch(350, 205)] })
+    expect(screen.getByRole('button', { name: 'Ir a Inicio' })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each(['.clock-style-preview', '.clock-style-option input'])('cambia de página al deslizar desde el estilo del reloj (%s) sin elegir otro', async selector => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Reloj' }))
+    const surface = document.querySelectorAll(selector)[1]
+    fireEvent.touchStart(surface, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
+    fireEvent.touchEnd(surface, { touches: [], changedTouches: [touch(350, 205)] })
+    expect(screen.getByRole('button', { name: 'Ir a Tiempo' })).toHaveAttribute('aria-current', 'page')
+    await act(() => new Promise(resolve => setTimeout(resolve, 5))) // El clic que sigue al gesto se ignora.
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Reloj' }))
+    expect(screen.getByRole('radio', { name: 'Digital clásico' })).toBeChecked()
+  })
+
+  it.each([
+    ['el campo de escribir', '.assistant-composer textarea'],
+    ['una sugerencia', '.assistant-suggestions button'],
+    ['Nuevo chat', '.assistant-new-chat'],
+  ])('en el Asistente cambia de página al deslizar desde %s, salvo si hay texto a medias', (_name, selector) => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Asistente' }))
+    const field = document.querySelector<HTMLTextAreaElement>('.assistant-composer textarea')!
+    const swipe = (element: Element) => {
+      fireEvent.touchStart(element, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
+      fireEvent.touchEnd(element, { touches: [], changedTouches: [touch(350, 205)] })
+    }
+    act(() => field.focus())
+    fireEvent.change(field, { target: { value: 'Crea una nota' } })
+    swipe(field)
+    expect(screen.getByRole('button', { name: 'Ir a Asistente' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.change(field, { target: { value: '' } })
+    swipe(document.querySelector(selector)!)
+    expect(screen.getByRole('button', { name: 'Ir a Calendario' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('no cambia de página al mover un control deslizante ni una zona con scroll lateral', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Ajustes' }))
+    const swipe = (element: Element) => {
+      fireEvent.touchStart(element, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
+      fireEvent.touchEnd(element, { touches: [], changedTouches: [touch(350, 205)] })
+    }
+    swipe(document.querySelector('input[type="range"]')!)
+    swipe(document.querySelector('.toggle')!)
+    const list = document.querySelector<HTMLElement>('.theme-grid, .settings-section')!
+    list.style.overflowX = 'auto'
+    Object.defineProperties(list, { scrollWidth: { configurable: true, value: 900 }, clientWidth: { configurable: true, value: 400 } })
+    swipe(list)
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeVisible()
+    list.style.overflowX = ''
+    swipe(list)
+    expect(screen.getByRole('button', { name: 'Ir a Inicio' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each(['Nueva alarma', 'Nuevo'])('descarta lo creado con «%s» si se cierra sin cambiar nada', name => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Reloj' }))
+    const rows = () => document.querySelectorAll('.alarm-row, .timer-row').length
+    const before = rows()
+    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
+    expect(rows()).toBe(before)
+    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hecho' }))
+    expect(rows()).toBe(before + 1)
+    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Médico' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
+    expect(rows()).toBe(before + 2)
+    // Reabrir una ya guardada y cerrarla con la X no la borra.
+    fireEvent.click(screen.getByText('Médico').closest('button')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
+    expect(rows()).toBe(before + 2)
   })
 
   it('mantiene la navegación al arrastrar con el botón principal del ratón', () => {
@@ -130,14 +226,18 @@ describe('protección de gestos de navegación', () => {
     expect(screen.getByRole('button', { name: destination })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('respeta los controles de Ajustes y su scroll vertical', () => {
+  it('respeta los controles de Ajustes y su scroll vertical', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Ajustes' }))
     const control = screen.getByRole('switch', { name: /Rotación automática/ })
     const checked = control.getAttribute('aria-checked')
     fireEvent.touchStart(control, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchEnd(control, { touches: [], changedTouches: [touch(350, 205)] })
-    expect(control).toHaveAttribute('aria-checked', checked)
+    // Deslizar desde la fila cambia de página, pero no acciona el interruptor.
+    expect(screen.getByRole('button', { name: 'Ir a Inicio' })).toHaveAttribute('aria-current', 'page')
+    await act(() => new Promise(resolve => setTimeout(resolve, 5)))
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Ajustes' }))
+    expect(screen.getByRole('switch', { name: /Rotación automática/ })).toHaveAttribute('aria-checked', checked)
     const heading = screen.getByRole('heading', { name: 'Sonido' })
     fireEvent.touchStart(heading, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchMove(heading, { touches: [touch(500, 250)], changedTouches: [touch(500, 250)] })

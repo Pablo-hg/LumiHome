@@ -1,3 +1,4 @@
+import { blocksPageSwipe, INTERACTIVE } from './pageSwipe'
 import { TimePicker, DateTimePicker } from './components/TimePicker'
 import { deliveredCalendarReminders } from './calendarReminderDelivery'
 import { calendarReminderKey, dueCalendarReminders } from './calendarReminderSchedule'
@@ -1011,20 +1012,15 @@ function App() {
       return
     }
     const target = event.target as HTMLElement
-    const swipeSurfaceButton = target.closest('[data-page-swipe-surface]') && target.closest('button')
-    const interactiveTarget = target.closest('button, a, input, textarea, select, [role="button"], [role="switch"], [role="slider"], [contenteditable]:not([contenteditable="false"])')
-    const gestureBlocked = interactionLocked
-      || target.closest('[data-swipe-block], .page-indicators, [role="dialog"], [role="alertdialog"]')
-      || (interactiveTarget && !swipeSurfaceButton)
-    if (gestureBlocked) {
+    if (interactionLocked || blocksPageSwipe(target, event.currentTarget, false)) {
       pointerStart.current = null
       return
     }
 
     pointerStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }
     // Capturing a button's pointer here retargets its click to the page.
-    // Swipe-surface buttons keep normal clicks until an actual drag starts.
-    if (!swipeSurfaceButton) event.currentTarget.setPointerCapture(event.pointerId)
+    // Controls keep normal clicks until an actual drag starts.
+    if (!target.closest(INTERACTIVE)) event.currentTarget.setPointerCapture(event.pointerId)
     registerInteraction()
   }
 
@@ -1091,12 +1087,7 @@ function App() {
       return
     }
     const target = event.target as HTMLElement
-    const swipeSurfaceButton = target.closest('[data-page-swipe-surface]') && target.closest('button')
-    const interactiveTarget = target.closest('button, a, input, textarea, select, [role="button"], [role="switch"], [role="slider"], [contenteditable]:not([contenteditable="false"])')
-    const gestureBlocked = interactionLocked
-      || target.closest('[data-swipe-block], .page-indicators, [role="dialog"], [role="alertdialog"]')
-      || (interactiveTarget && !swipeSurfaceButton)
-    if (gestureBlocked) {
+    if (interactionLocked || blocksPageSwipe(target, event.currentTarget, true)) {
       touchStart.current = null
       return
     }
@@ -1751,7 +1742,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
   const startWidgetHold = (widgetId: DashboardWidgetId, event: ReactPointerEvent<HTMLDivElement>) => {
     if (isEditing || event.button !== 0) return
     cancelWidgetHold()
-    if (event.isPrimary === false || (event.target as HTMLElement).closest('[data-swipe-block], input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
+    if (event.isPrimary === false || (event.target as HTMLElement).closest('[data-swipe-block], [data-hold-block], input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
     holdGesture.current = { widgetId, pointerId: event.pointerId, x: event.clientX, y: event.clientY }
     setHoldingWidgetId(widgetId)
     holdTimer.current = window.setTimeout(() => {
@@ -2115,7 +2106,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
           </button>
         })}</div>
       </section>
-      {selectedGroups.length > 0 ? <aside className="calendar-widget-agenda" aria-label={tx('Calendario')} tabIndex={0} data-swipe-block>
+      {selectedGroups.length > 0 ? <aside className="calendar-widget-agenda" aria-label={tx('Calendario')} tabIndex={0} data-hold-block>
         {selectedGroups.map(category => <section key={category} className={`calendar-widget-upcoming ${category === 'holiday' ? 'calendar-widget-holidays' : ''}`} aria-label={tx(CALENDAR_CATEGORY_LABELS[category])}>
           <p>{tx(CALENDAR_CATEGORY_LABELS[category])}</p>
           {upcomingGroups[category].slice(0, visibleAgendaCount).map(event => <button type="button" key={event.id} className={`calendar-event-line event-${event.color} kind-${event.type} ${category === 'holiday' ? 'is-holiday' : ''} ${nativeCalendarClass(event)}`} onPointerDown={pointerEvent => pointerEvent.stopPropagation()} onClick={() => onActivate(() => onOpenCalendar(event.date))}><i /><span className="calendar-event-copy"><b><CalendarEventTypeMark type={event.type} source={event.source} /><span>{event.title || tx('Evento')}</span></b><time>{formatCalendarEventTime(event, toLocalDateKey(now))}</time></span></button>)}
@@ -2136,8 +2127,10 @@ function isCalendarEventPast(event: CalendarEvent, now: Date) {
   return event.endTime <= currentTime
 }
 
+const formatCalendarShortDate = (date: string, todayKey?: string) => date === todayKey ? tx('Hoy') : new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`))
+
 function formatCalendarEventTime(event: CalendarEvent, todayKey?: string) {
-  const shortDate = (date: string) => date === todayKey ? tx('Hoy') : new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`))
+  const shortDate = (date: string) => formatCalendarShortDate(date, todayKey)
   if (event.date !== event.endDate) {
     const range = `${shortDate(event.date)} → ${shortDate(event.endDate)}`
     return event.allDay ? range : `${range} · ${event.startTime}–${event.endTime}`
@@ -2335,10 +2328,10 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
       <section className="calendar-month-panel">
         <header className="calendar-toolbar">
           <div><p className="eyebrow">{tx('Agenda unificada')}</p><h1>{formatCalendarMonth(visibleMonth)}</h1></div>
-          <div><button type="button" className="btn btn-primary primary-action" onClick={createEvent}><Plus size={18} />{tx('Nuevo')}</button><button type="button" className={`calendar-hide-completed ${hideCompletedTasks ? 'is-active' : ''}`} onClick={() => onHideCompletedTasksChange(!hideCompletedTasks)} aria-pressed={hideCompletedTasks}><EyeOff size={17} /><span>{tx('Ocultar finalizados')}</span></button><button type="button" onClick={() => changeMonth(-1)} aria-label={tx('Mes anterior')}><ChevronLeft size={20} /></button><button type="button" className="calendar-today-button" onClick={goToToday}>{tx('Hoy')}</button><button type="button" onClick={() => changeMonth(1)} aria-label={tx('Mes siguiente')}><ChevronRight size={20} /></button></div>
+          <div data-swipe-block><button type="button" className="btn btn-primary primary-action" onClick={createEvent}><Plus size={18} />{tx('Nuevo')}</button><button type="button" className={`calendar-hide-completed ${hideCompletedTasks ? 'is-active' : ''}`} onClick={() => onHideCompletedTasksChange(!hideCompletedTasks)} aria-pressed={hideCompletedTasks}><EyeOff size={17} /><span>{tx('Ocultar finalizados')}</span></button><button type="button" onClick={() => changeMonth(-1)} aria-label={tx('Mes anterior')}><ChevronLeft size={20} /></button><button type="button" className="calendar-today-button" onClick={goToToday}>{tx('Hoy')}</button><button type="button" onClick={() => changeMonth(1)} aria-label={tx('Mes siguiente')}><ChevronRight size={20} /></button></div>
         </header>
         <div className="calendar-weekdays">{Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(activeLocale(), { weekday: 'short' }).format(new Date(2026, 0, 5 + index)).replace('.', '')).map((day) => <span key={day}>{day}</span>)}</div>
-        <div className="calendar-month-grid" data-page-swipe-surface>{monthCells.map((day, index) => {
+        <div className="calendar-month-grid">{monthCells.map((day, index) => {
           if (!day) return <span key={`empty-${index}`} className="calendar-empty-day" />
           const key = toLocalDateKey(day)
           const dayEvents = visibleEvents.flatMap((event) => {
@@ -2358,7 +2351,7 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
             const eventMonthKey = event.date.slice(0, 7)
             const previousMonthKey = index === 0 ? currentMonthKey : upcomingGroups[category][index - 1].date.slice(0, 7)
             const showMonthSeparator = eventMonthKey !== previousMonthKey
-            return <Fragment key={event.id}>{showMonthSeparator ? <div className="calendar-upcoming-month"><span>{formatCalendarMonth(new Date(`${eventMonthKey}-01T12:00:00`))}</span></div> : null}<button type="button" disabled={event.source === 'native'} className={`calendar-upcoming-event event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''}`} onClick={() => openEditor(event.id)}><i /><span><strong><CalendarEventTypeMark type={event.type} source={event.source} />{event.title || tx('Evento')}{event.recurrence !== 'none' ? <RotateCw className="calendar-recurrence-mark" size={12} /> : null}</strong><small>{event.source === 'native' ? event.notes : event.completed ? tx('Completada · {{time}}', { time: formatCalendarEventTime(event, todayKey) }) : formatCalendarEventTime(event, todayKey)}</small></span>{event.source !== 'native' ? <ChevronRight size={17} /> : null}</button></Fragment>
+            return <Fragment key={event.id}>{showMonthSeparator ? <div className="calendar-upcoming-month"><span>{formatCalendarMonth(new Date(`${eventMonthKey}-01T12:00:00`))}</span></div> : null}<button type="button" disabled={event.source === 'native'} className={`calendar-upcoming-event event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''}`} onClick={() => openEditor(event.id)}><i /><span><strong><CalendarEventTypeMark type={event.type} source={event.source} />{event.title || tx('Evento')}{event.recurrence !== 'none' ? <RotateCw className="calendar-recurrence-mark" size={12} /> : null}</strong><small>{event.source === 'native' ? [formatCalendarShortDate(event.date, todayKey), event.notes].filter(Boolean).join(' · ') : event.completed ? tx('Completada · {{time}}', { time: formatCalendarEventTime(event, todayKey) }) : formatCalendarEventTime(event, todayKey)}</small></span>{event.source !== 'native' ? <ChevronRight size={17} /> : null}</button></Fragment>
           })}</div>
           </section>)}
         </aside>
@@ -2615,7 +2608,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
   return (
     <div className="fullscreen-page weather-page page-enter">
       <PageHeader pageLabel="Tiempo" />
-      <section className="weather-location-manager" data-swipe-block>
+      <section className="weather-location-manager">
         <div className="weather-location-toolbar">
           {locations.length > 3 && selectedLocation ? <div className="weather-location-selector">
             <MapPin size={16} />
@@ -2669,14 +2662,14 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
         <section className="weather-hours-panel" aria-label={tx('Previsión por horas')}>
           <div className="forecast-heading"><span>{tx('Próximas horas')}</span><small aria-label={tx('Temperatura y lluvia')}>{formatWeatherHour(hourlyForecast[0]?.time ?? '')} – {formatWeatherHour(hourlyForecast.at(-1)?.time ?? '')}</small></div>
           <WeatherTemperatureTrend hours={hourlyForecast} />
-          <div className="hourly-forecast" data-swipe-block>
+          <div className="hourly-forecast">
             {hourlyForecast.map((hour) => <div key={hour.time}><span>{formatWeatherHour(hour.time)}</span><WeatherIcon code={hour.weatherCode} isDay={isWeatherHourDay(hour, forecast)} size={25} /><strong>{Math.round(hour.temperature)}°</strong><small>{tx('{{value}}% lluvia', { value: Math.round(hour.precipitationProbability) })}</small></div>)}
           </div>
         </section>
         </div>
         <section className="weather-forecast-panel">
           <div className="forecast-heading"><span>{tx('Próximos días')}</span><small>{tx('Máx. / mín.')}</small></div>
-          <div className="daily-forecast" data-swipe-block>
+          <div className="daily-forecast">
             {forecast.daily.map((day, index) => <div key={day.date} className="daily-forecast-row"><span className="daily-icon"><WeatherIcon code={day.weatherCode} size={25} /></span><span className="daily-copy"><strong>{index === 0 ? tx('Hoy') : formatWeatherDay(day.date)}</strong><small>{weatherDescription(day.weatherCode)} · {tx('{{value}}% lluvia', { value: Math.round(day.precipitationProbability) })}</small></span><strong>{Math.round(day.temperatureMax)}° / {Math.round(day.temperatureMin)}°</strong></div>)}
           </div>
           <p className="weather-source-note">{tx('Datos meteorológicos de Open‑Meteo · Actualizado a las {{time}}', { time: new Intl.DateTimeFormat(activeLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(forecast.fetchedAt)) })}</p>
@@ -2725,6 +2718,8 @@ function ClockPage({
 }) {
   const [editingAlarmId, setEditingAlarmId] = useState<string | null>(null)
   const [editingTimerId, setEditingTimerId] = useState<string | null>(null)
+  // Lo recién creado y cerrado con la X sin cambiar nada se descarta, para no dejar una alarma que nadie ha pedido.
+  const createdId = useRef<string | null>(null)
   const [utilityMode, setUtilityMode] = useState<'timers' | 'stopwatch'>('timers')
   const [alarmSounds, setAlarmSounds] = useState<DeviceAlarmSound[]>([DEFAULT_ALARM_SOUND])
   const editingAlarm = alarms.find((alarm) => alarm.id === editingAlarmId)
@@ -2742,19 +2737,25 @@ function ClockPage({
   }, [])
 
   const closeAlarmEditor = () => {
+    createdId.current = null
     void stopAlarmSoundPreview()
     setEditingAlarmId(null)
   }
 
   const closeTimerEditor = () => {
+    createdId.current = null
     void stopAlarmSoundPreview()
     setEditingTimerId(null)
   }
 
-  const createAndEditAlarm = () => setEditingAlarmId(onCreateAlarm())
+  const createAndEditAlarm = () => {
+    createdId.current = onCreateAlarm()
+    setEditingAlarmId(createdId.current)
+  }
   const createAndEditTimer = () => {
     setUtilityMode('timers')
-    setEditingTimerId(onCreateTimer())
+    createdId.current = onCreateTimer()
+    setEditingTimerId(createdId.current)
   }
 
   return (
@@ -2782,8 +2783,8 @@ function ClockPage({
         </div>
         <ClockStylePicker value={clockWidgetStyle} onChange={onClockWidgetStyleChange} />
       </div>
-      {editingAlarm ? <AlarmEditor alarm={editingAlarm} sounds={alarmSounds} onUpdate={onUpdateAlarm} onDelete={() => { onDeleteAlarm(editingAlarm.id); closeAlarmEditor() }} onClose={closeAlarmEditor} onPreviewNotification={onPreviewNotification} /> : null}
-      {editingTimer ? <TimerEditor timer={editingTimer} sounds={alarmSounds} onUpdate={onUpdateTimer} onDelete={() => { onDeleteTimer(editingTimer.id); closeTimerEditor() }} onClose={closeTimerEditor} onPreviewNotification={onPreviewNotification} /> : null}
+      {editingAlarm ? <AlarmEditor alarm={editingAlarm} sounds={alarmSounds} onUpdate={(id, patch) => { createdId.current = null; onUpdateAlarm(id, patch) }} onDelete={() => { onDeleteAlarm(editingAlarm.id); closeAlarmEditor() }} onDismiss={() => { if (createdId.current === editingAlarm.id) onDeleteAlarm(editingAlarm.id); closeAlarmEditor() }} onClose={closeAlarmEditor} onPreviewNotification={onPreviewNotification} /> : null}
+      {editingTimer ? <TimerEditor timer={editingTimer} sounds={alarmSounds} onUpdate={(id, patch) => { createdId.current = null; onUpdateTimer(id, patch) }} onDelete={() => { onDeleteTimer(editingTimer.id); closeTimerEditor() }} onDismiss={() => { if (createdId.current === editingTimer.id) onDeleteTimer(editingTimer.id); closeTimerEditor() }} onClose={closeTimerEditor} onPreviewNotification={onPreviewNotification} /> : null}
     </div>
   )
 }
@@ -2798,15 +2799,20 @@ const ALARM_WEEKDAYS: { value: AlarmWeekday; short: string; label: string }[] = 
   { value: 1, short: 'D', label: 'Domingo' },
 ]
 
+// En español, X para miércoles: dos «M» seguidas no se distinguen.
+function alarmWeekdayInitial(day: typeof ALARM_WEEKDAYS[number]) {
+  return activeLocale().startsWith('es') ? day.short : tx(day.label as import('./i18n/translations').TranslationKey).slice(0, 1)
+}
+
 function formatAlarmWeekdays(days: AlarmWeekday[]) {
   if (days.length === 7) return tx('Todos los días')
   if (days.length === 5 && [2, 3, 4, 5, 6].every((day) => days.includes(day as AlarmWeekday))) return tx('Entre semana')
   if (days.length === 2 && days.includes(1) && days.includes(7)) return tx('Fin de semana')
-  return ALARM_WEEKDAYS.filter((day) => days.includes(day.value)).map((day) => tx(day.label as import('./i18n/translations').TranslationKey).slice(0, 1)).join(', ')
+  return ALARM_WEEKDAYS.filter((day) => days.includes(day.value)).map((day) => alarmWeekdayInitial(day)).join(', ')
 }
 
 
-function AlarmEditor({ alarm, sounds, onUpdate, onDelete, onClose, onPreviewNotification }: { alarm: Alarm; sounds: DeviceAlarmSound[]; onUpdate: (alarmId: string, patch: Partial<Pick<Alarm, 'label' | 'time' | 'enabled' | 'weekdays' | 'soundName' | 'soundUri'>>) => void; onDelete: () => void; onClose: () => void; onPreviewNotification: (title: string, body: string) => void }) {
+function AlarmEditor({ alarm, sounds, onUpdate, onDelete, onDismiss, onClose, onPreviewNotification }: { alarm: Alarm; sounds: DeviceAlarmSound[]; onUpdate: (alarmId: string, patch: Partial<Pick<Alarm, 'label' | 'time' | 'enabled' | 'weekdays' | 'soundName' | 'soundUri'>>) => void; onDelete: () => void; onDismiss: () => void; onClose: () => void; onPreviewNotification: (title: string, body: string) => void }) {
   const toggleWeekday = (weekday: AlarmWeekday) => {
     const isSelected = alarm.weekdays.includes(weekday)
     if (isSelected && alarm.weekdays.length === 1) return
@@ -2824,11 +2830,11 @@ function AlarmEditor({ alarm, sounds, onUpdate, onDelete, onClose, onPreviewNoti
 
   return <div className="alarm-editor-backdrop" role="presentation" data-swipe-block>
     <section className="alarm-editor" role="dialog" aria-modal="true" aria-labelledby="alarm-editor-title">
-      <div className="alarm-editor-header"><div><p className="eyebrow">{tx('Configurar alarma')}</p><h2 id="alarm-editor-title">{alarm.label || tx('Alarma')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar configuración')}><X size={21} /></button></div>
+      <div className="alarm-editor-header"><div><p className="eyebrow">{tx('Configurar alarma')}</p><h2 id="alarm-editor-title">{alarm.label || tx('Alarma')}</h2></div><button type="button" className="editor-close" onClick={onDismiss} aria-label={tx('Cerrar configuración')}><X size={21} /></button></div>
       <div className="alarm-editor-grid">
         <TimePicker label={tx('Hora')} value={alarm.time} onChange={(time) => onUpdate(alarm.id, { time })} />
         <label className="alarm-name-field"><span>{tx('Nombre')}</span><input value={alarm.label} maxLength={60} onChange={(event) => onUpdate(alarm.id, { label: event.target.value })} /></label>
-        <fieldset className="weekday-picker"><legend>{tx('Repetir')}</legend><div>{ALARM_WEEKDAYS.map((weekday) => <button key={weekday.value} type="button" className={alarm.weekdays.includes(weekday.value) ? 'is-selected' : ''} onClick={() => toggleWeekday(weekday.value)} aria-pressed={alarm.weekdays.includes(weekday.value)} aria-label={tx(weekday.label as import('./i18n/translations').TranslationKey)}>{tx(weekday.label as import('./i18n/translations').TranslationKey).slice(0, 1)}</button>)}</div></fieldset>
+        <fieldset className="weekday-picker"><legend>{tx('Repetir')}</legend><div>{ALARM_WEEKDAYS.map((weekday) => <button key={weekday.value} type="button" className={alarm.weekdays.includes(weekday.value) ? 'is-selected' : ''} onClick={() => toggleWeekday(weekday.value)} aria-pressed={alarm.weekdays.includes(weekday.value)} aria-label={tx(weekday.label as import('./i18n/translations').TranslationKey)}>{alarmWeekdayInitial(weekday)}</button>)}</div></fieldset>
         <div className="alarm-sound-field"><label><span>{tx('Sonido')}</span><select value={alarm.soundUri ?? ''} onChange={(event) => { const sound = sounds.find((item) => item.uri === event.target.value) ?? DEFAULT_ALARM_SOUND; onUpdate(alarm.id, { soundName: sound.name, soundUri: sound.uri || null }) }}>{sounds.map((sound) => <option key={sound.uri || 'default'} value={sound.uri}>{sound.name === 'Sonido predeterminado' ? tx('Sonido predeterminado') : sound.name}</option>)}</select></label><button type="button" className="sound-preview" onClick={previewSound}><Volume2 size={18} />{tx('Probar')}</button></div>
       </div>
       <div className="alarm-editor-footer"><button type="button" className="text-action danger alarm-delete" onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button><label className="alarm-enabled"><span>{tx('Alarma activa')}</span><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-checked={alarm.enabled} onClick={() => onUpdate(alarm.id, { enabled: !alarm.enabled })}><span /></button></label><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></div>
@@ -2836,7 +2842,7 @@ function AlarmEditor({ alarm, sounds, onUpdate, onDelete, onClose, onPreviewNoti
   </div>
 }
 
-function TimerEditor({ timer, sounds, onUpdate, onDelete, onClose, onPreviewNotification }: { timer: Timer; sounds: DeviceAlarmSound[]; onUpdate: (timerId: string, patch: TimerPatch) => void; onDelete: () => void; onClose: () => void; onPreviewNotification: (title: string, body: string) => void }) {
+function TimerEditor({ timer, sounds, onUpdate, onDelete, onDismiss, onClose, onPreviewNotification }: { timer: Timer; sounds: DeviceAlarmSound[]; onUpdate: (timerId: string, patch: TimerPatch) => void; onDelete: () => void; onDismiss: () => void; onClose: () => void; onPreviewNotification: (title: string, body: string) => void }) {
   const previewSound = async () => {
     try {
       const playedNatively = await previewAlarmSound(timer.soundUri)
@@ -2852,7 +2858,7 @@ function TimerEditor({ timer, sounds, onUpdate, onDelete, onClose, onPreviewNoti
   }
   return <div className="alarm-editor-backdrop" role="presentation" data-swipe-block>
     <section className="alarm-editor timer-editor" role="dialog" aria-modal="true" aria-labelledby="timer-editor-title">
-      <div className="alarm-editor-header"><div><p className="eyebrow">{tx('Configurar temporizador')}</p><h2 id="timer-editor-title">{timer.label}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar configuración')}><X size={21} /></button></div>
+      <div className="alarm-editor-header"><div><p className="eyebrow">{tx('Configurar temporizador')}</p><h2 id="timer-editor-title">{timer.label}</h2></div><button type="button" className="editor-close" onClick={onDismiss} aria-label={tx('Cerrar configuración')}><X size={21} /></button></div>
       <label className="timer-name-field"><span>{tx('Nombre')}</span><input value={timer.label} maxLength={60} onChange={(event) => onUpdate(timer.id, { label: event.target.value })} /></label>
       <fieldset className="timer-presets"><legend>{tx('Duración rápida')}</legend><div>{[1, 5, 10, 15].map((minutes) => <button key={minutes} type="button" className={timer.durationSeconds === minutes * 60 ? 'is-selected' : ''} onClick={() => setMinutes(minutes)}>{minutes} {tx('min')}</button>)}</div></fieldset>
       <label className="custom-duration"><span>{tx('Otra duración')}</span><span><input type="number" inputMode="numeric" min="1" max="1440" value={Math.max(1, Math.round(timer.durationSeconds / 60))} onChange={(event) => setMinutes(Number(event.target.value))} /> {tx('minutos')}</span></label>

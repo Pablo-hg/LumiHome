@@ -36,6 +36,9 @@ let online = false
 let photoUrls = []
 let feedbackReports = []
 let sendingFeedback = false
+let uploadingPhotos = false
+let uploadedPhotos = new WeakSet()
+let renderedLanguage = null
 const feedbackCheckedAt = new Map()
 const FEEDBACK_FINAL_STATUSES = new Set(['implemented', 'closed'])
 
@@ -597,11 +600,11 @@ function renderPhotos() {
   return html
 }
 
-// Formularios para añadir algo: si la tablet cambia mientras se rellenan, se conservan tal cual.
-function findDraftForm() {
-  return ['note-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form']
+// Si la tablet cambia mientras se rellenan estos formularios, se conservan tal cual.
+function findDraftForms() {
+  return ['note-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form', 'night-settings-form']
     .map((id) => document.getElementById(id))
-    .find((form) => form && [...form.elements].some((field) => 'defaultValue' in field && field.value !== field.defaultValue))
+    .filter((form) => form && [...form.elements].some((field) => field.type === 'checkbox' ? field.checked !== field.defaultChecked : 'defaultValue' in field && field.value !== field.defaultValue))
 }
 
 function render() {
@@ -616,14 +619,14 @@ function render() {
   photoUrls.forEach((url) => URL.revokeObjectURL(url))
   photoUrls = []
   const views = { overview: renderOverview, notes: renderNotes, calendar: renderCalendar, clock: renderClock, weather: renderWeather, photos: renderPhotos, layout: renderLayout, settings: renderSettings, feedback: renderFeedback }
-  const draft = findDraftForm()
-  const focused = draft?.contains(document.activeElement) ? document.activeElement : null
+  const drafts = renderedLanguage === language() ? findDraftForms() : []
+  const focused = document.activeElement
+  renderedLanguage = language()
   editorContent.innerHTML = (views[activeTab] ?? views.overview)()
-  const fresh = draft && document.getElementById(draft.id)
-  if (fresh && fresh.textContent === draft.textContent) {
-    fresh.replaceWith(draft)
-    focused?.focus({ preventScroll: true })
-  }
+  drafts.forEach((draft) => {
+    document.getElementById(draft.id)?.replaceWith(draft)
+    if (draft.isConnected && draft.contains(focused)) focused.focus({ preventScroll: true })
+  })
   setConnection(online, tr(online ? 'Sincronización activa' : 'Sin conexión'))
 }
 
@@ -691,11 +694,23 @@ async function handleSubmit(event) {
     if (!dashboard.selectedWeatherLocationId) dashboard.selectedWeatherLocationId = location.id
     await saveState(tr('Ubicación añadida'), dashboard, form)
   } else if (form.id === 'photo-form') {
+    if (uploadingPhotos) return
     const files = [...form.querySelector('[name="photos"]').files]
-    for (const file of files) {
-      toast(tr('Subiendo {{name}}…', { name: file.name }))
-      await api('/api/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
+    const submit = form.querySelector('[type=submit]')
+    uploadingPhotos = true
+    submit.disabled = true
+    try {
+      for (const file of files) {
+        if (uploadedPhotos.has(file)) continue // Ya se subió antes de que fallara otra.
+        toast(tr('Subiendo {{name}}…', { name: file.name }))
+        await api('/api/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
+        uploadedPhotos.add(file)
+      }
+    } finally {
+      uploadingPhotos = false
+      submit.disabled = false
     }
+    uploadedPhotos = new WeakSet()
     form.reset()
     await loadState(true)
     toast(files.length === 1 ? tr('Foto guardada en la tablet') : tr('{{count}} fotos guardadas en la tablet', { count: files.length }))
@@ -711,7 +726,7 @@ async function handleSubmit(event) {
       nightAlarmVolume: clampNumber(form.elements.nightAlarmVolume.value, 0, 100, 30),
       nightMediaVolume: clampNumber(form.elements.nightMediaVolume.value, 0, 100, 12),
     })
-    await saveState(tr('Modo nocturno actualizado en la tablet'))
+    await saveState(tr('Modo nocturno actualizado en la tablet'), dashboard, form)
   } else if (form.id === 'feedback-form') {
     if (sendingFeedback) return
     const payload = {
@@ -921,7 +936,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=17').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=18').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))

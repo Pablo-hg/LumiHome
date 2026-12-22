@@ -5225,7 +5225,7 @@
   padding: 14px 4px;
 }
 .settings-select-row select {
-  appearance: none;
+  appearance: auto;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 10px;
@@ -5293,7 +5293,7 @@
   font-variant-numeric: tabular-nums;
 }
 .settings-range-content input[type="range"] {
-  accent-color: #7597ff;
+  accent-color: var(--ui-action);
   cursor: pointer;
   margin: 0;
   width: 100%;
@@ -5320,7 +5320,7 @@
   cursor: default;
 }
 .timeout-select-row select {
-  appearance: none;
+  appearance: auto;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
@@ -6297,15 +6297,7 @@
   }
   .settings-header {
     align-items: center;
-    background: rgba(18, 31, 58, 0.97);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 24px;
-    box-shadow: 0 14px 30px rgba(5, 13, 30, 0.34);
     margin: 2px 0 26px;
-    padding: 18px 20px;
-    position: sticky;
-    top: 2px;
-    z-index: 5;
   }
   .settings-header h1 {
     font-size: clamp(2.1rem, 9vw, 3rem);
@@ -8415,14 +8407,6 @@
     flex: 1 1 auto;
     justify-content: center;
   }
-  .assistant-suggestions {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 3px;
-  }
-  .assistant-suggestions button {
-    flex: 0 0 auto;
-  }
 }
 .notification-permission-row {
   cursor: default;
@@ -9687,6 +9671,8 @@
 
 /* Dates start with a capital, but Spanish keeps «de» and the month in lower case. */
 .dashboard-empty-state > span::first-letter,
+.widget-subtitle::first-letter,
+.daily-copy > strong::first-letter,
 .date::first-letter,
 .focus-clock p::first-letter,
 .clock-details > strong::first-letter,

@@ -1,22 +1,21 @@
 import { AssistantTimeRequired, InvalidAssistantCommandError, type AssistantRequest, type AssistantProposal, type AssistantTimeContext } from './contracts'
 import { addDaysToDateKey } from '../calendarRecurrence'
 import { txFor, type SupportedLanguage } from '../i18n'
+import { parseSpokenTime, spokenHourIn24h, SPOKEN_HOURS as HOURS, type SpokenHalf } from './spokenText'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[.!?]$/g, '')
-const HOURS: Record<string, number> = { cero: 0, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiuna: 21, veintidos: 22, veintitres: 23 }
 
 function proposalForTime(text: string, context: AssistantTimeContext, language: SupportedLanguage): AssistantProposal {
   const tx = (key: Parameters<typeof txFor>[1]) => txFor(language, key)
   const value = normalize(text)
   const halfOnly = /^(?:(?:de|por) la\s+)?(manana|tarde|noche)$/.exec(value)
-  const match = /^(?:a las?\s+)?(\d{1,2}|[a-z]+)(?::(\d{2})|\s+y\s+(media|cuarto))?(?:\s+(?:de|por) la\s+(manana|tarde|noche))?$/.exec(value)
-  const half = halfOnly?.[1] ?? match?.[4]
-  let hour = halfOnly && context.hour !== undefined ? context.hour : match ? /^\d+$/.test(match[1]) ? Number(match[1]) : HOURS[match[1]] : undefined
-  const minute = halfOnly ? context.minute ?? 0 : Number(match?.[2] ?? (match?.[3] === 'media' ? 30 : match?.[3] === 'cuarto' ? 15 : 0))
+  const spoken = halfOnly ? null : parseSpokenTime(value.replace(/\s+/g, ' '))
+  const half = (halfOnly?.[1] as SpokenHalf | undefined) ?? spoken?.half
+  let hour = halfOnly ? context.hour : spoken?.hour
+  const minute = halfOnly ? context.minute ?? 0 : spoken?.minute ?? 0
   if (hour === undefined || hour > 23 || minute > 59 || (half && (hour < 1 || hour > 12))) throw new AssistantTimeRequired(tx('¿A qué hora? Indica también si es por la mañana o por la tarde, o di cancelar.'), context)
-  if (!half && hour >= 1 && hour <= 12 && !match?.[1].startsWith('0')) throw new AssistantTimeRequired(tx('¿Por la mañana o por la tarde? También puedes indicar la hora en formato de 24 horas.'), { ...context, hour, minute })
-  if (half === 'tarde') hour = hour % 12 + 12
-  if (half === 'noche') hour = hour === 12 ? 0 : hour <= 5 ? hour : hour + 12
+  if (!half && hour >= 1 && hour <= 12 && !spoken?.explicit24h) throw new AssistantTimeRequired(tx('¿Por la mañana o por la tarde? También puedes indicar la hora en formato de 24 horas.'), { ...context, hour, minute })
+  hour = spokenHourIn24h(hour, half)
   return { command: { type: 'create_task_reminder', args: { title: context.title, date: context.date, timeZone: context.timeZone, time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` } }, explanation: tx('Preparar una tarea local con aviso. No se guardará hasta confirmarla.') }
 }
 

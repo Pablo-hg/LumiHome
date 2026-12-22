@@ -1,4 +1,12 @@
 const english = {
+  'Todavía no puedo cambiar ni quitar alarmas. Puedes hacerlo en Reloj.': 'I cannot change or remove alarms yet. You can do it in Clock.',
+  'Todavía no puedo buscar un cumpleaños por nombre. Pregunta por un mes, por ejemplo: «¿Qué cumpleaños hay en enero?».': 'I cannot look up a birthday by name yet. Ask about a month instead.',
+  'Indica la hora y, si quieres, los días. Ejemplo: «Pon una alarma a las 7:30 de lunes a viernes».': 'Give the time and, optionally, the days. Example: “Set an alarm at 7:30 on weekdays”.',
+  'Preparar una alarma. No se guardará hasta que la confirmes.': 'Prepare an alarm. It will not be saved until you confirm it.',
+  'Alarma creada a las {{time}}: {{days}}.': 'Alarm created at {{time}}: {{days}}.',
+  'Crear alarma': 'Create alarm',
+  'Días: {{value}}': 'Days: {{value}}',
+  'Voy a apuntar {{title}} para {{date}} a las {{time}} y te avisaré {{duration}} antes. ¿Te parece bien o lo modificamos?': 'I will put {{title}} down for {{date}} at {{time}} and remind you {{duration}} before. Does that sound good, or shall we change it?',
   'El fin del evento debe ser posterior al inicio.': 'The event must end after it starts.',
   'Guardar': 'Save',
   'Google y Outlook se consultan aquí. Para editarlos, utiliza su calendario de origen.': 'View Google and Outlook here. To edit them, use their original calendar.',

@@ -18,7 +18,7 @@ La fase 2A incluye:
 - validación en el navegador y de nuevo en el servidor Android;
 - cola persistente `feedback_reports` en SQLite;
 - versión, modelo de tablet, fecha y móvil autorizado añadidos por Android;
-- seguimiento visible limitado a `sent`, `seen`, `in_progress` e `implemented`;
+- seguimiento visible limitado a `sent`, `seen`, `in_progress`, `implemented` y `closed`, consultado al abrir la pestaña y con el botón **Actualizar estado**;
 - historial separado por móvil;
 - cliente Android para un relay configurable exclusivamente mediante HTTPS;
 - relay Cloudflare Worker en `feedback-relay/`, con autenticación, validación, límite de frecuencia y deduplicación;
@@ -93,7 +93,8 @@ El relay debe crear el Issue con la etiqueta `feedback-movil`. GitHub Issues es 
 - Issue creado: `sent` (**Enviado**);
 - etiqueta `visto`: `seen` (**Visto**);
 - etiqueta `en-desarrollo`: `in_progress` (**En desarrollo**);
-- Issue cerrado con la etiqueta `implementado`: `implemented` (**Implementado**).
+- etiqueta `implementado` o `instalado`, esté abierto o cerrado: `implemented` (**Implementado**);
+- Issue cerrado sin esas etiquetas: `closed` (**Cerrado**). Las versiones hasta la 0.6.1 lo muestran como enviado.
 
 `pending` y `failed` son condiciones internas de transporte anteriores a la creación del Issue, no estados del ticket mostrados en la línea de progreso. Una respuesta inválida o un error de red habilita **Reintentar envío**.
 
@@ -104,6 +105,7 @@ El relay debe crear el Issue con la etiqueta `feedback-movil`. GitHub Issues es 
 - El endpoint solo se admite por HTTPS.
 - El token del relay tiene permisos mínimos y está limitado al repositorio de feedback.
 - El cliente no puede modificar código, crear Releases ni administrar el repositorio.
+- El repositorio es público: cualquiera puede leer lo que se envía, y el formulario lo advierte.
 - No se envían notas, fotografías, calendario u otros datos personales automáticamente.
 - El formulario exige confirmar que el texto se ha revisado antes de guardarlo.
 - El número de serie no se recopila.

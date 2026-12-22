@@ -93,14 +93,17 @@ async function readStatus(env, report) {
 
 function issueResponse(issue) {
   const labels = issue.labels.map((label) => typeof label === 'string' ? label : label.name).filter(Boolean)
-  const status = issue.state === 'closed' && labels.includes('implementado')
-    ? 'implemented'
-    : labels.includes('en-desarrollo')
-      ? 'in_progress'
-      : labels.includes('visto')
-        ? 'seen'
-        : 'sent'
-  return json({ issueNumber: issue.number, issueUrl: issue.html_url, status })
+  return json({ issueNumber: issue.number, issueUrl: issue.html_url, status: issueStatus(issue.state, labels) })
+}
+
+// Las etiquetas mandan sobre abierto/cerrado: la publicación pone «implementado» sin cerrar
+// el Issue y «instalado» sustituye a «implementado» cuando la versión llega a la tablet.
+// Las versiones anteriores de la app muestran «closed» como enviado.
+function issueStatus(state, labels) {
+  if (labels.includes('implementado') || labels.includes('instalado')) return 'implemented'
+  if (state === 'closed') return 'closed'
+  if (labels.includes('en-desarrollo')) return 'in_progress'
+  return labels.includes('visto') ? 'seen' : 'sent'
 }
 
 function issueBody(report) {

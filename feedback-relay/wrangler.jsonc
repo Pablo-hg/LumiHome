@@ -3,6 +3,7 @@
   "name": "pablo-tablet-feedback",
   "main": "worker.js",
   "compatibility_date": "2026-10-05",
+  "preview_urls": false,
   "vars": {
     "GITHUB_OWNER": "Pablo-hg",
     "GITHUB_REPO": "Pablo-Tablet"

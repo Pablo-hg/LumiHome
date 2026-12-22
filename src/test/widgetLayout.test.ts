@@ -58,4 +58,10 @@ describe('layouts de widgets', () => {
     expect(overlaps(placed[0].layout, placed[1].layout)).toBe(false)
     expect(restored.find(widget => widget.id === 'clock')?.layouts[orientation]).toEqual(placed.find(widget => widget.id === 'clock')?.layout)
   })
+
+  it('llena la pantalla horizontal en una instalación nueva, sin huecos', () => {
+    const placed = placeWidgets(readWidgets(undefined), 'landscape')
+    const area = placed.reduce((total, { layout }) => total + layout.width * layout.height, 0)
+    expect(area).toBe(DASHBOARD_COLUMNS.landscape * DASHBOARD_ROWS.landscape)
+  })
 })

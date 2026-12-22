@@ -3210,9 +3210,6 @@
 .widget-size-2x2 .responsive-calendar-widget .calendar-widget-body {
   grid-template-columns: minmax(0, 1.25fr) minmax(150px, 0.75fr);
 }
-.widget-size-2x2 .calendar-event-line time {
-  display: none;
-}
 .widget-size-2x1 .responsive-calendar-widget,
 .widget-size-3x1 .responsive-calendar-widget,
 .widget-size-4x1 .responsive-calendar-widget {
@@ -5350,11 +5347,6 @@
   display: grid;
   gap: 10px;
 }
-.app-update-heading {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
 .app-update-card {
   align-items: center;
   background: rgba(255, 255, 255, 0.055);
@@ -5372,29 +5364,52 @@
   background: rgba(4, 10, 24, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 13px;
-  color: var(--ui-text-muted);
-  font-size: 0.78rem;
-  padding: 10px 12px;
+  color: var(--ui-text);
+  font-size: 0.94rem;
+  padding: 4px 16px;
+}
+.app-update-notes[open] {
+  padding-bottom: 16px;
 }
 .app-update-notes summary {
+  align-content: center;
   color: var(--ui-text);
   cursor: pointer;
   font-weight: 750;
+  min-height: 44px;
 }
 .app-update-notes p {
   line-height: 1.5;
-  margin: 8px 0 0;
-  max-height: 120px;
-  overflow-y: auto;
-  white-space: pre-wrap;
+  margin: 0;
+}
+.app-update-notes-body {
+  display: grid;
+  gap: 12px;
+}
+.app-update-notes-body h3 {
+  font-size: 1rem;
+  font-weight: 750;
+  margin: 4px 0 0;
+}
+.app-update-notes-body ul {
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+  list-style: disc;
+  margin: 0;
+  padding-left: 20px;
+}
+.app-update-notes-body li::marker {
+  color: var(--ui-action);
 }
 .app-update-progress {
-  background: rgba(4, 10, 24, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--ui-control);
+  border: 1px solid var(--ui-border);
   border-radius: 14px;
+  color: var(--ui-text);
   display: grid;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: 14px;
+  padding: 14px 16px;
 }
 .app-update-steps {
   display: grid;
@@ -5408,21 +5423,21 @@
   align-items: center;
   color: var(--ui-text-muted);
   display: flex;
-  font-size: 0.7rem;
+  font-size: 0.86rem;
   font-weight: 750;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .app-update-steps li span {
   align-items: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  border: 1px solid var(--ui-border-strong);
   border-radius: 999px;
   display: inline-flex;
   flex: 0 0 auto;
-  height: 22px;
+  height: 28px;
   justify-content: center;
-  width: 22px;
+  width: 28px;
 }
 .app-update-steps li.is-active {
   color: var(--ui-text);
@@ -5430,15 +5445,15 @@
 .app-update-steps li.is-active span {
   background: var(--ui-action);
   border-color: transparent;
-  color: #fff;
+  color: var(--ui-action-text);
 }
 .app-update-steps li.is-complete {
-  color: color-mix(in srgb, var(--ui-action) 78%, var(--ui-text));
+  color: var(--ui-text);
 }
 .app-update-steps li.is-complete span {
   background: var(--ui-action-soft);
-  border-color: color-mix(in srgb, var(--ui-action) 44%, transparent);
-  color: var(--ui-action);
+  border-color: var(--ui-action);
+  color: var(--ui-text);
 }
 .app-update-progress-detail {
   align-items: center;
@@ -5455,7 +5470,7 @@
 .app-update-progress-detail strong,
 .app-update-progress-detail span,
 .app-update-progress-detail output {
-  font-size: 0.72rem;
+  font-size: 0.86rem;
 }
 .app-update-progress-detail span {
   color: var(--ui-text-muted);
@@ -5463,15 +5478,15 @@
 .app-update-progress-detail progress {
   appearance: none;
   accent-color: var(--ui-action);
-  background: var(--ui-control);
-  block-size: 8px;
+  background: color-mix(in srgb, var(--ui-text) 16%, transparent);
+  block-size: 10px;
   border: 0;
   border-radius: 999px;
   inline-size: 100%;
   overflow: hidden;
 }
 .app-update-progress-detail progress::-webkit-progress-bar {
-  background: var(--ui-control);
+  background: transparent;
   border-radius: 999px;
 }
 .app-update-progress-detail progress::-webkit-progress-value {
@@ -5508,7 +5523,7 @@
   border-radius: 12px;
   color: #cbd6ff;
   flex: 1 1 220px;
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   line-height: 1.4;
   margin: 0;
   padding: 9px 11px;
@@ -5531,12 +5546,12 @@
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   font-weight: 750;
-  gap: 7px;
+  gap: 8px;
   justify-content: center;
-  min-height: 40px;
-  padding: 8px 11px;
+  min-height: 48px;
+  padding: 8px 16px;
 }
 .app-update-actions button.is-primary {
   background: var(--ui-action);

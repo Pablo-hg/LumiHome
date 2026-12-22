@@ -61,6 +61,19 @@ describe('relay de comentarios', () => {
     await expect(implemented.json()).resolves.toMatchObject({ status: 'implemented' })
   })
 
+  it.each([
+    ['open', ['implementado'], 'implemented'],
+    ['closed', ['instalado'], 'implemented'],
+    ['closed', ['en-desarrollo'], 'closed'],
+    ['closed', [], 'closed'],
+    ['open', ['visto'], 'seen'],
+    ['open', [], 'sent'],
+  ])('un Issue %s con %j se muestra como %s', async (state, labels, status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', state, labels: labels.map((name) => ({ name })) }))))
+    const response = await worker.fetch(request('status', { ...report, githubIssueNumber: 17 }), env)
+    await expect(response.json()).resolves.toMatchObject({ status })
+  })
+
   it('rechaza una clave de envío incorrecta', async () => {
     vi.stubGlobal('fetch', vi.fn())
     const response = await worker.fetch(request('create', report, 'incorrecta'), env)

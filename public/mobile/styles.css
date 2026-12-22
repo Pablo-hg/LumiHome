@@ -109,6 +109,8 @@ textarea { min-height: 120px; resize: vertical; }
 .feedback-status.status-sent { color: #a9ead8; background: rgba(71,188,157,.1); }
 .feedback-status.status-failed { color: #ffaaa8; background: rgba(255,74,74,.08); }
 .feedback-status.status-seen, .feedback-status.status-in_progress { color: #b9d5ff; background: rgba(83,137,222,.12); }
+.feedback-status.status-closed { color: #c8cff0; background: rgba(200,207,240,.1); }
+.feedback-link { align-self: center; padding: 10px 4px; color: #92e6ff; font-size: .82rem; }
 .feedback-status.status-implemented { color: #a9ead8; background: rgba(71,188,157,.12); }
 .feedback-progress { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0 5px; }
 .feedback-progress span { flex: 0 0 auto; padding: 5px 8px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; color: #727b9d; font-size: .7rem; }

@@ -23,7 +23,7 @@ final class MobileAdminRepository {
     private static final int MAX_PENDING_PAIRINGS = 8;
     private static final Set<String> FEEDBACK_TYPES = new HashSet<>(Arrays.asList("error", "improvement", "feature"));
     private static final Set<String> FEEDBACK_PRIORITIES = new HashSet<>(Arrays.asList("low", "normal", "high", "blocking"));
-    private static final Set<String> FEEDBACK_STATUSES = new HashSet<>(Arrays.asList("sent", "seen", "in_progress", "implemented"));
+    private static final Set<String> FEEDBACK_STATUSES = new HashSet<>(Arrays.asList("sent", "seen", "in_progress", "implemented", "closed"));
     private final Context context;
     private final PabloTabletDatabase database;
     private final SecureRandom random = new SecureRandom();

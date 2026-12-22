@@ -54,7 +54,7 @@ export const WIDGET_SIZES: Record<DashboardWidgetId, readonly WidgetSize[]> = {
 export const DEFAULT_WIDGETS: DashboardWidget[] = [
   { id: 'agenda', visible: true, layouts: { landscape: { x: 0, y: 0, width: 2, height: 2 }, portrait: { x: 0, y: 0, width: 3, height: 3 } } },
   { id: 'clock', visible: true, layouts: { landscape: { x: 2, y: 0, width: 2, height: 1 }, portrait: { x: 0, y: 3, width: 1, height: 1 } } },
-  { id: 'weather', visible: true, layouts: { landscape: { x: 2, y: 1, width: 1, height: 2 }, portrait: { x: 1, y: 3, width: 1, height: 1 } } },
+  { id: 'weather', visible: true, layouts: { landscape: { x: 2, y: 1, width: 2, height: 2 }, portrait: { x: 1, y: 3, width: 1, height: 1 } } },
   { id: 'notes', visible: true, layouts: { landscape: { x: 0, y: 2, width: 2, height: 1 }, portrait: { x: 2, y: 3, width: 1, height: 1 } } },
   { id: 'assistant', visible: false, layouts: { landscape: { x: 3, y: 1, width: 1, height: 2 }, portrait: { x: 0, y: 2, width: 3, height: 1 } } },
 ]

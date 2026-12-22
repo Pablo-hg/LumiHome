@@ -555,6 +555,8 @@ const english = {
   'Actualizando la previsión…': 'Updating forecast…',
   'Humedad': 'Humidity',
   'Viento': 'Wind',
+  'Máxima': 'High',
+  'Mínima': 'Low',
   'Amanecer': 'Sunrise',
   'Anochecer': 'Sunset',
   'Próximas horas': 'Next hours',

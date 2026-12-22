@@ -367,3 +367,175 @@
     display: block;
   }
 }
+
+/* Marcas del mes: por debajo de 900 px una celda no deja leer el título, así
+   que se ve un punto por evento. El título sigue en el nombre accesible. */
+.dashboard-page .calendar-widget-dots {
+  display: none;
+}
+
+@container dashboard-widget (max-width: 899px) {
+  .dashboard-page .calendar-widget-month-grid > button,
+  .dashboard-page .calendar-widget-month-grid > button:has(.calendar-widget-more) {
+    align-items: center;
+    padding: 4px 1px;
+  }
+
+  .dashboard-page .calendar-widget-month-grid .calendar-widget-dots {
+    align-items: center;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 3px;
+    height: 8px;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  .dashboard-page .calendar-widget-dots i {
+    --calendar-event-color: #7899ff;
+    background: color-mix(in srgb, var(--calendar-event-color) 78%, var(--ui-text));
+    border-radius: 50%;
+    flex: 0 0 7px;
+    height: 7px;
+  }
+  .dashboard-page .calendar-widget-dots i.event-mint { --calendar-event-color: #55d8b0; }
+  .dashboard-page .calendar-widget-dots i.event-coral { --calendar-event-color: #ff9e82; }
+  .dashboard-page .calendar-widget-dots i.event-sun { --calendar-event-color: #f2a341; }
+  .dashboard-page .calendar-widget-dots i:is(.is-completed, .is-past) { opacity: .5; }
+
+  .dashboard-page .calendar-widget-dots b {
+    color: var(--ui-text);
+    font-size: .75rem;
+    line-height: 8px;
+  }
+
+  .tablet-shell[data-theme] .dashboard-page .calendar-widget-month-grid :is(.calendar-widget-event, .calendar-widget-more) {
+    border: 0;
+    clip-path: inset(50%);
+    flex: none;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .dashboard-page .calendar-widget-month-grid .calendar-widget-today {
+    display: none;
+  }
+}
+
+/* Celdas de menos de 30 px: puntos más pequeños para que quepan tres. */
+@container dashboard-widget (max-width: 460px) {
+  .dashboard-page .calendar-widget-month-grid .calendar-widget-dots {
+    gap: 2px;
+  }
+
+  .dashboard-page .calendar-widget-dots i {
+    flex-basis: 5px;
+    height: 5px;
+  }
+
+  .dashboard-page .calendar-widget-dots b {
+    font-size: .625rem;
+  }
+}
+
+/* Tiempo: letra legible a distancia. */
+.tablet-shell[data-theme] .dashboard-page .weather-card .weather-copy {
+  font-size: .8125rem;
+}
+
+.tablet-shell[data-theme] .dashboard-page .weather-card :is(
+  .weather-current > div:last-child > span,
+  .weather-hours small,
+  .weather-forecast small,
+  .weather-forecast b
+) {
+  font-size: .75rem;
+}
+
+.tablet-shell[data-theme] .dashboard-page .weather-card :is(.weather-hours, .weather-forecast) strong {
+  font-size: .875rem;
+}
+
+@container dashboard-widget (max-width: 260px) {
+  .dashboard-page .weather-current > div:last-child {
+    min-width: 0;
+  }
+
+  .dashboard-page .weather-current .weather-copy {
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+
+/* En 2×2 los datos van apilados: ahora, hoy y próximas horas. */
+.dashboard-page .widget-size-2x2 .responsive-weather-widget {
+  display: flex;
+  gap: 10px;
+}
+
+.dashboard-page .widget-size-2x2 .weather-stats {
+  align-self: stretch;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dashboard-page .widget-size-2x2 .weather-hours {
+  border-top: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-top: 0;
+}
+
+.dashboard-page .widget-size-2x2 .weather-current .temperature {
+  line-height: 1;
+}
+
+.dashboard-page .widget-size-2x2 .weather-hours > p {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tablet-shell[data-theme] .dashboard-page .widget-size-2x2 .weather-copy {
+  font-size: 1rem;
+}
+
+.tablet-shell[data-theme] .dashboard-page .widget-size-2x2 :is(
+  .weather-stats small,
+  .weather-hours small,
+  .weather-hours > p,
+  .weather-current > div:last-child > span
+) {
+  font-size: .875rem;
+}
+
+.tablet-shell[data-theme] .dashboard-page .widget-size-2x2 :is(.weather-stats strong, .weather-hours strong) {
+  font-size: 1.0625rem;
+}
+
+@container dashboard-widget (max-width: 460px) {
+  .tablet-shell[data-theme] .dashboard-page .widget-size-2x2 .weather-stats :is(small, strong) {
+    font-size: .8125rem;
+  }
+}
+
+/* Los próximos días solo caben en vertical, en una línea por día. */
+.dashboard-page .widget-size-2x2 .weather-forecast {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dashboard-page .widget-size-2x2 .weather-forecast > span {
+  flex-direction: row;
+  gap: 6px;
+}
+
+@container dashboard-widget (max-height: 399px) {
+  .dashboard-page .widget-size-2x2 .weather-forecast {
+    display: none;
+  }
+}

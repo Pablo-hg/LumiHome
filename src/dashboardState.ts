@@ -7,7 +7,7 @@ export type DashboardPageId = 'dashboard' | 'assistant' | 'calendar' | 'clock' |
 
 export type DashboardPageKind = 'grid' | 'fullscreen'
 
-export type DashboardThemeId = 'original' | 'warm' | 'amoled' | 'retro' | 'glass' | 'nordic' | 'swiss' | 'mediterranean' | 'monochrome' | 'brutalist'
+export type DashboardThemeId = 'original' | 'warm' | 'amoled' | 'retro' | 'glass' | 'nordic' | 'swiss' | 'plum' | 'monochrome' | 'brutalist'
 
 export type PageNavigationStyle = 'dock' | 'labels' | 'segmented' | 'minimal'
 
@@ -202,11 +202,11 @@ export const DASHBOARD_THEMES: DashboardThemeDefinition[] = [
   { id: 'warm', label: 'Cálido', detail: 'Papel y terracota' },
   { id: 'amoled', label: 'AMOLED', detail: 'Instrumentos nocturnos' },
   { id: 'retro', label: 'Retro', detail: 'Estudio de los setenta' },
-  { id: 'glass', label: 'Cristal', detail: 'Vidrio y luz' },
+  { id: 'glass', label: 'Cristal', detail: 'Vidrio claro y luz' },
   { id: 'original', label: 'Original', detail: 'Azul en calma' },
   { id: 'nordic', label: 'Nórdico', detail: 'Claro y botánico' },
   { id: 'swiss', label: 'Suizo', detail: 'Precisión azul' },
-  { id: 'mediterranean', label: 'Mediterráneo', detail: 'Cal y cerámica' },
+  { id: 'plum', label: 'Ciruela', detail: 'Noche cálida, coral y oro' },
   { id: 'monochrome', label: 'Monocromo', detail: 'Tinta y papel' },
   { id: 'brutalist', label: 'Brutalista', detail: 'Bloques expresivos' },
 ]
@@ -299,6 +299,12 @@ function isPageId(value: unknown): value is DashboardPageId {
 
 function isThemeId(value: unknown): value is DashboardThemeId {
   return DASHBOARD_THEMES.some((theme) => theme.id === value)
+}
+
+/** Ciruela sustituyó a Mediterráneo: quien lo tenía elegido conserva el octavo tema. */
+function readThemeId(value: unknown): DashboardThemeId {
+  if (value === 'mediterranean') return 'plum'
+  return isThemeId(value) ? value : DEFAULT_DASHBOARD_STATE.preferences.themeId
 }
 
 function readNoteColor(value: unknown): NoteColor {
@@ -673,9 +679,7 @@ export function loadDashboardState(serializedState?: string): DashboardState {
       preferences: {
         language: parsedPreferences.language === 'en' ? 'en' : 'es',
         clockWidgetStyle: readClockWidgetStyle(parsedPreferences.clockWidgetStyle),
-        themeId: isThemeId(parsedPreferences.themeId)
-          ? parsedPreferences.themeId
-          : DEFAULT_DASHBOARD_STATE.preferences.themeId,
+        themeId: readThemeId(parsedPreferences.themeId),
         navigationSeconds: NAVIGATION_OPTIONS.has(parsedPreferences.navigationSeconds ?? 0)
           ? parsedPreferences.navigationSeconds as number
           : DEFAULT_DASHBOARD_STATE.preferences.navigationSeconds,

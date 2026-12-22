@@ -31,3 +31,16 @@ Cuadrícula, tamaños/posiciones y configuración por orientación; rutas y gest
 Pablo aprobó Cálido en web y pidió expresamente llevarlo a la tablet. Se compiló e instaló DEV con todos los últimos ajustes; apertura verificada, aceptación física pendiente. Revisar después los otros nueve temas uno por uno, empezando por AMOLED cuando Pablo confirme esta prueba. Futuras instalaciones requieren petición expresa. El navegador no sustituye gestos, teclado y rendimiento reales. Las hojas de propuesta continúan siendo referencias, no evidencias del producto renderizado.
 
 La implementación está local y pendiente de revisión. La división de PRs debe separar perfiles/selector de los ajustes de componentes cuando se prepare la integración. No se ha fusionado, publicado ni cerrado #72.
+
+## Temas más distintos entre sí (23/12/2026)
+
+Pablo pidió que los diez temas fueran claramente únicos. Al compararlos en pantalla, Mediterráneo y Retro se confundían con Cálido, y Cristal con Original. Tras ver la prueba en la web, aprobó estos cambios:
+
+- **Retro**: fondo mostaza con arcos en dos esquinas, bordes chocolate, acción verde aguacate y franjas en los paneles.
+- **Cristal**: pasa a ser claro, con paneles translúcidos sobre turquesa y lila. No usa desenfoque. Los diálogos llevan base opaca.
+- **Ciruela** (`plum`) sustituye a Mediterráneo (`mediterranean`): berenjena oscuro, acción coral y detalles dorados. `loadDashboardState` convierte la preferencia guardada, así que quien usaba Mediterráneo pasa a Ciruela.
+- **Monocromo**: hora y temperatura con la tipografía de los títulos.
+
+Después pidió poner rectas las esquinas de **Brutalista** y **Monocromo**. Los recuadros, botones, campos, miniaturas e interruptores usan ya el radio del tema; siguen redondos las muestras de color y el número de hoy. **Suizo** recibe el mismo ajuste con su radio de 5 px y conserva los interruptores redondeados. En los tres se quita la sombra difusa de la hora y del dock, y en Suizo y Brutalista la temperatura de la página Tiempo tiene el mismo grosor que en Inicio. El tirador de los interruptores activos de Brutalista pasa a tinta, porque el blanco no se veía sobre amarillo.
+
+Cálido, AMOLED, Original y Nórdico no cambian. Las láminas y revisiones anteriores de esta carpeta conservan los diseños de noviembre. Pendiente la revisión en la tablet, sobre todo la letra con serifa, que en Android no es Georgia.

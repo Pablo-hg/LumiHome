@@ -1,7 +1,7 @@
 {
   "name": "pablo-tablet",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.6.1",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-local-notifications.mjs",

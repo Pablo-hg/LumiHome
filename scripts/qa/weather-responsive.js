@@ -3,7 +3,7 @@ async (page) => {
   const stress = await page.evaluate(() => localStorage.getItem('qa-weather-mode') === 'stress')
   const profiles = [[360,800],[390,844],[568,320],[640,360],[720,480],[800,480],[900,600],[1024,600],[1108,635],[1280,720],[1280,800],[1366,768],[1440,900],[1600,900],[1920,1080],[1920,1200],[2560,1600],[600,1024],[708,875],[800,1280],[1000,1600]]
   const configs = stress
-    ? ['original','warm','amoled','retro','glass','nordic','swiss','mediterranean','monochrome','brutalist'].flatMap(theme => ['es','en'].map(language => ({style:'labels',position:'left',theme,language})))
+    ? ['original','warm','amoled','retro','glass','nordic','swiss','plum','monochrome','brutalist'].flatMap(theme => ['es','en'].map(language => ({style:'labels',position:'left',theme,language})))
     : ['dock','labels','segmented','minimal'].flatMap(style => ['bottom','top','left','right'].map(position => ({style,position})))
   const chunk = await page.evaluate(() => Number(localStorage.getItem('qa-weather-chunk') || 0))
   const dates = ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']

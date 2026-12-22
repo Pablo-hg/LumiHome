@@ -1,3 +1,4 @@
+import { calendarDateTimeInZone, externalEventForTablet } from '../calendarTimeZone'
 import { describe, expect, it } from 'vitest'
 import { mapGoogleEvent, mapOutlookEvent } from '../calendarSync/adapters'
 import { applyCalendarSync, compactCalendarOutbox, createCalendarOutboxEntry } from '../calendarSync/repository'
@@ -15,6 +16,21 @@ describe('sincronización de calendarios', () => {
   it('convierte eventos de Google y respeta el final exclusivo de todo el día', () => {
     const event = mapGoogleEvent('g1', 'primary', { id: 'e1', summary: 'Viaje', start: { date: '2026-10-11' }, end: { date: '2026-10-13' }, etag: 'v1' })
     expect(event).toMatchObject({ provider: 'google', date: '2026-10-11', endDate: '2026-10-12', allDay: true })
+  })
+
+  it('interpreta una instancia externa en su zona y presenta las horas locales sin modificar el original', () => {
+    const external = { ...localEvent, source: 'outlook' as const, date: '2026-12-22', endDate: '2026-12-23', startTime: '23:30', endTime: '00:30', timeZone: 'UTC' }
+    expect(calendarDateTimeInZone('2026-12-22', '23:30', 'UTC').toISOString()).toBe('2026-12-22T23:30:00.000Z')
+    const converted = externalEventForTablet(external)
+    expect(calendarDateTimeInZone(converted.date, converted.startTime, converted.timeZone).toISOString()).toBe('2026-12-22T23:30:00.000Z')
+    expect(external.timeZone).toBe('UTC')
+    expect(calendarDateTimeInZone('2026-03-29', '09:00', 'Europe/Madrid').toISOString()).toBe('2026-03-29T07:00:00.000Z')
+    expect(calendarDateTimeInZone('2026-03-28', '09:00', 'Europe/Madrid').toISOString()).toBe('2026-03-28T08:00:00.000Z')
+  })
+
+  it('convierte el fin exclusivo de Outlook en fechas inclusivas', () => {
+    const event = mapOutlookEvent('m1', 'calendar', { id: 'all-day', subject: 'Viaje', isAllDay: true, start: { dateTime: '2026-10-11T00:00:00' }, end: { dateTime: '2026-10-13T00:00:00' } })
+    expect(event).toMatchObject({ date: '2026-10-11', endDate: '2026-10-12', allDay: true })
   })
 
   it('clasifica festivos por su calendario sin confundir eventos normales de todo el día', () => {
@@ -82,6 +98,9 @@ describe('sincronización de calendarios', () => {
     const result = applyCalendarSync([pending], [], [entry], account, { calendars: [], events: [remote], acknowledgedOutboxIds: [], createdEvents: [], failedOutbox: [{ entryId: 'outbox-1', code: 'conflict', error: 'Conflicto' }], syncedAt: '2026-10-11T09:00:00Z' })
     expect(result.events[0]).toMatchObject({ title: 'Cambio local', syncStatus: 'conflict' })
     expect(result.outbox[0]).toMatchObject({ attempts: 1, lastError: 'Conflicto' })
+    const again = applyCalendarSync(result.events, result.calendars, result.outbox, account, { calendars: [], events: [remote], acknowledgedOutboxIds: [], createdEvents: [], failedOutbox: [], syncedAt: '2026-10-12T09:00:00Z' })
+    expect(again.events[0]).toMatchObject({ title: 'Cambio local', syncStatus: 'conflict' })
+    expect(again.outbox).toHaveLength(1)
   })
 
   it('reactiva los calendarios sincronizados para mostrarlos siempre', () => {

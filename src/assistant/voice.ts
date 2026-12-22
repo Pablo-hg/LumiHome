@@ -16,6 +16,7 @@ const AssistantVoice = registerPlugin<AssistantVoicePlugin>('AssistantVoice')
 
 interface BrowserSpeechRecognitionResult {
   0: { transcript: string }
+  isFinal?: boolean
 }
 
 interface BrowserSpeechRecognitionEvent extends Event {
@@ -67,7 +68,16 @@ export async function recognizeAssistantSpeech(signal?: AbortSignal, language?: 
   return new Promise((resolve, reject) => {
     const recognition = new Recognition()
     let settled = false
-    const cleanup = () => signal?.removeEventListener('abort', onAbort)
+    let silenceTimer: ReturnType<typeof setTimeout> | undefined
+    let transcript = ''
+    const cleanup = () => { clearTimeout(silenceTimer); signal?.removeEventListener('abort', onAbort) }
+    const finish = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      recognition.stop()
+      resolve(transcript.trim())
+    }
     const onAbort = () => {
       if (settled) return
       settled = true
@@ -76,13 +86,13 @@ export async function recognizeAssistantSpeech(signal?: AbortSignal, language?: 
       reject(new DOMException('Aborted', 'AbortError'))
     }
     recognition.lang = activeLocale(language)
-    recognition.interimResults = false
-    recognition.continuous = false
+    recognition.interimResults = true
+    recognition.continuous = true
     recognition.onresult = (event) => {
       if (settled) return
-      settled = true
-      cleanup()
-      resolve(event.results[0]?.[0]?.transcript?.trim() ?? '')
+      transcript = Array.from(event.results, result => result[0]?.transcript ?? '').join(' ').trim()
+      clearTimeout(silenceTimer)
+      if (transcript) silenceTimer = setTimeout(finish, 1000)
     }
     recognition.onerror = (event) => {
       if (settled) return
@@ -105,7 +115,8 @@ export async function recognizeAssistantSpeech(signal?: AbortSignal, language?: 
       if (!settled) {
         settled = true
         cleanup()
-        reject(new Error(tx('No se ha detectado voz.')))
+        if (transcript) resolve(transcript)
+        else reject(new Error(tx('No se ha detectado voz.')))
       }
     }
     signal?.addEventListener('abort', onAbort, { once: true })
@@ -125,9 +136,17 @@ export async function getAssistantVoices(selectedLanguage?: SupportedLanguage) {
 }
 
 let speechGeneration = 0
+// The Android plugin never settles speak() after stop(), so interruptions must release the caller here.
+let releaseSpeech: (() => void) | null = null
+
+function interruptSpeech() {
+  releaseSpeech?.()
+  releaseSpeech = null
+}
 
 export async function speakAssistantText(text: string, voiceId = '', language?: SupportedLanguage) {
   const generation = ++speechGeneration
+  interruptSpeech()
   await TextToSpeech.stop()
   let voice: number | undefined
   if (voiceId) {
@@ -138,10 +157,15 @@ export async function speakAssistantText(text: string, voiceId = '', language?: 
     } catch { /* The system default remains available if voice enumeration fails. */ }
   }
   if (generation !== speechGeneration) return
-  await TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(voice === undefined ? {} : { voice }) })
+  const interrupted = new Promise<void>((resolve) => { releaseSpeech = resolve })
+  await Promise.race([
+    TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(voice === undefined ? {} : { voice }) }),
+    interrupted,
+  ])
 }
 
 export async function stopAssistantSpeech() {
   speechGeneration += 1
+  interruptSpeech()
   await TextToSpeech.stop()
 }

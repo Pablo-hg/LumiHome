@@ -5,8 +5,6 @@ export const externalCalendarEventId = (event: Pick<RemoteCalendarEvent, 'provid
   `${event.provider}:${encodeURIComponent(event.accountId)}:${encodeURIComponent(event.calendarId)}:${encodeURIComponent(event.externalId)}`
 
 function normalizedRemoteEvent(event: RemoteCalendarEvent, previous?: CalendarEvent): CalendarEvent {
-  const pending = previous?.syncStatus === 'pending-update'
-  const conflict = pending && previous.externalVersion !== event.externalVersion
   return {
     id: externalCalendarEventId(event),
     source: event.provider,
@@ -14,22 +12,22 @@ function normalizedRemoteEvent(event: RemoteCalendarEvent, previous?: CalendarEv
     calendarId: event.calendarId,
     externalId: event.externalId,
     externalVersion: event.externalVersion,
-    syncStatus: conflict ? 'conflict' : 'synced',
+    syncStatus: 'synced',
     type: event.type,
     recurrence: event.recurrence,
     completed: event.completed,
-    title: conflict ? previous.title : event.title,
-    date: conflict ? previous.date : event.date,
-    endDate: conflict ? previous.endDate : event.endDate,
-    startTime: conflict ? previous.startTime : event.startTime,
-    endTime: conflict ? previous.endTime : event.endTime,
-    allDay: conflict ? previous.allDay : event.allDay,
-    isHoliday: conflict ? previous.isHoliday : event.isHoliday,
-    timeZone: conflict ? previous.timeZone : event.timeZone,
-    location: conflict ? previous.location : event.location,
-    notes: conflict ? previous.notes : event.notes,
+    title: event.title,
+    date: event.date,
+    endDate: event.endDate,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    allDay: event.allDay,
+    isHoliday: event.isHoliday,
+    timeZone: event.timeZone,
+    location: event.location,
+    notes: event.notes,
     color: event.color,
-    reminders: conflict ? previous.reminders : event.reminders,
+    reminders: event.reminders,
     createdAt: previous?.createdAt ?? event.updatedAt,
     updatedAt: event.updatedAt,
   }
@@ -42,6 +40,9 @@ export function applyCalendarSync(
   account: CalendarAccount,
   result: CalendarSyncResult,
 ) {
+  const acknowledged = new Set(result.acknowledgedOutboxIds)
+  const failed = new Map(result.failedOutbox.map((entry) => [entry.entryId, entry]))
+  const pendingByEventId = new Map(outbox.filter((entry) => !acknowledged.has(entry.id)).map((entry) => [entry.eventId, entry]))
   const allRemoteEvents = [...result.events, ...result.createdEvents.map((created) => created.event)]
   const remoteById = new Map(allRemoteEvents.map((event) => [externalCalendarEventId(event), event]))
   const currentById = new Map(events.map((event) => [event.id, event]))
@@ -52,17 +53,28 @@ export function applyCalendarSync(
   const retained = events.filter((event) => !replacedClientIds.has(event.id) && (event.accountId !== account.id || (!deletedIds.has(event.id) && !remoteById.has(event.id))))
   const mergedById = new Map<string, CalendarEvent>()
   for (const event of allRemoteEvents) {
-    if (!event.deleted) mergedById.set(externalCalendarEventId(event), normalizedRemoteEvent(event, currentById.get(externalCalendarEventId(event))))
+    const id = externalCalendarEventId(event)
+    const pending = pendingByEventId.get(id)
+    if (pending) {
+      const previous = currentById.get(id) ?? pending.event
+      if (previous && pending.operation !== 'delete') {
+        const failure = failed.get(pending.id)
+        mergedById.set(id, { ...previous, syncStatus: failure?.code === 'conflict' || event.deleted || previous.externalVersion !== event.externalVersion ? 'conflict' : failure ? 'error' : previous.syncStatus })
+      }
+      continue
+    }
+    if (!event.deleted) mergedById.set(id, normalizedRemoteEvent(event, currentById.get(id)))
   }
   const nextCalendars = [
     ...calendars.filter((calendar) => calendar.accountId !== account.id),
     ...result.calendars.map((calendar) => ({ ...calendar, visible: true })),
   ]
-  const acknowledged = new Set(result.acknowledgedOutboxIds)
-  const failed = new Map(result.failedOutbox.map((entry) => [entry.entryId, entry]))
-
   return {
-    events: [...retained, ...mergedById.values()],
+    events: [...retained.map((event) => {
+      const pending = pendingByEventId.get(event.id)
+      const failure = pending && failed.get(pending.id)
+      return failure ? { ...event, syncStatus: failure.code === 'conflict' ? 'conflict' as const : 'error' as const } : event
+    }), ...mergedById.values()],
     calendars: nextCalendars,
     outbox: outbox.filter((entry) => !acknowledged.has(entry.id)).map((entry) => {
       const failure = failed.get(entry.id)

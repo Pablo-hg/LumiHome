@@ -1,3 +1,6 @@
+import { taskReminderTime } from './taskReminder'
+import { parseNoteList } from '../noteList'
+import { assistantDateText } from './dateText'
 import type { AssistantCommand } from './contracts'
 import { DEFAULT_ALARM_SOUND } from '../alarmSounds'
 import { addDaysToDateKey, calendarOccurrenceForDate, eventForOccurrence, toLocalDateKey } from '../calendarRecurrence'
@@ -20,6 +23,15 @@ export interface AssistantExecutionResult {
   response: string
   spokenResponse?: string
   openPage?: DashboardPageId
+  noteCandidates?: { id: string; title: string }[]
+}
+
+/** Los días de alarma se guardan como en Android: 1 es domingo. Se leen de lunes a domingo. */
+function alarmDaysText(weekdays: number[], language?: SupportedLanguage) {
+  if (weekdays.length === 7) return translateFor(language)('todos los días')
+  const names: TranslationKey[] = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+  const ordered = [...weekdays].sort((a, b) => (a + 5) % 7 - (b + 5) % 7)
+  return new Intl.ListFormat(activeLocale(language), { style: 'long', type: 'conjunction' }).format(ordered.map((day) => translateFor(language)(names[day - 1]).toLocaleLowerCase(activeLocale(language))))
 }
 
 const unchanged = (state: DashboardState, response: string, openPage?: DashboardPageId): AssistantExecutionResult => ({ state, response, openPage })
@@ -27,7 +39,15 @@ const unchanged = (state: DashboardState, response: string, openPage?: Dashboard
 const formatDateTime = (value: string, language?: SupportedLanguage) => new Intl.DateTimeFormat(activeLocale(language), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 const translateFor = (language?: SupportedLanguage) => (key: TranslationKey, options?: TOptions) => language ? txFor(language, key, options) : appTx(key, options)
 
-function formatTimerDuration(totalSeconds: number, language?: SupportedLanguage) {
+function calendarCaveat(state: DashboardState, language?: SupportedLanguage) {
+  const tx = translateFor(language)
+  const hasExternal = state.calendarAccounts.some(account => account.enabled) || state.calendarEvents.some(event => event.source !== 'local' && event.source !== 'native')
+  const offline = state.calendarAccounts.some(account => account.enabled && account.status !== 'connected')
+  return (offline ? ` ${tx('Alguna cuenta no está sincronizada; los datos podrían no estar actualizados.')}` : '') +
+    (hasExternal ? ` ${tx('Los calendarios externos pueden estar desactualizados y sus cambios o cancelaciones individuales de series podrían no reflejarse. Compruébalos en el calendario de origen.')}` : '')
+}
+
+export function formatTimerDuration(totalSeconds: number, language?: SupportedLanguage) {
   const tx = translateFor(language)
   const hours = Math.floor(totalSeconds / 3_600)
   const minutes = Math.floor((totalSeconds % 3_600) / 60)
@@ -60,18 +80,26 @@ export function executeAssistantCommand(
   const tx = translateFor(language)
 
   switch (command.type) {
+    case 'get_current_datetime': {
+      if (command.args.part === 'time') {
+        const time = new Intl.DateTimeFormat(activeLocale(language), { hour: '2-digit', minute: '2-digit' }).format(now)
+        return unchanged(state, tx('Son las {{time}}.', { time }), 'clock')
+      }
+      const date = new Intl.DateTimeFormat(activeLocale(language), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now)
+      return unchanged(state, tx('Hoy es {{date}}.', { date }), 'clock')
+    }
     case 'get_daily_summary': {
       const events = state.calendarEvents.flatMap((event) => {
         const occurrence = calendarOccurrenceForDate(event, command.args.date)
         return occurrence ? [eventForOccurrence(event, occurrence)] : []
-      }).filter((event) => !event.completed)
+      }).filter((event) => !event.completed && event.syncStatus !== 'pending-delete')
       const alarms = state.alarms.filter((alarm) => alarm.enabled).length
       const weather = homeWeatherForecast
         ? tx('{{temperature}}°, {{description}} en {{location}}', { temperature: Math.round(homeWeatherForecast.current.temperature), description: weatherDescription(homeWeatherForecast.current.weatherCode, language).toLowerCase(), location: homeWeatherLocation?.name ?? 'Casa' })
         : tx('sin previsión disponible')
-      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : tx('ningún elemento en la agenda')
+      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : ''
       const alarmSummary = tx(alarms === 1 ? '{{count}} alarma activa' : '{{count}} alarmas activas', { count: alarms })
-      return unchanged(state, tx('Hoy tienes {{events}}, {{alarms}} y {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }))
+      return unchanged(state, tx(events.length ? 'Hoy tienes {{events}} y {{alarms}}. Tiempo: {{weather}}.' : 'Hoy no tienes nada en la agenda y hay {{alarms}}. Tiempo: {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }) + calendarCaveat(state, language))
     }
     case 'get_weather': {
       if (!homeWeatherLocation || !homeWeatherForecast) return unchanged(state, tx('No hay una previsión de Casa disponible. Añade o actualiza una ubicación en Tiempo.'), 'weather')
@@ -95,7 +123,9 @@ export function executeAssistantCommand(
         const partial = days.length < 7 ? ` ${tx('Solo tengo previsión para {{count}} de los 7 días; los demás no están disponibles.', { count: days.length })}` : ''
         return unchanged(state, tx('Previsión de la semana que viene en {{location}}:', { location: homeWeatherLocation.name }) + `\n${details}` + partial, 'weather')
       }
-      const forecast = command.args.period === 'tomorrow' ? homeWeatherForecast.daily[1] : homeWeatherForecast.daily[0]
+      // Una previsión descargada ayer todavía empieza por ayer: se busca por fecha.
+      const requestedDate = addDaysToDateKey(toLocalDateKey(now), command.args.period === 'tomorrow' ? 1 : 0)
+      const forecast = homeWeatherForecast.daily.find((day) => day.date === requestedDate) ?? homeWeatherForecast.daily[command.args.period === 'tomorrow' ? 1 : 0]
       if (!forecast) return unchanged(state, tx('La previsión solicitada todavía no está disponible.'), 'weather')
       if (command.args.period === 'now') {
         return unchanged(state, tx('Ahora hay {{temperature}}° y {{description}} en {{location}}.', { temperature: Math.round(homeWeatherForecast.current.temperature), description: weatherDescription(homeWeatherForecast.current.weatherCode, language).toLowerCase(), location: homeWeatherLocation.name }), 'weather')
@@ -107,19 +137,39 @@ export function executeAssistantCommand(
       const from = command.args.from.slice(0, 10)
       const to = command.args.to.slice(0, 10)
       const occurrences = new Map<string, typeof state.calendarEvents[number]>()
+      const everyPendingTask = command.args.taskStatus === 'pending'
+      const listedSeries = new Set<string>()
       for (let date = from; date <= to; date = addDaysToDateKey(date, 1)) {
         for (const event of state.calendarEvents) {
-          if (event.completed || event.syncStatus === 'pending-delete') continue
+          if (event.syncStatus === 'pending-delete' || (command.args.type && event.type !== command.args.type) || (command.args.taskStatus === 'completed' ? !event.completed : event.completed)) continue
           const occurrence = calendarOccurrenceForDate(event, date)
-          if (occurrence) occurrences.set(`${event.id}:${occurrence.startDate}`, eventForOccurrence(event, occurrence))
+          if (!occurrence) continue
+          if (everyPendingTask && event.recurrence !== 'none') {
+            // De una tarea repetida basta con la próxima vez.
+            if (date < toLocalDateKey(now) || listedSeries.has(event.id)) continue
+            listedSeries.add(event.id)
+          }
+          occurrences.set(`${event.id}:${occurrence.startDate}`, eventForOccurrence(event, occurrence))
         }
       }
       const events = [...occurrences.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? '' : a.startTime).localeCompare(b.allDay ? '' : b.startTime) || a.title.localeCompare(b.title))
-      const syncWarning = state.calendarAccounts.some((account) => account.enabled && account.status !== 'connected')
-        ? ` ${tx('Alguna cuenta no está sincronizada; los datos podrían no estar actualizados.')}` : ''
+      const syncWarning = calendarCaveat(state, language)
       if (!events.length) {
         const formatDate = (date: string) => new Intl.DateTimeFormat(activeLocale(language), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
-        const message = from === to
+        const fromDate = new Date(`${from}T12:00:00Z`)
+        const lastDay = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + 1, 0)).getUTCDate()
+        const fullMonth = from.slice(0, 7) === to.slice(0, 7) && from.slice(8) === '01' && Number(to.slice(8)) === lastDay
+        const month = fullMonth ? new Intl.DateTimeFormat(activeLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(fromDate) : ''
+        const message = command.args.taskStatus === 'completed' ? (from === to
+          ? tx('No hay tareas completadas el {{date}}.', { date: formatDate(from) })
+          : tx('No hay tareas completadas entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })) : command.args.type === 'task' ? (from === to
+          ? tx('No hay tareas pendientes el {{date}}.', { date: formatDate(from) })
+          : tx('No hay tareas pendientes entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })) : command.args.type === 'birthday' ? (fullMonth
+          ? tx('No hay cumpleaños en {{month}}.', { month }) : from === to
+          ? tx('No hay cumpleaños el {{date}}.', { date: formatDate(from) })
+          : tx('No hay cumpleaños entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })) : command.args.type === 'event' ? (from === to
+          ? tx('No hay eventos pendientes el {{date}}.', { date: formatDate(from) })
+          : tx('No hay eventos pendientes entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })) : from === to
           ? tx('No hay eventos ni tareas pendientes el {{date}}.', { date: formatDate(from) })
           : tx('No hay eventos ni tareas pendientes entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })
         return unchanged(state, message + syncWarning, 'calendar')
@@ -137,13 +187,32 @@ export function executeAssistantCommand(
             : tx('El {{date}} tienes {{title}} durante todo el día.', { date, title })
           : multiDay
             ? tx('El {{date}} a las {{start}} empieza {{title}} y termina el {{endDate}} a las {{end}}.', { date, start: event.startTime, title, endDate, end: event.endTime })
-            : tx('El {{date}} tienes {{title}} de {{start}} a {{end}}.', { date, title, start: event.startTime, end: event.endTime })
+            : event.startTime === event.endTime
+              ? tx('El {{date}} tienes {{title}} a las {{start}}.', { date, title, start: event.startTime })
+              : tx('El {{date}} tienes {{title}} de {{start}} a {{end}}.', { date, title, start: event.startTime, end: event.endTime })
         const source = event.source !== 'local' && event.source !== 'native' ? ` ${tx('Calendario: {{calendar}}.', { calendar: calendar?.name ?? event.source })}` : ''
         const status = event.syncStatus !== 'local' && event.syncStatus !== 'synced' ? ` ${tx('Sincronización pendiente o con error.')}` : ''
-        return sentence + source + status
+        return sentence + (command.args.taskStatus === 'completed' ? ` ${tx('Completada.')}` : '') + source + status
       }).join('\n')
       const response = details + syncWarning
       if (response.length > 2_000) return { state, response, spokenResponse: tx('Hay {{count}} elementos en ese periodo. La lista completa está en la conversación.', { count: events.length }) + syncWarning, openPage: 'calendar' }
+      return unchanged(state, response, 'calendar')
+    }
+    case 'search_tasks': {
+      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ')
+      const query = normalize(command.args.query)
+      const tasks = state.calendarEvents.filter(event => event.type === 'task' && event.syncStatus !== 'pending-delete' && normalize(event.title).includes(query)).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
+      const warning = calendarCaveat(state, language)
+      if (!tasks.length) return unchanged(state, tx('No he encontrado tareas con el título «{{query}}».', { query: command.args.query }) + warning, 'calendar')
+      const descriptions = tasks.map(task => {
+        const date = new Intl.DateTimeFormat(activeLocale(language), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${task.date}T12:00:00Z`))
+        const calendar = state.externalCalendars.find(item => item.provider === task.source && item.accountId === task.accountId && item.remoteId === task.calendarId)
+        const source = task.source !== 'local' && task.source !== 'native' ? ` ${tx('Calendario: {{calendar}}.', { calendar: calendar?.name ?? task.source })}` : ''
+        const status = task.syncStatus !== 'local' && task.syncStatus !== 'synced' ? ` ${tx('Sincronización pendiente o con error.')}` : ''
+        return tx(task.completed ? '«{{title}}» · {{date}} · completada' : '«{{title}}» · {{date}} · pendiente', { title: task.title, date }) + source + status
+      }).join('\n')
+      const response = tx(tasks.length === 1 ? 'He encontrado una tarea: {{tasks}}.' : 'He encontrado {{count}} tareas: {{tasks}}.', { count: tasks.length, tasks: descriptions }) + warning
+      if (response.length > 2_000 || tasks.length > 10) return { state, response, spokenResponse: tx('He encontrado {{count}} tareas. La lista completa está en la conversación.', { count: tasks.length }) + warning, openPage: 'calendar' }
       return unchanged(state, response, 'calendar')
     }
     case 'get_notes': {
@@ -151,14 +220,35 @@ export function executeAssistantCommand(
       if (!notes.length) return unchanged(state, tx('No hay notas activas guardadas.'), 'notes')
       return unchanged(state, tx('Notas recientes: {{notes}}.', { notes: notes.map((note) => note.title || note.content.slice(0, 50) || tx('Sin título')).join('; ') }), 'notes')
     }
+    case 'read_note_id':
+    case 'read_note':
+    case 'search_notes': {
+      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      const stopWords = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'un', 'una', 'en', 'the', 'a', 'of', 'in'])
+      const query = command.type === 'read_note_id' ? '' : command.args.query
+      const terms = normalize(query).match(/[\p{L}\p{N}]+/gu)?.filter(word => !stopWords.has(word)) ?? []
+      if (command.type !== 'read_note_id' && !terms.length) return unchanged(state, tx('Indica qué quieres buscar en tus notas.'))
+      const matches = state.notes.filter(note => !note.archived && (command.type === 'read_note_id' ? note.id === command.args.id : terms.every(term => normalize(`${note.title} ${note.content}`).includes(term)))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      if (!matches.length) return unchanged(state, command.type === 'read_note_id' ? tx('La nota seleccionada ya no está disponible.') : tx('No he encontrado notas que coincidan con «{{query}}».', { query }), 'notes')
+      const candidates = matches.slice(0, 5).map(note => ({ id: note.id, title: note.title || tx('Sin título') }))
+      if (command.type === 'read_note' || command.type === 'read_note_id') {
+        if (matches.length > 1) return { ...unchanged(state, tx('He encontrado varias notas: {{notes}}. Indica un título más concreto.', { notes: candidates.map(note => note.title).join('; ') }) + (matches.length > candidates.length ? ` ${tx('Hay más coincidencias; afina la búsqueda para encontrarlas.')}` : ''), 'notes'), noteCandidates: candidates }
+        const note = matches[0]
+        if (note.type === 'drawing') return unchanged(state, tx('La nota «{{title}}» es un dibujo y no puedo leer su contenido.', { title: note.title || tx('Sin título') }), 'notes')
+        const content = note.type === 'list' ? parseNoteList(note.content).map(item => item.text).join('; ') : note.content
+        if (!content.trim()) return unchanged(state, tx('La nota «{{title}}» está vacía.', { title: note.title || tx('Sin título') }), 'notes')
+        return unchanged(state, tx('Nota «{{title}}»: {{content}}', { title: note.title || tx('Sin título'), content }), 'notes')
+      }
+      const titles = matches.slice(0, command.args.limit).map(note => note.title || tx('Sin título')).join('; ')
+      return { ...unchanged(state, tx(matches.length === 1 ? 'He encontrado una nota: {{notes}}.' : 'He encontrado {{count}} notas. Mostrando: {{notes}}.', { count: matches.length, notes: titles }) + (matches.length > command.args.limit ? ` ${tx('Hay más coincidencias; afina la búsqueda para encontrarlas.')}` : ''), 'notes'), noteCandidates: candidates }
+    }
     case 'get_clock_status': {
       const sections: string[] = []
       if (command.args.include !== 'timers') {
-        const days: TranslationKey[] = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
         const alarms = [...state.alarms].sort((a, b) => a.time.localeCompare(b.time))
         if (!alarms.length) sections.push(tx('No tienes alarmas configuradas.'))
         else for (const alarm of alarms) {
-          const repetition = alarm.weekdays.length === 7 ? tx('todos los días') : new Intl.ListFormat(activeLocale(language), { style: 'long', type: 'conjunction' }).format(alarm.weekdays.map((day) => tx(days[day - 1]).toLocaleLowerCase(activeLocale(language))))
+          const repetition = alarmDaysText(alarm.weekdays, language)
           sections.push(tx(alarm.enabled ? 'Alarma «{{name}}» a las {{time}}, {{days}}; está activada.' : 'Alarma «{{name}}» a las {{time}}, {{days}}; está desactivada.', { name: alarm.label, time: alarm.time, days: repetition }))
         }
       }
@@ -177,6 +267,66 @@ export function executeAssistantCommand(
     }
     case 'get_local_help':
       return unchanged(state, helpForTopic(command.args.topic, language))
+    case 'request_note_rename':
+    case 'request_event_change':
+    case 'request_task_change':
+      throw new Error(tx('Primero hay que identificar la tarea.'))
+    case 'rename_local_note': {
+      const note = state.notes.find(item => item.id === command.args.id)
+      if (!note || note.archived || JSON.stringify(note) !== command.args.expected) throw new Error(tx('La nota ha cambiado o ya no está disponible. Vuelve a pedir el cambio.'))
+      const updated = { ...note, title: command.args.newTitle, updatedAt: now.toISOString() }
+      return { state: { ...state, notes: state.notes.map(item => item.id === note.id ? updated : item) }, response: tx('Nota «{{title}}» actualizada.', { title: updated.title }), openPage: 'notes' }
+    }
+    case 'update_local_event': {
+      const event = state.calendarEvents.find(item => item.id === command.args.id)
+      if (!event || event.source !== 'local' || event.type !== 'event' || event.recurrence !== 'none' || JSON.stringify(event) !== command.args.expected) throw new Error(tx('El evento ha cambiado o ya no está disponible. Vuelve a pedir el cambio.'))
+      const updated = { ...event, title: command.args.newTitle, updatedAt: now.toISOString() }
+      return { state: { ...state, calendarEvents: state.calendarEvents.map(item => item.id === event.id ? updated : item) }, response: tx('Evento «{{title}}» actualizado.', { title: updated.title }), openPage: 'calendar' }
+    }
+    case 'update_local_task': {
+      const task = state.calendarEvents.find(item => item.id === command.args.id)
+      if (!task || task.source !== 'local' || task.type !== 'task' || task.recurrence !== 'none' || JSON.stringify(task) !== command.args.expected) throw new Error(tx('La tarea ha cambiado o ya no está disponible. Vuelve a pedir el cambio.'))
+      const updated = { ...task, ...(command.args.action === 'complete' ? { completed: true } : { title: command.args.newTitle }), updatedAt: now.toISOString() }
+      return { state: { ...state, calendarEvents: state.calendarEvents.map(item => item.id === task.id ? updated : item) }, response: tx('Tarea «{{title}}» actualizada.', { title: updated.title }), openPage: 'calendar' }
+    }
+    case 'create_birthday': {
+      const timestamp = now.toISOString()
+      const birthday: DashboardState['calendarEvents'][number] = {
+        id: createId(), source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null,
+        syncStatus: 'local', type: 'birthday', recurrence: 'yearly', completed: false,
+        title: command.args.title, date: command.args.date, endDate: command.args.date, startTime: '00:00', endTime: '23:59',
+        allDay: true, timeZone: command.args.timeZone, location: '', notes: '', color: 'mint', reminders: [], createdAt: timestamp, updatedAt: timestamp,
+      }
+      return { state: { ...state, calendarEvents: [...state.calendarEvents, birthday] }, response: tx('Cumpleaños «{{title}}» guardado para {{date}}. Se repite cada año.', { title: birthday.title, date: assistantDateText(birthday.date, now, birthday.timeZone, language) }), openPage: 'calendar' }
+    }
+    case 'create_event': {
+      const timestamp = now.toISOString()
+      const event: DashboardState['calendarEvents'][number] = {
+        id: createId(), source: 'local', accountId: null, calendarId: null,
+        externalId: null, externalVersion: null, syncStatus: 'local', type: 'event', recurrence: 'none', completed: false,
+        title: command.args.title, date: command.args.date, endDate: command.args.date,
+        startTime: command.args.startTime, endTime: command.args.endTime, allDay: false, timeZone: command.args.timeZone,
+        location: '', notes: '', color: 'mint', reminders: [], createdAt: timestamp, updatedAt: timestamp,
+      }
+      return { state: { ...state, calendarEvents: [...state.calendarEvents, event] }, response: tx('Evento «{{title}}» creado en el calendario local para {{date}}, de {{start}} a {{end}}.', { title: event.title, date: assistantDateText(event.date, now, event.timeZone, language), start: event.startTime, end: event.endTime }), openPage: 'calendar' }
+    }
+    case 'create_task_reminder':
+    case 'create_task': {
+      const timestamp = now.toISOString()
+      const timed = command.type === 'create_task_reminder'
+      const time = timed ? command.args.time : '00:00'
+      const reminder = timed ? taskReminderTime(command.args.date, time, timed ? command.args.reminderMinutesBefore : undefined) : null
+      if (reminder && new Date(`${reminder.date}T${reminder.time}:00`).getTime() <= now.getTime()) throw new Error(tx('La hora del aviso ya ha pasado. Elige una hora posterior.'))
+      const task: DashboardState['calendarEvents'][number] = {
+        id: createId(), source: 'local', accountId: null, calendarId: null,
+        externalId: null, externalVersion: null, syncStatus: 'local',
+        type: 'task', recurrence: 'none', completed: false,
+        title: command.args.title, date: command.args.date, endDate: command.args.date,
+        startTime: time, endTime: timed ? time : '23:59', allDay: !timed, timeZone: command.args.timeZone,
+        location: '', notes: '', color: 'mint', reminders: reminder ? [{ id: createId(), ...reminder }] : [], createdAt: timestamp, updatedAt: timestamp,
+      }
+      return { state: { ...state, calendarEvents: [...state.calendarEvents, task] }, response: reminder ? tx('Tarea «{{title}}» creada para {{date}} a las {{time}}. Aviso configurado {{duration}} antes, a las {{reminder}}.', { title: task.title, date: assistantDateText(task.date, now, task.timeZone, language), time, duration: formatTimerDuration((timed ? command.args.reminderMinutesBefore ?? 60 : 60) * 60, language), reminder: reminder.time }) : tx('Tarea «{{title}}» creada en el calendario local para {{date}}.', { title: task.title, date: assistantDateText(task.date, now, task.timeZone, language) }), openPage: 'calendar' }
+    }
     case 'create_note': {
       const timestamp = now.toISOString()
       const note: Note = {
@@ -208,7 +358,7 @@ export function executeAssistantCommand(
         soundUri: null,
         createdAt: now.toISOString(),
       }
-      return { state: { ...state, alarms: [...state.alarms, alarm] }, response: tx('Alarma diaria creada a las {{time}}.', { time: alarm.time }), openPage: 'clock' }
+      return { state: { ...state, alarms: [...state.alarms, alarm] }, response: alarm.weekdays.length === 7 ? tx('Alarma diaria creada a las {{time}}.', { time: alarm.time }) : tx('Alarma creada a las {{time}}: {{days}}.', { time: alarm.time, days: alarmDaysText(alarm.weekdays, language) }), openPage: 'clock' }
     }
     case 'start_timer': {
       const endsAt = new Date(now.getTime() + command.args.durationSeconds * 1_000).toISOString()
@@ -227,13 +377,28 @@ export function executeAssistantCommand(
   }
 }
 
-export function assistantCommandSummary(command: AssistantCommand, language?: SupportedLanguage) {
+export function assistantCommandSummary(command: AssistantCommand, language?: SupportedLanguage, now = new Date()) {
   const tx = translateFor(language)
   switch (command.type) {
+    case 'rename_local_note':
+      return { title: tx('Cambiar nombre de nota'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Nuevo título: {{value}}', { value: command.args.newTitle })] }
+    case 'update_local_event':
+      return { title: tx('Cambiar nombre de evento'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Nuevo título: {{value}}', { value: command.args.newTitle }), tx('Destino: calendario local')] }
+    case 'update_local_task':
+      return { title: tx(command.args.action === 'complete' ? 'Completar tarea' : 'Cambiar nombre de tarea'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), ...(command.args.action === 'rename' ? [tx('Nuevo título: {{value}}', { value: command.args.newTitle })] : []), tx('Destino: calendario local')] }
+    case 'create_birthday':
+      return { title: tx('Crear cumpleaños'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Se repite cada año'), tx('Todo el día · sin aviso'), tx('Destino: calendario local')] }
+    case 'create_event':
+      return { title: tx('Crear evento local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Inicio: {{value}}', { value: command.args.startTime }), tx('Fin: {{value}}', { value: command.args.endTime }), tx('Sin aviso'), tx('Destino: calendario local')] }
+    case 'create_task_reminder': {
+      return { title: tx('Crear tarea local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Hora: {{value}}', { value: command.args.time }), tx('Aviso: {{duration}} antes', { duration: formatTimerDuration((command.args.reminderMinutesBefore ?? 60) * 60, language) }), tx('Destino: calendario local')] }
+    }
+    case 'create_task':
+      return { title: tx('Crear tarea local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Todo el día · sin aviso'), tx('Destino: calendario local')] }
     case 'create_note':
       return { title: tx('Crear nota'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Contenido: {{value}}', { value: command.args.content }), command.args.reminderAt ? tx('Aviso: {{value}}', { value: formatDateTime(command.args.reminderAt, language) }) : tx('Sin aviso')] }
     case 'create_alarm':
-      return { title: tx('Crear alarma diaria'), details: [tx('Hora: {{value}}', { value: formatDateTime(command.args.at, language).split(', ').at(-1) ?? command.args.at }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
+      return { title: tx(command.args.repeatDays.length === 7 ? 'Crear alarma diaria' : 'Crear alarma'), details: [...(command.args.repeatDays.length === 7 ? [] : [tx('Días: {{value}}', { value: alarmDaysText(command.args.repeatDays, language) })]), tx('Hora: {{value}}', { value: formatDateTime(command.args.at, language).split(', ').at(-1) ?? command.args.at }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
     case 'start_timer':
       return { title: tx('Iniciar temporizador'), details: [tx('Duración: {{value}}', { value: formatTimerDuration(command.args.durationSeconds, language) }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
     default:

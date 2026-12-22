@@ -1,3 +1,5 @@
+import { connectionSuccessPage } from './connectionSuccess'
+
 interface Env {
   DB: D1Database
   PUBLIC_BASE_URL: string
@@ -112,9 +114,9 @@ const object = (value: unknown): Json => value && typeof value === 'object' ? va
 const string = (value: unknown, fallback = '') => typeof value === 'string' ? value : fallback
 const date = (value: string) => value.slice(0, 10)
 const time = (value: string) => value.includes('T') ? value.slice(11, 16) : '00:00'
-const nextDate = (value: unknown) => {
+const offsetDate = (value: unknown, days = 1) => {
   const result = new Date(`${String(value)}T12:00:00Z`)
-  result.setUTCDate(result.getUTCDate() + 1)
+  result.setUTCDate(result.getUTCDate() + days)
   return result.toISOString().slice(0, 10)
 }
 const calendarColor = (provider: Provider, value: unknown) => {
@@ -143,21 +145,25 @@ function normalizedEvent(provider: Provider, accountId: string, calendarId: stri
   const raw = object(value)
   if (provider === 'google') {
     const start = object(raw.start); const end = object(raw.end); const allDay = Boolean(start.date)
-    const startValue = string(start.dateTime, string(start.date)); const endValue = string(end.dateTime, string(end.date, startValue))
+    let startValue = string(start.dateTime, string(start.date)); let endValue = string(end.dateTime, string(end.date, startValue))
+    let timeZone = string(start.timeZone, 'Europe/Madrid')
+    if (!allDay && !string(start.timeZone) && /(?:Z|[+-]\d{2}:\d{2})$/i.test(startValue) && Number.isFinite(Date.parse(startValue)) && Number.isFinite(Date.parse(endValue))) {
+      startValue = new Date(startValue).toISOString(); endValue = new Date(endValue).toISOString(); timeZone = 'UTC'
+    }
     const exclusive = allDay && endValue ? new Date(`${endValue}T12:00:00Z`) : null
     if (exclusive) exclusive.setUTCDate(exclusive.getUTCDate() - 1)
     const recurrenceText = JSON.stringify(raw.recurrence ?? '').toUpperCase()
     const recurrence = recurrenceText.includes('FREQ=DAILY') ? 'daily' : recurrenceText.includes('FREQ=WEEKLY') ? 'weekly' : recurrenceText.includes('FREQ=MONTHLY') ? 'monthly' : recurrenceText.includes('FREQ=YEARLY') ? 'yearly' : 'none'
     const reminderConfig = object(raw.reminders)
     const reminders = Array.isArray(reminderConfig.overrides) ? reminderConfig.overrides.flatMap((value, index) => { const override = object(value); return typeof override.minutes === 'number' ? [reminderBefore(date(startValue), allDay ? '09:00' : time(startValue), override.minutes, `google-${string(raw.id)}-${index}`)] : [] }) : []
-    return { provider, accountId, calendarId, externalId: string(raw.id), externalVersion: string(raw.etag, string(raw.updated)) || null, deleted: raw.status === 'cancelled', type: 'event', recurrence, completed: false, title: string(raw.summary, 'Sin título'), date: date(startValue), endDate: exclusive ? exclusive.toISOString().slice(0, 10) : date(endValue), startTime: allDay ? '00:00' : time(startValue), endTime: allDay ? '23:59' : time(endValue), allDay, timeZone: string(start.timeZone, 'Europe/Madrid'), location: string(raw.location), notes: string(raw.description), color: 'blue', reminders, updatedAt: string(raw.updated, new Date().toISOString()) }
+    return { provider, accountId, calendarId, externalId: string(raw.id), externalVersion: string(raw.etag, string(raw.updated)) || null, deleted: raw.status === 'cancelled', type: 'event', recurrence, completed: false, title: string(raw.summary, 'Sin título'), date: date(startValue), endDate: exclusive ? exclusive.toISOString().slice(0, 10) : date(endValue), startTime: allDay ? '00:00' : time(startValue), endTime: allDay ? '23:59' : time(endValue), allDay, timeZone, location: string(raw.location), notes: string(raw.description), color: 'blue', reminders, updatedAt: string(raw.updated, new Date().toISOString()) }
   }
   const start = object(raw.start); const end = object(raw.end); const location = object(raw.location)
   const startValue = string(start.dateTime); const endValue = string(end.dateTime, startValue); const allDay = Boolean(raw.isAllDay)
   const pattern = object(object(raw.recurrence).pattern)
   const recurrence = pattern.type === 'daily' ? 'daily' : pattern.type === 'weekly' ? 'weekly' : pattern.type === 'absoluteMonthly' || pattern.type === 'relativeMonthly' ? 'monthly' : pattern.type === 'absoluteYearly' || pattern.type === 'relativeYearly' ? 'yearly' : 'none'
   const reminders = raw.isReminderOn && typeof raw.reminderMinutesBeforeStart === 'number' ? [reminderBefore(date(startValue), allDay ? '09:00' : time(startValue), raw.reminderMinutesBeforeStart, `outlook-${string(raw.id)}`)] : []
-  return { provider, accountId, calendarId, externalId: string(raw.id), externalVersion: string(raw.changeKey, string(raw['@odata.etag'])) || null, deleted: Boolean(raw.isCancelled) || Boolean(raw['@removed']), type: 'event', recurrence, completed: false, title: string(raw.subject, 'Sin título'), date: date(startValue), endDate: date(endValue), startTime: allDay ? '00:00' : time(startValue), endTime: allDay ? '23:59' : time(endValue), allDay, timeZone: string(start.timeZone, 'Europe/Madrid'), location: string(location.displayName), notes: string(raw.bodyPreview), color: 'mint', reminders, updatedAt: string(raw.lastModifiedDateTime, new Date().toISOString()) }
+  return { provider, accountId, calendarId, externalId: string(raw.id), externalVersion: string(raw.changeKey, string(raw['@odata.etag'])) || null, deleted: Boolean(raw.isCancelled) || Boolean(raw['@removed']), type: 'event', recurrence, completed: false, title: string(raw.subject, 'Sin título'), date: date(startValue), endDate: allDay && date(endValue) > date(startValue) ? offsetDate(date(endValue), -1) : date(endValue), startTime: allDay ? '00:00' : time(startValue), endTime: allDay ? '23:59' : time(endValue), allDay, timeZone: string(start.timeZone, 'Europe/Madrid'), location: string(location.displayName), notes: string(raw.bodyPreview), color: 'mint', reminders, updatedAt: string(raw.lastModifiedDateTime, new Date().toISOString()) }
 }
 
 async function pushOutbox(provider: Provider, token: string, entries: Json[]) {
@@ -176,8 +182,8 @@ async function pushOutbox(provider: Provider, token: string, entries: Json[]) {
     const googleFrequency = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' }[string(event.recurrence)]
     const outlookPattern = string(event.recurrence) === 'daily' ? { type: 'daily', interval: 1 } : string(event.recurrence) === 'weekly' ? { type: 'weekly', interval: 1, daysOfWeek: [outlookWeekday(event.date)] } : string(event.recurrence) === 'monthly' ? { type: 'absoluteMonthly', interval: 1, dayOfMonth: Number(string(event.date).slice(8, 10)) } : string(event.recurrence) === 'yearly' ? { type: 'absoluteYearly', interval: 1, dayOfMonth: Number(string(event.date).slice(8, 10)), month: Number(string(event.date).slice(5, 7)) } : null
     const body = provider === 'google'
-      ? { summary: event.title, description: event.notes, location: event.location, start: event.allDay ? { date: event.date } : { dateTime: `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: event.allDay ? { date: nextDate(event.endDate) } : { dateTime: `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: googleFrequency ? [`RRULE:FREQ=${googleFrequency}`] : undefined, reminders: { useDefault: false, overrides: reminders.slice(0, 5).map((minutes) => ({ method: 'popup', minutes })) } }
-      : { subject: event.title, body: { contentType: 'text', content: event.notes }, location: { displayName: event.location }, isAllDay: event.allDay, start: { dateTime: `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: { dateTime: `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: outlookPattern ? { pattern: outlookPattern, range: { type: 'noEnd', startDate: event.date, recurrenceTimeZone: eventTimeZone } } : null, isReminderOn: reminders.length > 0, reminderMinutesBeforeStart: reminders.at(-1) ?? 0 }
+      ? { summary: event.title, description: event.notes, location: event.location, start: event.allDay ? { date: event.date } : { dateTime: `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: event.allDay ? { date: offsetDate(event.endDate) } : { dateTime: `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: googleFrequency ? [`RRULE:FREQ=${googleFrequency}`] : undefined, reminders: { useDefault: false, overrides: reminders.slice(0, 5).map((minutes) => ({ method: 'popup', minutes })) } }
+      : { subject: event.title, body: { contentType: 'text', content: event.notes }, location: { displayName: event.location }, isAllDay: event.allDay, start: { dateTime: event.allDay ? `${event.date}T00:00:00` : `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: { dateTime: event.allDay ? `${offsetDate(event.endDate)}T00:00:00` : `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: outlookPattern ? { pattern: outlookPattern, range: { type: 'noEnd', startDate: event.date, recurrenceTimeZone: eventTimeZone } } : null, isReminderOn: reminders.length > 0, reminderMinutesBeforeStart: reminders.at(-1) ?? 0 }
     try {
       if (operation === 'delete' && !externalId) { acknowledgedOutboxIds.push(entryId); continue }
       const response = await providerFetch(endpoint, token, { method: operation === 'create' ? 'POST' : operation === 'delete' ? 'DELETE' : 'PATCH', body: operation === 'delete' ? undefined : JSON.stringify(body), headers: entry.expectedVersion ? { 'If-Match': String(entry.expectedVersion) } : undefined })
@@ -195,7 +201,7 @@ async function pushOutbox(provider: Provider, token: string, entries: Json[]) {
 export async function pullGoogle(token: string, accountId: string, cursors: Json) {
   const calendarsPayload = await (await providerFetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', token)).json<Json>()
   const calendarItems = Array.isArray(calendarsPayload.items) ? calendarsPayload.items.map(object) : []
-  const calendars = calendarItems.map((item) => ({ id: `google:${encodeURIComponent(accountId)}:${encodeURIComponent(string(item.id))}`, accountId, provider: 'google', remoteId: string(item.id), name: string(item.summary, 'Calendario'), color: calendarColor('google', item.backgroundColor ?? item.colorId), visible: true, readOnly: item.accessRole === 'reader' }))
+  const calendars = calendarItems.map((item) => ({ id: `google:${encodeURIComponent(accountId)}:${encodeURIComponent(string(item.id))}`, accountId, provider: 'google', remoteId: string(item.id), name: string(item.summary, 'Calendario'), color: calendarColor('google', item.backgroundColor ?? item.colorId), visible: true, readOnly: !['writer', 'owner', 'writerWithoutPrivateAccess'].includes(string(item.accessRole)) }))
   const events: unknown[] = []; const nextCursors: Json = { ...cursors }
   for (const calendar of calendars) {
     const query = new URLSearchParams({ showDeleted: 'true', singleEvents: 'true', maxResults: '2500' })
@@ -276,7 +282,7 @@ async function handle(request: Request, env: Env) {
     await env.DB.prepare('INSERT INTO connections (id, provider, email, display_name, connection_hash, encrypted_tokens, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(connectionId, provider, profile.email, profile.displayName, await hash(connectionToken), await encrypt(env, tokens), Date.now()).run()
     const result = { account: { id: connectionId, provider, email: profile.email, displayName: profile.displayName, status: 'connected', enabled: true, lastSyncedAt: null, error: null }, connectionToken }
     await env.DB.prepare("UPDATE pairings SET status = 'connected', result_json = ? WHERE id = ?").bind(await encrypt(env, result), pairing.id).run()
-    return new Response('<!doctype html><meta charset="utf-8"><title>Pablo Tablet</title><h1>Cuenta conectada</h1><p>Ya puedes cerrar esta pestaña. La tablet comenzará a sincronizar.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    return new Response(connectionSuccessPage(provider), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
   }
   const pairingMatch = /^\/v1\/calendar\/pairings\/([^/]+)$/.exec(url.pathname)
   if (request.method === 'GET' && pairingMatch) {

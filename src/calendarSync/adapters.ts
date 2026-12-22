@@ -1,3 +1,4 @@
+import { addDaysToDateKey } from '../calendarRecurrence'
 import type { CalendarEventColor, CalendarEventRecurrence } from '../dashboardState'
 import type { CalendarProviderId, RemoteCalendarEvent, SyncedCalendar } from './contracts'
 
@@ -39,8 +40,14 @@ export function mapGoogleEvent(accountId: string, calendarId: string, value: unk
   const start = object(raw.start)
   const end = object(raw.end)
   const allDay = Boolean(start.date)
-  const startValue = text(start.dateTime, text(start.date))
-  const endValue = text(end.dateTime, text(end.date, startValue))
+  let startValue = text(start.dateTime, text(start.date))
+  let endValue = text(end.dateTime, text(end.date, startValue))
+  let timeZone = text(start.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid')
+  if (!allDay && !text(start.timeZone) && /(?:Z|[+-]\d{2}:\d{2})$/i.test(startValue) && Number.isFinite(Date.parse(startValue)) && Number.isFinite(Date.parse(endValue))) {
+    startValue = new Date(startValue).toISOString()
+    endValue = new Date(endValue).toISOString()
+    timeZone = 'UTC'
+  }
   const exclusiveEnd = allDay && endValue ? new Date(`${endValue}T12:00:00`) : null
   const reminderConfig = object(raw.reminders)
   const reminders = Array.isArray(reminderConfig.overrides) ? reminderConfig.overrides.flatMap((value, index) => {
@@ -56,7 +63,7 @@ export function mapGoogleEvent(accountId: string, calendarId: string, value: unk
     endDate: exclusiveEnd ? exclusiveEnd.toISOString().slice(0, 10) : datePart(endValue || startValue),
     startTime: allDay ? '00:00' : timePart(startValue), endTime: allDay ? '23:59' : timePart(endValue), allDay,
     isHoliday: allDay && (isHolidayCalendar(calendarId) || raw.eventType === 'holiday' || raw.isHoliday === true),
-    timeZone: text(start.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid'),
+    timeZone,
     location: text(raw.location), notes: text(raw.description), color: colorFor(raw.colorId),
     reminders,
     updatedAt: text(raw.updated, new Date().toISOString()),
@@ -79,7 +86,7 @@ export function mapOutlookEvent(accountId: string, calendarId: string, value: un
     provider: 'outlook', accountId, calendarId, externalId: id,
     externalVersion: text(raw.changeKey) || text(raw['@odata.etag']) || null,
     deleted: Boolean(raw.isCancelled) || Object.keys(removed).length > 0, type: 'event', recurrence: recurrence(raw.recurrence), completed: false,
-    title: text(raw.subject, 'Sin título'), date: datePart(startValue), endDate: datePart(endValue || startValue),
+    title: text(raw.subject, 'Sin título'), date: datePart(startValue), endDate: raw.isAllDay && datePart(endValue) > datePart(startValue) ? addDaysToDateKey(datePart(endValue), -1) : datePart(endValue || startValue),
     startTime: raw.isAllDay ? '00:00' : timePart(startValue), endTime: raw.isAllDay ? '23:59' : timePart(endValue), allDay: Boolean(raw.isAllDay),
     isHoliday: Boolean(raw.isAllDay) && (isHolidayCalendar(calendarId) || holidayCalendarPattern.test(JSON.stringify(raw.categories ?? [])) || raw.isHoliday === true),
     timeZone: text(start.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid'),
@@ -99,6 +106,6 @@ export function mapRemoteCalendar(provider: CalendarProviderId, accountId: strin
     name: text(raw.summary, text(raw.name, 'Calendario')),
     color: colorFor(raw.backgroundColor ?? raw.color),
     visible: true,
-    readOnly: provider === 'google' ? text(raw.accessRole) === 'reader' : Boolean(raw.canEdit === false),
+    readOnly: provider === 'google' ? !['writer', 'owner', 'writerWithoutPrivateAccess'].includes(text(raw.accessRole)) : Boolean(raw.canEdit === false),
   }
 }

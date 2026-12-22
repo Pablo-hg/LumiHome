@@ -81,6 +81,7 @@
     <string name="error_mobile_admin_unknown_network">error de red desconocido</string>
     <string name="error_mobile_admin_status">No se pudo consultar el servidor local.</string>
     <string name="error_mobile_admin_enabled_missing">Falta indicar si el acceso móvil debe estar activado.</string>
+    <string name="error_mobile_admin_dev_unavailable">La administración desde otros dispositivos no está disponible en Pablo Tablet DEV.</string>
     <string name="error_mobile_admin_notifications_permission">Permite las notificaciones para mantener visible el servicio de administración móvil.</string>
     <string name="error_mobile_admin_pairing_qr">No se pudo crear el QR de vinculación.</string>
     <string name="error_mobile_admin_request_approve">La solicitud ya no se puede aprobar.</string>
@@ -141,4 +142,6 @@
     <string name="error_pairing_too_many_attempts">Demasiados intentos de vinculación. Inténtalo de nuevo en %1$d segundos.</string>
     <string name="error_mobile_credential_short">Credencial no válida</string>
     <string name="error_mobile_access_revoked">Acceso revocado desde la tablet</string>
+    <string name="error_mobile_state_conflict">Los datos han cambiado. Actualiza el panel y vuelve a intentarlo.</string>
+    <string name="error_mobile_external_calendar_readonly">Edita los calendarios externos en su aplicación de origen.</string>
 </resources>

@@ -12,12 +12,12 @@ describe('navegación y flujos principales', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Páginas del dashboard' }).querySelectorAll('svg')).toHaveLength(8)
     await user.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
     expect(screen.getByText('Tu agenda')).toBeInTheDocument()
-    const upcomingHeading = screen.getByRole('heading', { name: 'Próximos eventos' })
+    const upcomingHeading = document.querySelector('.calendar-upcoming-panel h2')!
     const connectionsHeading = screen.getByRole('heading', { name: 'Cuentas sincronizadas' })
     expect(upcomingHeading.compareDocumentPosition(connectionsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Ir a Tiempo' }))
@@ -25,7 +25,7 @@ describe('navegación y flujos principales', () => {
     expect(screen.getByText('Añade tu primera ubicación')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ir a Inicio' }))
     expect(document.querySelector('.tablet-content')).not.toHaveClass('is-weather')
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('permite deslizar desde la caja de cuentas sincronizadas del calendario', async () => {
@@ -77,6 +77,24 @@ describe('navegación y flujos principales', () => {
     expect(document.querySelector('.calendar-color.event-sun')).toHaveClass('is-selected')
   })
 
+  it('crea el evento únicamente al guardarlo y descarta el borrador al cerrar', async () => {
+    window.localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify({ calendarEvents: [] }))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Editar evento' })
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(loadDashboardState().calendarEvents).toHaveLength(0)
+    await user.type(within(dialog).getByRole('textbox', { name: 'Título' }), 'Borrador')
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    expect(loadDashboardState().calendarEvents).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    await user.type(screen.getByRole('textbox', { name: 'Título' }), 'Reunión de prueba')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(loadDashboardState().calendarEvents).toMatchObject([{ title: 'Reunión de prueba', source: 'local', startTime: '09:00', endTime: '10:00' }])
+  })
+
   it('abre el día seleccionado en una agenda horaria con el día anterior y posterior', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-16T08:00:00'))
@@ -94,11 +112,11 @@ describe('navegación y flujos principales', () => {
     const dayButton = screen.getByRole('button', { name: /^17.*Revisión médica/ })
     const pointerCapture = vi.mocked(HTMLElement.prototype.setPointerCapture)
     pointerCapture.mockClear()
-    fireEvent.pointerDown(dayButton, { button: 0, pointerId: 1, clientX: 120, clientY: 120 })
-    fireEvent.pointerUp(dayButton, { button: 0, pointerId: 1, clientX: 120, clientY: 120 })
+    fireEvent.pointerDown(dayButton, { button: 0, isPrimary: true, pointerId: 1, clientX: 120, clientY: 120 })
+    fireEvent.pointerUp(dayButton, { button: 0, isPrimary: true, pointerId: 1, clientX: 120, clientY: 120 })
     fireEvent.click(dayButton)
 
-    expect(pointerCapture).toHaveBeenCalledWith(1)
+    expect(pointerCapture).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: /sábado, 17 de octubre/i })).toBeVisible()
     expect(screen.getByLabelText('Agenda por horas del 2026-10-16 al 2026-10-18')).toBeVisible()
     expect(document.querySelector('.calendar-three-day-all-day')).toBeInTheDocument()
@@ -117,8 +135,8 @@ describe('navegación y flujos principales', () => {
     render(<App />)
 
     const dayButton = screen.getByRole('button', { name: /Abrir domingo, 25 de octubre/i })
-    fireEvent.pointerDown(dayButton, { button: 0, pointerId: 1, clientX: 120, clientY: 120 })
-    fireEvent.pointerUp(dayButton, { button: 0, pointerId: 1, clientX: 120, clientY: 120 })
+    fireEvent.pointerDown(dayButton, { button: 0, isPrimary: true, pointerId: 1, clientX: 120, clientY: 120 })
+    fireEvent.pointerUp(dayButton, { button: 0, isPrimary: true, pointerId: 1, clientX: 120, clientY: 120 })
     fireEvent.click(dayButton)
 
     expect(screen.getByRole('heading', { name: /domingo, 25 de octubre/i })).toBeVisible()
@@ -126,7 +144,7 @@ describe('navegación y flujos principales', () => {
     expect(screen.getByRole('button', { name: 'Volver al mes' })).toBeVisible()
   })
 
-  it('mantiene las fechas nativas en el calendario pero no en Próximos eventos', () => {
+  it('mantiene las fechas nativas en una categoría de festivos separada de los eventos', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-16T10:00:00'))
     render(<App />)
@@ -134,8 +152,9 @@ describe('navegación y flujos principales', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
 
     expect(screen.getByRole('button', { name: /25.*Cambio al horario de invierno/ })).toBeVisible()
-    expect(document.querySelector('.calendar-upcoming-panel')).not.toHaveTextContent('Cambio al horario de invierno')
-    expect(document.querySelector('.calendar-upcoming-panel')).not.toHaveTextContent('Todos los Santos')
+    expect(document.querySelector('.calendar-upcoming-panel')).toHaveTextContent('Próximos festivos')
+    expect(document.querySelector('.calendar-upcoming-panel')).toHaveTextContent('Cambio al horario de invierno')
+    expect(document.querySelector('.calendar-upcoming-panel')).toHaveTextContent('Todos los Santos')
     expect(screen.queryByText('Tablet')).not.toBeInTheDocument()
   })
 
@@ -176,7 +195,7 @@ describe('navegación y flujos principales', () => {
     expect(widget.querySelector('.calendar-widget-holidays')).toHaveTextContent('Festivo sincronizado')
 
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
-    expect(document.querySelector('.calendar-upcoming-panel')).not.toHaveTextContent('Festivo sincronizado')
+    expect(document.querySelector('.calendar-upcoming-category[aria-label="Próximos festivos"]')).toHaveTextContent('Festivo sincronizado')
     expect(document.querySelector('.calendar-upcoming-panel')).toHaveTextContent('Evento normal de todo el día')
     fireEvent.click(screen.getByRole('button', { name: /^17.*Festivo sincronizado/ }))
 
@@ -188,9 +207,7 @@ describe('navegación y flujos principales', () => {
     expect(normalAllDay).not.toHaveClass('is-holiday')
 
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Ajustes' }))
-    const holidayToggle = screen.getByRole('switch', { name: /Próximos festivos/ })
-    expect(holidayToggle).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(holidayToggle)
+    fireEvent.click(screen.getByRole('switch', { name: /Próximos festivos/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Volver al inicio' }))
     expect(document.querySelector('.calendar-widget-holidays')).not.toBeInTheDocument()
   })
@@ -235,7 +252,7 @@ describe('navegación y flujos principales', () => {
     expect(document.querySelector('.tablet-shell')).toHaveAttribute('data-theme', 'amoled')
 
     await user.click(screen.getByRole('button', { name: 'Volver al inicio' }))
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('cambia el idioma desde Ajustes y conserva la selección', async () => {

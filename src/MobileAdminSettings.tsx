@@ -44,6 +44,11 @@ export function MobileAdminSettings() {
   const [editingName, setEditingName] = useState('')
   const [now, setNow] = useState(() => new Date().getTime())
   const pairingRef = useRef<PairingSession | null>(null)
+  const pairingPanelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (pairing) pairingPanelRef.current?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+  }, [pairing])
 
   const storePairing = useCallback((nextPairing: PairingSession | null) => {
     pairingRef.current = nextPairing
@@ -133,7 +138,7 @@ export function MobileAdminSettings() {
   useEffect(() => {
     if (!pairing) return
     let cancelled = false
-    void QRCode.toDataURL(pairing.url, { width: 360, margin: 2, color: { dark: '#10142c', light: '#ffffff' } })
+    void QRCode.toDataURL(pairing.url, { width: 360, margin: 4, color: { dark: '#10142c', light: '#ffffff' } })
       .then((value) => { if (!cancelled) setPairingQr(value) })
       .catch(() => { if (!cancelled) setMessage(tx('No se pudo dibujar el QR.')) })
     return () => { cancelled = true }
@@ -236,7 +241,7 @@ export function MobileAdminSettings() {
   const activeDevices = devices.filter((device) => device.revokedAt === null)
 
   return (
-    <section className="settings-section mobile-admin-section" data-swipe-block aria-labelledby="mobile-admin-title">
+    <section className="settings-section mobile-admin-section" aria-labelledby="mobile-admin-title">
       <div className="section-heading">
         <div><p className="eyebrow">{tx('Red local')}</p><h2 id="mobile-admin-title">{tx('Administración móvil')}</h2></div>
         <Smartphone size={22} />
@@ -265,7 +270,7 @@ export function MobileAdminSettings() {
           <Link2 size={19} />{tx('Vincular un móvil')}
         </button>
       ) : (
-        <div className="pairing-panel">
+        <div ref={pairingPanelRef} className="pairing-panel" data-swipe-block>
           <div className="pairing-panel-header"><div><strong>{tx('Escanea este QR')}</strong><small>{tx('Caduca en {{time}}', { time: `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}` })}</small></div><button type="button" className="icon-button" onClick={() => void closePairing()} aria-label={tx('Cerrar QR')}><X size={18} /></button></div>
           {pairingQr ? <img src={pairingQr} alt={tx('QR temporal para vincular un móvil')} className="pairing-qr" /> : <div className="pairing-qr-placeholder">{tx('Preparando QR…')}</div>}
           <code className="pairing-address">{pairing.url}</code>

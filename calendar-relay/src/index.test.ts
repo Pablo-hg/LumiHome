@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { connectionSuccessPage } from './connectionSuccess'
 import worker, { pullGoogle, pullOutlook } from './index'
 
 const jsonResponse = (body: unknown, status = 200) => Response.json(body, { status })
@@ -43,6 +44,15 @@ describe('calendar provider pagination', () => {
     expect(requested.some((url) => url.includes('pageToken=page-2'))).toBe(true)
   })
 
+  it('normalizes an Outlook all-day event with an exclusive end date', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      if (String(input).includes('/me/calendars?')) return jsonResponse({ value: [{ id: 'calendar-1', name: 'Trabajo', canEdit: true }] })
+      return jsonResponse({ value: [{ id: 'all-day', subject: 'Viaje', isAllDay: true, start: { dateTime: '2026-12-24T00:00:00', timeZone: 'UTC' }, end: { dateTime: '2026-12-26T00:00:00', timeZone: 'UTC' } }] })
+    }))
+    const result = await pullOutlook('test-token', 'account', {})
+    expect(result.events).toMatchObject([{ date: '2026-12-24', endDate: '2026-12-25', allDay: true }])
+  })
+
   it('recovers an invalid Outlook delta link and follows nextLink', async () => {
     const requested: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
@@ -61,5 +71,13 @@ describe('calendar provider pagination', () => {
     expect(requested).toContain('https://graph.microsoft.com/expired-delta')
     expect(requested.some((url) => url.includes('/calendarView/delta?'))).toBe(true)
     expect(requested).toContain('https://graph.microsoft.com/page-2')
+  })
+})
+
+describe('account connected page', () => {
+  it.each([['google', 'Google'], ['outlook', 'Outlook']] as const)('names the %s account and tells the user to continue on the tablet', (provider, name) => {
+    const page = connectionSuccessPage(provider)
+    expect(page).toContain('Tu cuenta de ' + name + ' se ha conectado')
+    expect(page).toContain('Continúa en la tablet')
   })
 })

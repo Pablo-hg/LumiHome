@@ -4,6 +4,12 @@ import { DASHBOARD_PAGES, DASHBOARD_THEMES, loadDashboardState, saveDashboardSta
 describe('migraciones del estado', () => {
   beforeEach(() => window.localStorage.clear())
 
+  it('mantiene el reloj clásico en configuraciones anteriores o con un estilo desconocido', () => {
+    for (const clockWidgetStyle of [undefined, null, 'unknown', {}, 42]) {
+      expect(loadDashboardState(JSON.stringify({ preferences: { clockWidgetStyle } })).preferences.clockWidgetStyle).toBe('digital')
+    }
+  })
+
   it('migra una nota simple de v1 y habilita las páginas añadidas después', () => {
     window.localStorage.setItem('pablo-tablet.dashboard.v1', JSON.stringify({
       note: 'Comprar pan',
@@ -44,6 +50,16 @@ describe('migraciones del estado', () => {
     expect(state.preferences.themeId).toBe('original')
     expect(state.preferences.autoRotate).toBe(true)
     expect(state.preferences.showUpcomingCalendarHolidays).toBe(true)
+  })
+
+  it('conserva desactivada la página de Lumi al recuperar un estado actual', () => {
+    const state = loadDashboardState(JSON.stringify({ preferences: { assistantEnabled: true, enabledPageIds: ['dashboard', 'clock'] } }))
+    expect(state.preferences.enabledPageIds).toEqual(['dashboard', 'clock'])
+  })
+
+  it('incorpora Lumi al migrar un estado v17 anterior al asistente', () => {
+    const state = loadDashboardState(JSON.stringify({ preferences: { enabledPageIds: ['dashboard', 'clock'] } }))
+    expect(state.preferences.enabledPageIds).toEqual(['dashboard', 'clock', 'assistant'])
   })
 
   it('conserva todos los trazos y puntos válidos al guardar y reabrir un dibujo grande', () => {

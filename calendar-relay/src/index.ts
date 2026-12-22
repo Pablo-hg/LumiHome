@@ -1,3 +1,5 @@
+import { connectionSuccessPage } from './connectionSuccess'
+
 interface Env {
   DB: D1Database
   PUBLIC_BASE_URL: string
@@ -280,7 +282,7 @@ async function handle(request: Request, env: Env) {
     await env.DB.prepare('INSERT INTO connections (id, provider, email, display_name, connection_hash, encrypted_tokens, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(connectionId, provider, profile.email, profile.displayName, await hash(connectionToken), await encrypt(env, tokens), Date.now()).run()
     const result = { account: { id: connectionId, provider, email: profile.email, displayName: profile.displayName, status: 'connected', enabled: true, lastSyncedAt: null, error: null }, connectionToken }
     await env.DB.prepare("UPDATE pairings SET status = 'connected', result_json = ? WHERE id = ?").bind(await encrypt(env, result), pairing.id).run()
-    return new Response('<!doctype html><meta charset="utf-8"><title>Pablo Tablet</title><h1>Cuenta conectada</h1><p>Ya puedes cerrar esta pestaña. La tablet comenzará a sincronizar.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    return new Response(connectionSuccessPage(provider), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
   }
   const pairingMatch = /^\/v1\/calendar\/pairings\/([^/]+)$/.exec(url.pathname)
   if (request.method === 'GET' && pairingMatch) {

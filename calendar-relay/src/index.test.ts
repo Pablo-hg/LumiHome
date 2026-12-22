@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { connectionSuccessPage } from './connectionSuccess'
 import worker, { pullGoogle, pullOutlook } from './index'
 
 const jsonResponse = (body: unknown, status = 200) => Response.json(body, { status })
@@ -70,5 +71,13 @@ describe('calendar provider pagination', () => {
     expect(requested).toContain('https://graph.microsoft.com/expired-delta')
     expect(requested.some((url) => url.includes('/calendarView/delta?'))).toBe(true)
     expect(requested).toContain('https://graph.microsoft.com/page-2')
+  })
+})
+
+describe('account connected page', () => {
+  it.each([['google', 'Google'], ['outlook', 'Outlook']] as const)('names the %s account and tells the user to continue on the tablet', (provider, name) => {
+    const page = connectionSuccessPage(provider)
+    expect(page).toContain('Tu cuenta de ' + name + ' se ha conectado')
+    expect(page).toContain('Continúa en la tablet')
   })
 })

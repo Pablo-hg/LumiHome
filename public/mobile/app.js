@@ -35,6 +35,9 @@ let reloadTimer = null
 let online = false
 let photoUrls = []
 let feedbackReports = []
+let sendingFeedback = false
+const feedbackCheckedAt = new Map()
+const FEEDBACK_FINAL_STATUSES = new Set(['implemented', 'closed'])
 
 const mobileEnglish = {
   'Fecha de inicio': 'Start date', 'Fecha de fin': 'End date', 'Hora de inicio': 'Start time', 'Hora de fin': 'End time',
@@ -92,12 +95,12 @@ const mobileEnglish = {
   'La tablet aplicará el tema oscuro, el brillo y los volúmenes indicados durante este horario.': 'The tablet will apply the dark theme, brightness and volume levels during this schedule.',
   'Horario': 'Schedule', 'Desde': 'From', 'Hasta': 'Until', 'Brillo nocturno': 'Night brightness', 'Alarmas por la noche': 'Alarms at night', 'Volumen nocturno': 'Night volume', 'Guardar en la tablet': 'Save to tablet',
   'Los ajustes diurnos se conservan y se recuperan automáticamente al terminar el horario.': 'Daytime settings are preserved and restored automatically when the schedule ends.',
-  'Comentarios y mejoras': 'Feedback and improvements', 'Comunica errores, sugerencias o nuevas funciones': 'Report errors, suggestions or new features', 'Seguimiento protegido': 'Protected tracking',
-  'El comentario se guarda primero en la tablet y se convierte en un GitHub Issue. Aquí podrás consultar si está enviado, visto, en desarrollo o implementado.': 'Feedback is saved on the tablet first and then converted into a GitHub Issue. You can check whether it has been sent, seen, is in progress or has been implemented.',
+  'Comentarios y mejoras': 'Feedback and improvements', 'Comunica errores, sugerencias o nuevas funciones': 'Report errors, suggestions or new features', 'Cómo funciona': 'How it works',
+  'El comentario se guarda en la tablet y se publica como incidencia en GitHub, donde cualquiera puede leerlo. Aquí verás si está enviado, visto, en desarrollo o implementado.': 'Feedback is saved on the tablet and published as a GitHub issue that anyone can read. Here you can see whether it has been sent, seen, is in progress or has been implemented.', 'Asistente': 'Assistant', 'Ver en GitHub': 'View on GitHub', 'Enviando…': 'Sending…', 'Enviar comentario': 'Send feedback',
   'Error': 'Error', 'Mejora': 'Improvement', 'Nueva función': 'New feature', 'Importancia': 'Priority', 'Normal': 'Normal', 'Baja': 'Low', 'Alta': 'High', 'Bloqueante': 'Blocking', 'Resumen breve': 'Short summary', 'Apartado afectado': 'Affected section', 'Administración móvil': 'Mobile administration', 'Actualizaciones': 'Updates', 'Otro': 'Other', 'Descripción': 'Description',
   'Explica qué ocurre o qué te gustaría mejorar': 'Explain what happens or what you would like to improve',
-  'He revisado el texto y no contiene datos personales que no quiera compartir con el desarrollador.': 'I have reviewed the text and it contains no personal data that I do not want to share with the developer.',
-  'Guardar y preparar envío': 'Save and prepare submission', 'Todavía no se ha creado el Issue.': 'The Issue has not been created yet.', 'Reintentar envío': 'Retry submission', 'Enviar ahora': 'Send now', 'Actualizar estado': 'Refresh status', 'Todavía no has enviado ningún comentario desde este móvil.': 'You have not sent any feedback from this phone yet.',
+  'He revisado el texto: será público y no contiene datos personales.': 'I have reviewed the text: it will be public and contains no personal data.',
+  'Guardado en la tablet; todavía no se ha enviado.': 'Saved on the tablet; not sent yet.', 'Reintentar envío': 'Retry submission', 'Enviar ahora': 'Send now', 'Actualizar estado': 'Refresh status', 'Todavía no has enviado ningún comentario desde este dispositivo.': 'You have not sent any feedback from this device yet.',
   'Sube y visualiza imágenes guardadas en la tablet': 'Upload and view images saved on the tablet', 'Elegir fotografías': 'Choose photos', 'Subir a la tablet': 'Upload to tablet',
   'El límite depende del almacenamiento libre de la tablet. El borrado se realiza desde la propia tablet.': 'The limit depends on free tablet storage. Photos are deleted from the tablet itself.', 'No hay fotos guardadas.': 'There are no saved photos.',
   'Sincronización activa': 'Sync active', 'Sin conexión': 'Offline', 'No autorizado': 'Unauthorised', 'Pendiente de autorización': 'Awaiting authorisation',
@@ -107,7 +110,7 @@ const mobileEnglish = {
   'Escribe un nombre para reconocer este móvil.': 'Enter a name to identify this phone.', 'Solicitud enviada. Acéptala físicamente en la tablet.': 'Request sent. Accept it physically on the tablet.', 'Móvil vinculado correctamente': 'Phone linked successfully',
   'No se pudo completar la operación.': 'The operation could not be completed.', 'No se pudo buscar la ciudad.': 'The city could not be searched.', 'No se encontró esa ciudad.': 'That city could not be found.', 'Esa ciudad ya está añadida.': 'That city has already been added.', 'El horario nocturno no es válido.': 'The night-mode schedule is invalid.',
   '¿Eliminar esta nota?': 'Delete this note?', 'Título de la nota': 'Note title', '¿Eliminar este elemento del calendario?': 'Delete this calendar item?', '¿Eliminar esta alarma?': 'Delete this alarm?',
-  'Dibujo': 'Drawing', 'Guardado localmente; falta crear el Issue': 'Saved locally; the Issue still needs to be created', 'Guardado, pero el envío ha fallado': 'Saved, but submission failed',
+  'Dibujo': 'Drawing', 'Guardado, pero el envío ha fallado': 'Saved, but submission failed',
   'Finalizado': 'Finished', 'Vencida': 'Overdue', 'Se repite': 'Repeats', 'Próximo': 'Upcoming', 'En curso': 'In progress',
   'Datos actualizados': 'Data refreshed', 'Nota creada': 'Note created', 'Calendario actualizado': 'Calendar updated', 'Alarma creada': 'Alarm created', 'Temporizador añadido': 'Timer added', 'Ubicación añadida': 'Location added',
   'Buscando {{name}}…': 'Searching for {{name}}…', 'Subiendo {{name}}…': 'Uploading {{name}}…', 'Foto guardada en la tablet': 'Photo saved on the tablet', '{{count}} fotos guardadas en la tablet': '{{count}} photos saved on the tablet', 'Modo nocturno actualizado en la tablet': 'Night mode updated on the tablet',
@@ -288,13 +291,14 @@ async function loadState(silent = false) {
   }
 }
 
-async function saveState(message = language() === 'en' ? 'Change saved' : 'Cambio guardado', nextState = dashboard) {
+async function saveState(message = language() === 'en' ? 'Change saved' : 'Cambio guardado', nextState = dashboard, submittedForm = null) {
   if (!online || !dashboard || savingState) return false
   savingState = true
   try {
     const result = await api('/api/state', { method: 'PUT', body: JSON.stringify({ state: nextState, expectedUpdatedAt: dashboardRevision }) })
     dashboard = nextState
     dashboardRevision = result.updatedAt ?? dashboardRevision
+    submittedForm?.reset()
     toast(message)
     return true
   } catch (error) {
@@ -312,10 +316,31 @@ async function loadFeedback(silent = false) {
     const result = await api('/api/feedback')
     feedbackReports = Array.isArray(result.reports) ? result.reports : []
     if (activeTab === 'feedback') render()
+    void refreshOpenFeedback()
   } catch (error) {
     if (!silent) toast(error.message)
     throw error
   }
+}
+
+// La tablet guarda el último estado conocido; aquí se consulta el actual. El servicio
+// admite 10 peticiones por minuto, así que se limitan y no se repiten enseguida.
+async function refreshOpenFeedback() {
+  const due = feedbackReports
+    .filter((report) => report.githubIssueNumber && !FEEDBACK_FINAL_STATUSES.has(report.status) && Date.now() - (feedbackCheckedAt.get(report.id) ?? 0) > 60_000)
+    .slice(0, 5)
+  for (const { id } of due) {
+    if (activeTab !== 'feedback' || !online) return
+    feedbackCheckedAt.set(id, Date.now())
+    try {
+      replaceFeedback((await api(`/api/feedback/${encodeURIComponent(id)}/refresh`, { method: 'POST' })).report)
+    } catch { return } // Se conserva el último estado; el botón permite reintentar y ver el motivo.
+  }
+}
+
+function replaceFeedback(report) {
+  feedbackReports = feedbackReports.map((item) => item.id === report.id ? report : item)
+  if (activeTab === 'feedback') render()
 }
 
 function disconnectSocket() {
@@ -512,6 +537,8 @@ function feedbackStatus(report) {
   if (report.status === 'seen') return language() === 'en' ? 'Seen by developer' : 'Visto por el desarrollador'
   if (report.status === 'in_progress') return language() === 'en' ? 'In progress' : 'En desarrollo'
   if (report.status === 'implemented') return language() === 'en' ? 'Implemented' : 'Implementado'
+  if (report.status === 'closed') return language() === 'en' ? 'Closed' : 'Cerrado'
+  if (report.status === 'failed') return language() === 'en' ? 'Not sent' : 'Sin enviar'
   return ''
 }
 
@@ -526,19 +553,28 @@ function feedbackProgress(report) {
   return `<div class="feedback-progress" aria-label="${language() === 'en' ? 'Feedback progress' : 'Progreso del comentario'}">${steps.map(([status, label], index) => `<span class="${index < current ? 'done' : index === current ? 'current' : ''}" title="${status}">${label}</span>`).join('')}</div>`
 }
 
+function feedbackLink(report) {
+  if (!String(report.githubIssueUrl ?? '').startsWith('https://github.com/')) return ''
+  return `<a class="feedback-link" href="${escapeHtml(report.githubIssueUrl)}" target="_blank" rel="noopener noreferrer">${tr('Ver en GitHub')} · #${Number(report.githubIssueNumber)}</a>`
+}
+
 function renderFeedback() {
   return `${title('Comentarios y mejoras', 'Comunica errores, sugerencias o nuevas funciones')}
-    <div class="card feedback-notice"><strong>${tr('Seguimiento protegido')}</strong><p>${tr('El comentario se guarda primero en la tablet y se convierte en un GitHub Issue. Aquí podrás consultar si está enviado, visto, en desarrollo o implementado.')}</p></div>
-    <form id="feedback-form" class="card form-grid">
+    <div class="card feedback-notice"><strong>${tr('Cómo funciona')}</strong><p>${tr('El comentario se guarda en la tablet y se publica como incidencia en GitHub, donde cualquiera puede leerlo. Aquí verás si está enviado, visto, en desarrollo o implementado.')}</p></div>
+    <form id="feedback-form" class="card form-grid" data-language="${language()}">
       <label>${tr('Tipo')}<select name="type" required><option value="error">${tr('Error')}</option><option value="improvement">${tr('Mejora')}</option><option value="feature">${tr('Nueva función')}</option></select></label>
       <label>${tr('Importancia')}<select name="priority" required><option value="normal">${tr('Normal')}</option><option value="low">${tr('Baja')}</option><option value="high">${tr('Alta')}</option><option value="blocking">${tr('Bloqueante')}</option></select></label>
       <label class="full">${tr('Título')}<input name="title" maxlength="100" placeholder="${tr('Resumen breve')}" required /></label>
-      <label class="full">${tr('Apartado afectado')}<select name="area" required>${['Inicio', 'Calendario', 'Reloj', 'Tiempo', 'Notas', 'Galería', 'Ajustes', 'Administración móvil', 'Actualizaciones', 'Otro'].map((area) => `<option value="${area}">${tr(area)}</option>`).join('')}</select></label>
+      <label class="full">${tr('Apartado afectado')}<select name="area" required>${['Inicio', 'Calendario', 'Reloj', 'Tiempo', 'Notas', 'Galería', 'Asistente', 'Ajustes', 'Administración móvil', 'Actualizaciones', 'Otro'].map((area) => `<option value="${area}">${tr(area)}</option>`).join('')}</select></label>
       <label class="full">${tr('Descripción')}<textarea name="description" maxlength="4000" placeholder="${tr('Explica qué ocurre o qué te gustaría mejorar')}" required></textarea></label>
-      <label class="privacy-check full"><input name="privacyAccepted" type="checkbox" required /><span>${tr('He revisado el texto y no contiene datos personales que no quiera compartir con el desarrollador.')}</span></label>
-      <button class="primary-button full" type="submit">${tr('Guardar y preparar envío')}</button>
+      <label class="privacy-check full"><input name="privacyAccepted" type="checkbox" required /><span>${tr('He revisado el texto: será público y no contiene datos personales.')}</span></label>
+      <button class="primary-button full" type="submit">${tr('Enviar comentario')}</button>
     </form>
-    <div class="item-list">${feedbackReports.length ? feedbackReports.map((report) => { const statusLabel = feedbackStatus(report); return `<article class="item feedback-item"><div class="item-row"><div><strong>[${feedbackLabel(report.type)}] ${escapeHtml(report.title)}</strong><br><small>${escapeHtml(report.area)} · ${new Date(report.createdAt).toLocaleString(locale())}</small>${statusLabel ? `<span class="feedback-status status-${escapeHtml(report.status)}">${escapeHtml(statusLabel)}</span>` : ''}</div></div>${feedbackProgress(report)}${report.status === 'pending' ? `<p class="delivery-message">${tr('Todavía no se ha creado el Issue.')}</p>` : ''}${report.lastError ? `<p class="delivery-message error">${escapeHtml(report.lastError)}</p>` : ''}<div class="actions">${report.status === 'pending' || report.status === 'failed' ? `<button data-action="retry-feedback" data-id="${report.id}">${tr(report.status === 'failed' ? 'Reintentar envío' : 'Enviar ahora')}</button>` : ''}${report.githubIssueNumber && report.status !== 'implemented' ? `<button data-action="refresh-feedback" data-id="${report.id}">${tr('Actualizar estado')}</button>` : ''}</div></article>` }).join('') : `<div class="empty card">${tr('Todavía no has enviado ningún comentario desde este móvil.')}</div>`}</div>`
+    <div id="feedback-list" class="item-list">${renderFeedbackList()}</div>`
+}
+
+function renderFeedbackList() {
+  return `${feedbackReports.length ? feedbackReports.map((report) => { const statusLabel = feedbackStatus(report); return `<article class="item feedback-item"><div class="item-row"><div><strong>[${feedbackLabel(report.type)}] ${escapeHtml(report.title)}</strong><br><small>${escapeHtml(report.area)} · ${new Date(report.createdAt).toLocaleString(locale())}</small>${statusLabel ? `<span class="feedback-status status-${escapeHtml(report.status)}">${escapeHtml(statusLabel)}</span>` : ''}</div></div>${report.status === 'closed' ? '' : feedbackProgress(report)}${report.status === 'pending' ? `<p class="delivery-message">${tr('Guardado en la tablet; todavía no se ha enviado.')}</p>` : ''}${report.lastError ? `<p class="delivery-message error">${escapeHtml(report.lastError)}</p>` : ''}<div class="actions">${report.status === 'pending' || report.status === 'failed' ? `<button data-action="retry-feedback" data-id="${report.id}">${tr(report.status === 'failed' ? 'Reintentar envío' : 'Enviar ahora')}</button>` : ''}${report.githubIssueNumber && report.status !== 'implemented' ? `<button data-action="refresh-feedback" data-id="${report.id}">${tr('Actualizar estado')}</button>` : ''}${feedbackLink(report)}</div></article>` }).join('') : `<div class="empty card">${tr('Todavía no has enviado ningún comentario desde este dispositivo.')}</div>`}`
 }
 
 async function loadPhoto(photo, container) {
@@ -561,13 +597,33 @@ function renderPhotos() {
   return html
 }
 
+// Formularios para añadir algo: si la tablet cambia mientras se rellenan, se conservan tal cual.
+function findDraftForm() {
+  return ['note-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form']
+    .map((id) => document.getElementById(id))
+    .find((form) => form && [...form.elements].some((field) => 'defaultValue' in field && field.value !== field.defaultValue))
+}
+
 function render() {
   if (!dashboard) return
   translateShell()
+  // El formulario no se vuelve a crear: se perdería el texto a medio escribir y el teclado.
+  if (activeTab === 'feedback' && document.querySelector('#feedback-form')?.dataset.language === language()) {
+    document.querySelector('#feedback-list').innerHTML = renderFeedbackList()
+    setConnection(online, tr(online ? 'Sincronización activa' : 'Sin conexión'))
+    return
+  }
   photoUrls.forEach((url) => URL.revokeObjectURL(url))
   photoUrls = []
   const views = { overview: renderOverview, notes: renderNotes, calendar: renderCalendar, clock: renderClock, weather: renderWeather, photos: renderPhotos, layout: renderLayout, settings: renderSettings, feedback: renderFeedback }
+  const draft = findDraftForm()
+  const focused = draft?.contains(document.activeElement) ? document.activeElement : null
   editorContent.innerHTML = (views[activeTab] ?? views.overview)()
+  const fresh = draft && document.getElementById(draft.id)
+  if (fresh && fresh.textContent === draft.textContent) {
+    fresh.replaceWith(draft)
+    focused?.focus({ preventScroll: true })
+  }
   setConnection(online, tr(online ? 'Sincronización activa' : 'Sin conexión'))
 }
 
@@ -579,7 +635,7 @@ async function handleSubmit(event) {
   if (form.id === 'note-form') {
     const now = new Date().toISOString()
     dashboard.notes.push({ id: localId(), type: 'text', title: data.get('title'), content: data.get('content'), drawing: [], drawingPosition: 'below', drawingVisible: true, color: 'violet', pinned: false, reminderAt: null, archived: false, createdAt: now, updatedAt: now })
-    await saveState(tr('Nota creada'))
+    await saveState(tr('Nota creada'), dashboard, form)
   } else if (form.id === 'calendar-form') {
     if (savingState) return
     const title = String(data.get('title') ?? '').trim()
@@ -610,11 +666,11 @@ async function handleSubmit(event) {
     }
   } else if (form.id === 'alarm-form') {
     dashboard.alarms.push({ id: localId(), label: data.get('label'), time: data.get('time'), enabled: true, weekdays: [1,2,3,4,5,6,7], soundName: 'Sonido predeterminado', soundUri: null, createdAt: new Date().toISOString() })
-    await saveState(tr('Alarma creada'))
+    await saveState(tr('Alarma creada'), dashboard, form)
   } else if (form.id === 'timer-form') {
     const durationSeconds = Number(data.get('minutes')) * 60
     dashboard.timers.push({ id: localId(), label: data.get('label'), durationSeconds, remainingSeconds: durationSeconds, endsAt: null, createdAt: new Date().toISOString() })
-    await saveState(tr('Temporizador añadido'))
+    await saveState(tr('Temporizador añadido'), dashboard, form)
   } else if (form.id === 'weather-form') {
     const city = String(data.get('name') ?? '').trim()
     toast(tr('Buscando {{name}}…', { name: city }))
@@ -633,13 +689,14 @@ async function handleSubmit(event) {
     dashboard.weatherLocations.push(location)
     if (!dashboard.homeWeatherLocationId) dashboard.homeWeatherLocationId = location.id
     if (!dashboard.selectedWeatherLocationId) dashboard.selectedWeatherLocationId = location.id
-    await saveState(tr('Ubicación añadida'))
+    await saveState(tr('Ubicación añadida'), dashboard, form)
   } else if (form.id === 'photo-form') {
     const files = [...form.querySelector('[name="photos"]').files]
     for (const file of files) {
       toast(tr('Subiendo {{name}}…', { name: file.name }))
       await api('/api/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
     }
+    form.reset()
     await loadState(true)
     toast(files.length === 1 ? tr('Foto guardada en la tablet') : tr('{{count}} fotos guardadas en la tablet', { count: files.length }))
   } else if (form.id === 'night-settings-form') {
@@ -656,6 +713,7 @@ async function handleSubmit(event) {
     })
     await saveState(tr('Modo nocturno actualizado en la tablet'))
   } else if (form.id === 'feedback-form') {
+    if (sendingFeedback) return
     const payload = {
       type: data.get('type'),
       priority: data.get('priority'),
@@ -664,11 +722,23 @@ async function handleSubmit(event) {
       description: data.get('description'),
       privacyAccepted: data.get('privacyAccepted') === 'on',
     }
-    const result = await api('/api/feedback', { method: 'POST', body: JSON.stringify(payload) })
+    const submit = form.querySelector('[type=submit]')
+    sendingFeedback = true
+    submit.disabled = true
+    submit.textContent = tr('Enviando…')
+    let result
+    try {
+      result = await api('/api/feedback', { method: 'POST', body: JSON.stringify(payload) })
+    } finally {
+      sendingFeedback = false
+      submit.disabled = false
+      submit.textContent = tr('Enviar comentario')
+    }
+    feedbackCheckedAt.set(result.report.id, Date.now())
     feedbackReports.unshift(result.report)
     form.reset()
     render()
-    toast(result.report.status === 'sent' ? `${language() === 'en' ? 'Issue sent' : 'Issue enviado'} · #${result.report.githubIssueNumber}` : tr(result.report.status === 'failed' ? 'Guardado, pero el envío ha fallado' : 'Guardado localmente; falta crear el Issue'))
+    toast(result.report.githubIssueNumber ? `${language() === 'en' ? 'Feedback sent' : 'Comentario enviado'} · #${result.report.githubIssueNumber}` : tr(result.report.status === 'failed' ? 'Guardado, pero el envío ha fallado' : 'Guardado en la tablet; todavía no se ha enviado.'))
   }
 }
 
@@ -680,9 +750,13 @@ async function handleAction(event) {
   if (action === 'retry-feedback' || action === 'refresh-feedback') {
     const operation = action === 'retry-feedback' ? 'retry' : 'refresh'
     const result = await api(`/api/feedback/${encodeURIComponent(id)}/${operation}`, { method: 'POST' })
-    feedbackReports = feedbackReports.map((item) => item.id === id ? result.report : item)
-    render()
-    toast(language() === 'en' ? `Your feedback status changed to “${feedbackStatus(result.report)}”.` : `Se ha cambiado el estado de tu comentario a «${feedbackStatus(result.report)}».`)
+    const previous = feedbackReports.find((item) => item.id === id)?.status
+    feedbackCheckedAt.set(id, Date.now())
+    replaceFeedback(result.report)
+    const label = feedbackStatus(result.report)
+    if (result.report.status === 'failed') toast(tr('Guardado, pero el envío ha fallado'))
+    else if (result.report.status === previous) toast(language() === 'en' ? `No news: still “${label}”.` : `Sin novedades: sigue en «${label}».`)
+    else toast(language() === 'en' ? `Your feedback status changed to “${feedbackStatus(result.report)}”.` : `Se ha cambiado el estado de tu comentario a «${feedbackStatus(result.report)}».`)
     return
   } else if (action === 'edit-note') {
     const note = dashboard.notes.find((item) => item.id === id)
@@ -847,7 +921,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=16').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=17').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))

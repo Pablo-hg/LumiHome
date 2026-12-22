@@ -39,4 +39,5 @@ En GitHub Actions deben existir también `FEEDBACK_RELAY_URL` y `FEEDBACK_RELAY_
 | Enviado | Issue creado con `feedback-movil` |
 | Visto | etiqueta `visto` |
 | En desarrollo | etiqueta `en-desarrollo` |
-| Implementado | Issue cerrado con etiqueta `implementado` |
+| Implementado | etiqueta `implementado` o `instalado`, abierto o cerrado |
+| Cerrado | Issue cerrado sin esas etiquetas |

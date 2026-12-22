@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Download, LoaderCircle, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react'
+import { Check, CheckCircle2, Download, LoaderCircle, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react'
 import {
   appUpdatesSupported,
   checkForAppUpdate,
@@ -16,6 +16,7 @@ import {
   type InstalledAppVersion,
 } from '../../appUpdater'
 import { tx } from '../../i18n'
+import { ReleaseNotes } from './ReleaseNotes'
 
 type UpdateStep = 'idle' | 'checking' | 'downloading' | 'verifying' | 'ready' | 'opening-installer' | 'awaiting-permission' | 'awaiting-result' | 'checking-result'
 
@@ -96,7 +97,7 @@ export function AppUpdateSettings() {
       setMessage(!result.releaseAvailable
         ? tx('No hay actualizaciones disponibles.')
         : result.updateAvailable
-          ? tx('La versión {{version}} está disponible.', { version: result.latestVersionName })
+          ? null // La tarjeta ya anuncia la versión nueva.
           : tx('La aplicación está actualizada.'))
     } catch (nextError) {
       setError(errorMessage(nextError))
@@ -253,6 +254,8 @@ export function AppUpdateSettings() {
     ? `${formatBytes(progress.bytesDownloaded)} de ${formatBytes(progress.totalBytes)}`
     : progress ? formatBytes(progress.bytesDownloaded) : null
   const showProgress = ['downloading', 'verifying', 'ready', 'opening-installer', 'awaiting-permission', 'awaiting-result', 'checking-result'].includes(step)
+  const downloadDone = showProgress && step !== 'downloading'
+  const verificationDone = downloadDone && step !== 'verifying'
   const currentVersion = update?.currentVersionName ?? installedVersion?.currentVersionName
   const versionLabel = currentVersion
     ? tx('Versión instalada: {{version}}', { version: currentVersion })
@@ -264,7 +267,7 @@ export function AppUpdateSettings() {
 
   return (
     <div className="app-update-settings" aria-labelledby="app-update-title">
-      <div className="settings-subheading app-update-heading">
+      <div className="section-heading">
         <div><p className="eyebrow">{tx('Sistema')}</p><h2 id="app-update-title">{tx('Actualizaciones')}</h2></div>
         <div className="app-update-heading-actions">
           {simulated ? <span className="app-update-demo-badge">{tx('Demo web')}</span> : null}
@@ -272,36 +275,24 @@ export function AppUpdateSettings() {
         </div>
       </div>
 
-      <div className="app-update-card">
+      <div className="app-update-card" aria-live="polite">
         <span className="settings-icon"><Smartphone size={20} /></span>
         <span className="settings-copy">
           <strong>{update?.updateAvailable ? tx('Nueva versión {{version}}', { version: update.latestVersionName }) : 'Pablo Tablet'}</strong>
           <small>{supported ? versionLabel : import.meta.env.DEV && __DEVELOPMENT_BASE_VERSION__
             ? tx('Versión base del proyecto: {{version}}', { version: __DEVELOPMENT_BASE_VERSION__ })
             : tx('Disponible al abrir la aplicación en Android.')}</small>
-          {update?.updateAvailable && update.releaseName ? <small>{update.releaseName}{formatBytes(update.assetSize) ? ` · ${formatBytes(update.assetSize)}` : ''}</small> : null}
+          {update?.updateAvailable && formatBytes(update.assetSize) ? <small>{tx('Tamaño de la descarga: {{size}}', { size: formatBytes(update.assetSize) ?? '' })}</small> : null}
         </span>
         {update && !update.updateAvailable ? <CheckCircle2 className="app-update-ok" size={22} aria-label={tx('Aplicación actualizada')} /> : null}
       </div>
 
-      {supported && currentVersion ? (
-        <details className="app-update-notes" onToggle={(event) => void loadInstalledReleaseNotes(event.currentTarget.open, currentVersion)}>
-          <summary>{tx('Novedades de la versión instalada')}</summary>
-          {releaseNotesLoading ? <p>{tx('Cargando novedades…')}</p> : null}
-          {!releaseNotesLoading && installedReleaseNotes ? <p>{installedReleaseNotes}</p> : null}
-          {!releaseNotesLoading && releaseNotesError ? <p role="alert">{releaseNotesError}</p> : null}
-          {!releaseNotesLoading && releaseCatalog && !installedReleaseNotes && !releaseNotesError
-            ? <p>{tx('No hay novedades disponibles para la versión {{version}}.', { version: currentVersion })}</p>
-            : null}
-        </details>
-      ) : null}
-      {update?.updateAvailable && updateNotes ? <details className="app-update-notes"><summary>{tx('Novedades de la actualización disponible')}</summary><p>{updateNotes}</p></details> : null}
       {showProgress ? (
         <section className="app-update-progress" aria-label={tx('Proceso de actualización')}>
           <ol className="app-update-steps">
-            <li className={step === 'downloading' ? 'is-active' : progress ? 'is-complete' : ''}><span>1</span>{tx('Descarga')}</li>
-            <li className={step === 'verifying' ? 'is-active' : progress?.phase === 'ready' || ['ready', 'opening-installer', 'awaiting-permission', 'awaiting-result', 'checking-result'].includes(step) ? 'is-complete' : ''}><span>2</span>{tx('Verificación')}</li>
-            <li className={['opening-installer', 'awaiting-permission', 'awaiting-result', 'checking-result'].includes(step) ? 'is-active' : ''}><span>3</span>{tx('Instalación')}</li>
+            <li className={downloadDone ? 'is-complete' : 'is-active'}><span>{downloadDone ? <Check size={15} aria-hidden="true" /> : 1}</span>{tx('Descarga')}</li>
+            <li className={verificationDone ? 'is-complete' : step === 'verifying' ? 'is-active' : ''}><span>{verificationDone ? <Check size={15} aria-hidden="true" /> : 2}</span>{tx('Verificación')}</li>
+            <li className={verificationDone ? 'is-active' : ''}><span>3</span>{tx('Instalación')}</li>
           </ol>
           {(step === 'downloading' || step === 'verifying') ? (
             <div className="app-update-progress-detail">
@@ -333,9 +324,26 @@ export function AppUpdateSettings() {
           {step === 'awaiting-result' ? <button type="button" onClick={() => void verifyPendingInstallation()}>{tx('Comprobar instalación')}</button> : null}
           {simulated ? <button type="button" onClick={resetSimulation}>{tx('Reiniciar simulación')}</button> : null}
         </div>
-        {message ? <p className="app-update-message">{message}</p> : null}
+        {message && step !== 'downloading' && step !== 'verifying' ? <p className="app-update-message">{message}</p> : null}
         {error ? <p className="app-update-message is-error" role="alert">{error}</p> : null}
       </div>
+      {update?.updateAvailable && updateNotes ? (
+        <details className="app-update-notes" open>
+          <summary>{tx('Novedades de la actualización disponible')}</summary>
+          <ReleaseNotes text={updateNotes} />
+        </details>
+      ) : null}
+      {supported && currentVersion ? (
+        <details className="app-update-notes" onToggle={(event) => void loadInstalledReleaseNotes(event.currentTarget.open, currentVersion)}>
+          <summary>{tx('Novedades de la versión instalada')}</summary>
+          {releaseNotesLoading ? <p>{tx('Cargando novedades…')}</p> : null}
+          {!releaseNotesLoading && installedReleaseNotes ? <ReleaseNotes text={installedReleaseNotes} /> : null}
+          {!releaseNotesLoading && releaseNotesError ? <p role="alert">{releaseNotesError}</p> : null}
+          {!releaseNotesLoading && releaseCatalog && !installedReleaseNotes && !releaseNotesError
+            ? <p>{tx('No hay novedades disponibles para la versión {{version}}.', { version: currentVersion })}</p>
+            : null}
+        </details>
+      ) : null}
       {showSimulatedInstaller ? (
         <div className="simulated-installer-backdrop" role="presentation" data-swipe-block>
           <section className="simulated-installer" role="dialog" aria-modal="true" aria-labelledby="simulated-installer-title">

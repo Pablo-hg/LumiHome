@@ -98,6 +98,8 @@ describe('AppUpdateSettings', () => {
 
     expect(await screen.findByText('Versión instalada: 0.1.0')).toBeInTheDocument()
     expect(screen.queryByText(/1000/)).not.toBeInTheDocument()
+    expect(screen.getByText('Tamaño de la descarga: 10,0 MB')).toBeInTheDocument()
+    expect(screen.getByText('Novedades de la actualización disponible').closest('details')).toHaveAttribute('open')
 
     await user.click(screen.getByRole('button', { name: 'Descargar' }))
 

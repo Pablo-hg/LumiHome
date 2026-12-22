@@ -54,7 +54,7 @@ describe('detalles de los widgets del dashboard', () => {
     })
   })
 
-  it('permite consultar la agenda desplazable sin activar edición ni navegar por accidente', () => {
+  it('permite consultar la agenda desplazable sin activar edición ni cambiar de página al desplazarla', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 9, 29, 8, 30))
     const state = structuredClone(loadDashboardState())
@@ -76,9 +76,10 @@ describe('detalles de los widgets del dashboard', () => {
     act(() => vi.advanceTimersByTime(1000))
     fireEvent.pointerUp(agenda, { pointerId: 1, clientX: 500, clientY: 200 })
     expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeInTheDocument()
-    const contact = (clientX: number) => ({ identifier: 1, clientX, clientY: 200 })
+    const contact = (clientX: number, clientY = 200) => ({ identifier: 1, clientX, clientY })
     fireEvent.touchStart(agenda, { touches: [contact(500)], changedTouches: [contact(500)] })
-    fireEvent.touchEnd(agenda, { touches: [], changedTouches: [contact(350)] })
+    fireEvent.touchMove(agenda, { touches: [contact(495, 140)], changedTouches: [contact(495, 140)] })
+    fireEvent.touchEnd(agenda, { touches: [], changedTouches: [contact(350, 130)] })
     expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
     fireEvent.click(within(agenda).getByRole('button', { name: /Revisar la agenda/ }))
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')

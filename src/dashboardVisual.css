@@ -538,4 +538,17 @@
   .dashboard-page .widget-size-2x2 .weather-forecast {
     display: none;
   }
+
+  /* Con la letra de Android el contenido es más alto: se ajusta para que las
+     horas no toquen el borde inferior. */
+  .dashboard-page .widget-size-2x2 .responsive-weather-widget {
+    gap: 6px;
+    justify-content: space-between;
+    padding-block: 14px;
+  }
+
+  .dashboard-page .widget-size-2x2 .weather-hours > span {
+    gap: 2px;
+    padding-block: 5px;
+  }
 }

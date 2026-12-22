@@ -24,6 +24,7 @@
   .section-heading h2, .device-settings-heading h2,
   .calendar-month-panel h2, .calendar-day-panel h2, .calendar-upcoming-panel h2,
   .alarm-panel-heading h1, .clock-style-picker > h2,
+  .notes-sidebar-header h1, .gallery-toolbar h1, .calendar-connections h2, .alarm-editor h2,
   .notes-title h1, .notes-editor-placeholder h2, .note-title-input,
   .gallery-empty h2, .assistant-confirmation h2
 ) {
@@ -68,9 +69,10 @@
 .tablet-shell[data-theme] .widget-resize-handle.shrink-only { background: var(--ui-control); color: var(--ui-text-muted); opacity: 1; }
 
 /* One reading surface; event hues retain their categorical meaning. */
-.tablet-shell[data-theme] .calendar-month-grid > button { background: transparent; border-color: transparent; border-radius: min(var(--ui-radius-control), 8px); }
+.tablet-shell[data-theme] .calendar-month-grid > button { background: transparent; border-color: transparent; border-radius: 0; }
 .tablet-shell[data-theme] .calendar-month-grid > button:nth-child(n + 8) { border-top-color: var(--ui-border); }
 .tablet-shell[data-theme] .calendar-month-grid > button:is(:hover, :focus-visible, .is-selected) { background: var(--ui-action-soft); border-color: var(--ui-focus); }
+.tablet-shell[data-theme] .calendar-month-grid > button:is(:hover, :focus-visible, .is-selected, .is-today) { border-radius: min(var(--ui-radius-control), 8px); }
 .tablet-shell[data-theme] .calendar-month-grid > button.is-today { box-shadow: inset 0 0 0 1px var(--ui-focus); }
 .tablet-shell[data-theme] .calendar-month-grid > button.is-today strong { background: var(--ui-action); color: var(--ui-action-text); }
 .tablet-shell[data-theme] .calendar-widget-month-grid > button.is-today { border-color: var(--ui-focus); }
@@ -84,7 +86,7 @@
 .tablet-shell[data-theme] .assistant-message > div { background: var(--ui-panel); border-color: var(--ui-border); box-shadow: none; }
 .tablet-shell[data-theme] .assistant-message.is-user > div { background: var(--ui-action); border-color: transparent; color: var(--ui-action-text); }
 .tablet-shell[data-theme] .assistant-message.is-user :is(p, button) { color: var(--ui-action-text); }
-.tablet-shell[data-theme] .assistant-composer { background: var(--ui-control); border-color: var(--ui-border); }
+.tablet-shell[data-theme] .assistant-composer { background: transparent; border-color: var(--ui-border); }
 .tablet-shell[data-theme] .assistant-send { background: var(--ui-action); color: var(--ui-action-text); }
 
 /* Paper and ink. Four corners fit inside the same editing and widget bounds. */
@@ -407,3 +409,21 @@
   padding: 9px 11px;
 }
 .tablet-shell[data-theme] .note-editor-footer > span { align-items: center; display: flex; min-height: 44px; }
+
+/* Repaso visual en la tablet (horizontal y vertical). */
+.tablet-shell[data-theme] .weather-location-search input { background: transparent; border: 0; box-shadow: none; }
+.tablet-shell[data-theme] .weekday-picker button { background: var(--ui-control); border-color: var(--ui-border); color: var(--ui-text-muted); }
+.tablet-shell[data-theme] .weekday-picker button.is-selected { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-action-text); }
+.tablet-shell[data-theme] .settings-select-row { gap: 16px; }
+.tablet-shell[data-theme] .settings-select-row .settings-copy { flex: 1 1 0; min-width: 0; }
+.tablet-shell[data-theme] .settings-select-row select { flex: 0 1 auto; max-width: 50%; min-width: 0; padding-right: 10px; text-overflow: ellipsis; }
+.tablet-shell[data-theme] .responsive-weather-widget .weather-stats :is(small, strong) { justify-self: start; text-align: left; }
+.tablet-shell[data-theme] .time-picker-trigger { white-space: nowrap; }
+.tablet-shell[data-theme] .calendar-event-editor .time-picker-trigger { gap: 6px; padding-inline: 8px; }
+.notes-empty > svg { flex: 0 0 auto; }
+/* Un campo con scroll propio no hereda el gesto de la página: sin esto, Android se queda el deslizamiento lateral. */
+.tablet-shell :is(textarea, input:not([type="range"])):not(:focus) { touch-action: pan-y; }
+.tablet-shell :is(.assistant-log, .note-list, .alarm-list, .timer-list, .gallery-grid) { touch-action: pan-y; }
+@media (orientation: portrait) {
+  .notes-page .notes-empty { padding-block: 16px; }
+}

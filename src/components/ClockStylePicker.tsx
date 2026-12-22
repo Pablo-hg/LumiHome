@@ -8,7 +8,7 @@ const previewTime = new Date(2026, 0, 1, 9, 41)
 
 export function ClockStylePicker({ value, onChange }: { value: ClockWidgetStyle; onChange: (style: ClockWidgetStyle) => void }) {
   const titleId = useId()
-  return <section className="clock-style-picker" role="group" aria-labelledby={titleId} data-swipe-block>
+  return <section className="clock-style-picker" role="group" aria-labelledby={titleId}>
     <h2 id={titleId}>{tx('Estilo del widget de reloj')}</h2>
     <p>{tx('Elige cómo se ve el reloj en Inicio. Se guarda automáticamente.')}</p>
     <div className="clock-style-options">

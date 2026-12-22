@@ -814,9 +814,8 @@
 .tablet-shell[data-theme] .app-update-notes {
   background: var(--theme-inset);
   border-color: var(--theme-border);
-  color: var(--theme-muted);
+  color: var(--theme-text);
 }
-.tablet-shell[data-theme] .app-update-notes summary { color: var(--theme-text); }
 .tablet-shell[data-theme] .app-update-message {
   background: var(--theme-accent-soft);
   color: var(--theme-text);
@@ -956,10 +955,6 @@
 }
 
 /* Theme picker */
-.settings-subheading { align-items: center; border-top: 1px solid var(--theme-border, rgba(255,255,255,.12)); color: var(--theme-accent, #bcd0ff); display: flex; justify-content: space-between; margin-top: 18px; padding-top: 17px; }
-.app-update-settings .app-update-heading { border-top: 0; margin-top: 0; padding-top: 0; }
-.settings-subheading h2 { color: var(--theme-text, #f7f8ff); font-size: 1.05rem; margin: 0; }
-.settings-subheading .eyebrow { margin-bottom: 3px; }
 .theme-picker { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .theme-option { align-items: center; background: var(--theme-surface-soft, rgba(255,255,255,.075)); border: 1px solid var(--theme-border, rgba(255,255,255,.14)); border-radius: 15px; color: var(--theme-text, #f7f8ff); cursor: pointer; display: grid; font: inherit; gap: 9px; grid-template-columns: 42px minmax(0, 1fr) 19px; min-width: 0; padding: 8px; text-align: left; }
 .theme-option:hover { background: var(--theme-surface-hover, rgba(255,255,255,.13)); border-color: var(--theme-border-strong, rgba(154,184,255,.48)); }
@@ -1000,7 +995,6 @@
   .theme-option-copy strong { font-size: .68rem; }
   .theme-option-copy small { display: none; }
   .theme-option-check { position: absolute; right: 5px; top: 5px; }
-  .settings-subheading { margin-top: 12px; padding-top: 11px; }
 }
 
 @media (max-width: 720px) {

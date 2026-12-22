@@ -4821,7 +4821,7 @@
 .calendar-boundary-fields {
   display: grid;
   gap: 8px;
-  grid-template-columns: 0.55fr 1.25fr 0.75fr 0.75fr;
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.25fr) minmax(0, 0.75fr) max-content;
 }
 .calendar-boundary-fields.is-all-day {
   grid-template-columns: 0.65fr 1.45fr 0.9fr;
@@ -9610,7 +9610,7 @@
     align-content: start;
     display: grid;
     gap: 6px;
-    grid-auto-rows: minmax(54px, max-content);
+    grid-auto-rows: max-content;
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     overflow-x: hidden;

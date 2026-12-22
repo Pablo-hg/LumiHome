@@ -460,3 +460,8 @@
   .calendar-three-day-all-day .calendar-time-corner { text-align: center; }
   .gallery-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
 }
+
+/* Textos largos: se recortan con puntos suspensivos y no a media letra. */
+.note-title-input:not(:focus) { text-overflow: ellipsis; }
+.calendar-event-line b > span:last-child { overflow-wrap: anywhere; }
+.calendar-toolbar .primary-action { font-size: 0.82rem; }

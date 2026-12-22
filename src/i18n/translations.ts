@@ -1,4 +1,13 @@
 const english = {
+  'El fin del evento debe ser posterior al inicio.': 'The event must end after it starts.',
+  'Guardar': 'Save',
+  'Google y Outlook se consultan aquí. Para editarlos, utiliza su calendario de origen.': 'View Google and Outlook here. To edit them, use their original calendar.',
+  'Hay cambios pendientes en esta cuenta. Se conservan para revisión.': 'This account has pending changes. They are kept for review.',
+  'Detalles del evento': 'Event details',
+  'Edita este evento en su calendario de origen y sincroniza la cuenta.': 'Edit this event in its original calendar and sync the account.',
+  'Hay cambios externos pendientes de sincronización o revisión.': 'External changes are awaiting sync or review.',
+  'El evento ha cambiado o ya no está disponible. Vuelve a abrirlo para editarlo.': 'The event changed or is no longer available. Open it again to edit it.',
+
   'Voy a crear la nota {{title}} con el contenido: {{content}}. ¿Te parece bien o lo modificamos?': 'I will create the note {{title}} with the content: {{content}}. Does that sound good, or shall we change it?',
   'Voy a crear la nota {{title}}. ¿Te parece bien o lo modificamos?': 'I will create the note {{title}}. Does that sound good, or shall we change it?',
   'Hay varias notas activas con ese título. Cámbiales el nombre en Notas antes de continuar.': 'There are several active notes with that title. Rename them in Notes before continuing.',

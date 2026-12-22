@@ -26,6 +26,33 @@ public class PabloTabletDatabaseMigrationTest {
     }
 
     @Test
+    public void mobileWritesCanChangeLocalEventsButNotExternalEventsOrQueue() throws Exception {
+        org.json.JSONObject before = new org.json.JSONObject("{\"calendarEvents\":[{\"id\":\"g\",\"source\":\"google\",\"title\":\"Imported\"}],\"calendarOutbox\":[]}");
+        org.json.JSONObject local = new org.json.JSONObject(before.toString());
+        local.getJSONArray("calendarEvents").put(new org.json.JSONObject("{\"id\":\"l\",\"source\":\"local\"}"));
+        assertTrue(MobileAdminServer.externalCalendarsUnchanged(before, local));
+        local.getJSONArray("calendarEvents").getJSONObject(0).put("title", "Changed");
+        assertEquals(false, MobileAdminServer.externalCalendarsUnchanged(before, local));
+        org.json.JSONObject queued = new org.json.JSONObject(before.toString());
+        queued.getJSONArray("calendarOutbox").put(new org.json.JSONObject("{\"id\":\"write\"}"));
+        assertEquals(false, MobileAdminServer.externalCalendarsUnchanged(before, queued));
+    }
+
+    @Test
+    public void rejectsStaleMobileWritesWithoutOverwritingNewerData() {
+        databaseName = "revision-" + UUID.randomUUID() + ".db";
+        PabloTabletDatabase database = new PabloTabletDatabase(context, databaseName);
+        long original = database.writeStorage(PabloTabletDatabase.DASHBOARD_KEY, "original");
+        long newer = database.writeStorage(PabloTabletDatabase.DASHBOARD_KEY, "tablet");
+        assertTrue(newer > original);
+        assertEquals(null, database.writeStorageIfUnchanged(PabloTabletDatabase.DASHBOARD_KEY, "stale", original));
+        assertEquals("tablet", database.readStorage(PabloTabletDatabase.DASHBOARD_KEY).value);
+        assertTrue(database.writeStorageIfUnchanged(PabloTabletDatabase.DASHBOARD_KEY, "mobile", newer) > newer);
+        assertEquals("mobile", database.readStorage(PabloTabletDatabase.DASHBOARD_KEY).value);
+        database.close();
+    }
+
+    @Test
     public void upgradesVersionOneInstallationWithoutLosingStoredState() {
         databaseName = "migration-v1-" + UUID.randomUUID() + ".db";
         SQLiteDatabase legacy = context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null);

@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#92e6ff"/><stop offset="1" stop-color="#afa2ff"/></linearGradient></defs>
-  <rect width="512" height="512" rx="116" fill="#11152f"/>
-  <rect x="86" y="70" width="340" height="372" rx="42" fill="none" stroke="url(#g)" stroke-width="28"/>
-  <text x="256" y="304" text-anchor="middle" font-family="Arial,sans-serif" font-size="132" font-weight="700" fill="url(#g)">PT</text>
+  <rect width="512" height="512" rx="116" fill="#11152F"/>
+  <rect x="95" y="137" width="322" height="238" rx="48" fill="none" stroke="#B6ACFF" stroke-width="18"/>
+  <rect x="129" y="171" width="144" height="170" rx="25" fill="#92E6FF"/>
+  <path d="M201 211v46l27 17" fill="none" stroke="#11152F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="291" y="171" width="92" height="76" rx="20" fill="#B6ACFF"/>
+  <rect x="291" y="265" width="92" height="76" rx="20" fill="#84D7C1"/>
 </svg>

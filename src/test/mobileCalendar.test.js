@@ -32,6 +32,12 @@ describe('estado de eventos en la administración móvil', () => {
     expect(calendarEventTiming(event, new Date(2026, 9, 4, 10, 31))).toMatchObject({ ended: true, status: 'Finalizado' })
   })
 
+  it('usa la zona del evento y muestra la duración en horas y minutos', () => {
+    const event = { ...baseEvent, date: '2026-12-22', endDate: '2026-12-22', startTime: '09:00', endTime: '10:30', timeZone: 'Europe/Madrid' }
+    expect(calendarEventTiming(event, new Date('2026-12-22T09:29:00Z'))).toMatchObject({ durationLabel: '1 h 30 min', ended: false })
+    expect(calendarEventTiming(event, new Date('2026-12-22T09:30:00Z')).ended).toBe(true)
+  })
+
   it('distingue una tarea vencida de una tarea completada', () => {
     const task = { ...baseEvent, type: 'task', date: '2026-10-01', endDate: '2026-10-01' }
     expect(calendarEventTiming(task, new Date(2026, 9, 4, 10, 0))).toMatchObject({ ended: false, status: 'Vencida' })

@@ -20,6 +20,11 @@ let credential = localStorage.getItem(STORAGE_TOKEN)
 let deferredInstallPrompt = null
 let installed = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
 let dashboard = null
+let dashboardRevision = null
+let tabletTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid'
+let calendarEditing = null
+let calendarFormDirty = false
+let savingState = false
 let activeTab = 'overview'
 let socket = null
 let reconnectTimer = null
@@ -32,6 +37,19 @@ let photoUrls = []
 let feedbackReports = []
 
 const mobileEnglish = {
+  'Fecha de inicio': 'Start date', 'Fecha de fin': 'End date', 'Hora de inicio': 'Start time', 'Hora de fin': 'End time',
+  'Guardar evento': 'Save event', 'Cancelar': 'Cancel', 'Nuevo evento': 'New event', 'Editar evento': 'Edit event',
+  'Repetición': 'Repeat', 'No se repite': 'Does not repeat', 'Cada día': 'Daily', 'Cada semana': 'Weekly', 'Cada mes': 'Monthly', 'Cada año': 'Yearly',
+  'Lugar': 'Location', 'Recordatorios': 'Reminders', 'Añadir aviso': 'Add reminder', 'Fecha del aviso': 'Reminder date', 'Hora del aviso': 'Reminder time', 'Quitar aviso': 'Remove reminder',
+  'Hora de la tablet ({{zone}})': 'Tablet time ({{zone}})', 'Zona horaria: {{zone}}': 'Time zone: {{zone}}',
+  'Escribe un título y revisa que el fin sea posterior al inicio.': 'Enter a title and make sure the end is after the start.',
+  'El evento ha cambiado en la tablet. Cancela y vuelve a abrirlo.': 'The event changed on the tablet. Cancel and open it again.',
+  'Solo lectura · edita en el calendario de origen': 'Read-only · edit in the original calendar',
+  'Guarda o cancela el editor primero.': 'Save or cancel the editor first.',
+  '¿Descartar los cambios del evento?': 'Discard the event changes?',
+  'Eventos y tareas': 'Events and tasks', 'Calendario local': 'Local calendar', 'Sincronización pendiente o con error': 'Sync pending or failed',
+  'Los datos han cambiado. Revisa la versión actual y vuelve a guardar.': 'Data has changed. Review the current version and save again.',
+
   'Ej. Móvil de Pablo': 'E.g. Pablo’s phone',
   'Acceso directo en tu móvil': 'Shortcut on your phone',
   'Abre Pablo Tablet desde la pantalla de inicio, sin escanear el QR cada vez.': 'Open Pablo Tablet from your home screen without scanning the QR code each time.',
@@ -189,6 +207,13 @@ function setConnection(isOnline, label) {
 function revokeLocalAuthorization(message = tr('Este móvil ya no está autorizado. Vuelve a vincularlo desde la tablet.')) {
   localStorage.removeItem(STORAGE_TOKEN)
   credential = null
+  dashboard = null
+  dashboardRevision = null
+  calendarEditing = null
+  calendarFormDirty = false
+  editorContent.replaceChildren()
+  photoUrls.forEach((url) => URL.revokeObjectURL(url))
+  photoUrls = []
   disconnectSocket()
   lockedMessage.textContent = message
   showOnly('locked')
@@ -206,7 +231,11 @@ async function api(path, options = {}) {
   }
   const type = response.headers.get('content-type') ?? ''
   const data = type.includes('application/json') ? await response.json() : null
-  if (!response.ok) throw new Error(data?.error ?? `Error ${response.status}`)
+  if (!response.ok) {
+    const error = new Error(response.status === 409 ? tr('Los datos han cambiado. Revisa la versión actual y vuelve a guardar.') : data?.error ?? `Error ${response.status}`)
+    error.status = response.status
+    throw error
+  }
   return data
 }
 
@@ -243,22 +272,39 @@ function clampNumber(value, minimum, maximum, fallback) {
 async function loadState(silent = false) {
   try {
     const result = await api('/api/state')
+    if (savingState || !credential || (dashboardRevision !== null && result.updatedAt != null && result.updatedAt < dashboardRevision)) return
     dashboard = normalizeState(result.state)
+    dashboardRevision = result.updatedAt ?? null
+    if (result.timeZone) {
+      try { new Intl.DateTimeFormat('en', { timeZone: result.timeZone }); tabletTimeZone = result.timeZone } catch { }
+    }
     setConnection(true, tr('Conectado · {{name}}', { name: result.device?.name ?? tr('móvil autorizado') }))
-    render()
+    if (!(activeTab === 'calendar' && calendarFormDirty)) render()
     if (!silent) toast(tr('Datos actualizados'))
   } catch (error) {
-    setConnection(false, tr('Sin conexión'))
+    if (credential) setConnection(false, tr('Sin conexión'))
     if (!silent) toast(error.message)
     throw error
   }
 }
 
-async function saveState(message = language() === 'en' ? 'Change saved' : 'Cambio guardado') {
-  if (!online || !dashboard) return
-  await api('/api/state', { method: 'PUT', body: JSON.stringify({ state: dashboard }) })
-  toast(message)
-  render()
+async function saveState(message = language() === 'en' ? 'Change saved' : 'Cambio guardado', nextState = dashboard) {
+  if (!online || !dashboard || savingState) return false
+  savingState = true
+  try {
+    const result = await api('/api/state', { method: 'PUT', body: JSON.stringify({ state: nextState, expectedUpdatedAt: dashboardRevision }) })
+    dashboard = nextState
+    dashboardRevision = result.updatedAt ?? dashboardRevision
+    toast(message)
+    return true
+  } catch (error) {
+    savingState = false
+    if (credential) await loadState(true).catch(() => {})
+    throw error
+  } finally {
+    savingState = false
+    if (!(activeTab === 'calendar' && calendarFormDirty)) render()
+  }
 }
 
 async function loadFeedback(silent = false) {
@@ -274,6 +320,7 @@ async function loadFeedback(silent = false) {
 
 function disconnectSocket() {
   window.clearTimeout(reconnectTimer)
+  window.clearTimeout(reloadTimer)
   window.clearTimeout(offlineTimer)
   stopHeartbeat()
   const activeSocket = socket
@@ -310,6 +357,7 @@ function connectSocket() {
     window.clearTimeout(offlineTimer)
     offlineTimer = null
     setConnection(true, tr('Sincronización activa'))
+    void loadState(true).catch(() => {})
     scheduleHeartbeat(activeSocket)
   })
   activeSocket.addEventListener('message', (event) => {
@@ -319,7 +367,7 @@ function connectSocket() {
       scheduleHeartbeat(activeSocket)
       if (message.type === 'state-changed') {
         window.clearTimeout(reloadTimer)
-        reloadTimer = window.setTimeout(() => void loadState(true), 180)
+        reloadTimer = window.setTimeout(() => void loadState(true).catch(() => {}), 180)
       } else if (message.type === 'authorization-revoked') {
         revokeLocalAuthorization(tr('El acceso de este móvil se ha revocado desde la tablet. Escanea un QR nuevo para volver a vincularlo.'))
       }
@@ -366,22 +414,49 @@ function renderNotes() {
     <div class="item-list">${notes.length ? notes.map((note) => `<article class="item"><div class="item-row"><div><strong>${note.pinned ? '📌 ' : ''}${escapeHtml(note.title || tr('Sin título'))}</strong><br><small>${note.type === 'drawing' ? tr('Dibujo local') : new Date(note.updatedAt ?? note.createdAt).toLocaleString(locale())}</small></div></div><p>${note.type === 'drawing' ? tr('Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.') : escapeHtml(note.content).replace(/\n/g, '<br>')}</p><div class="actions"><button data-action="edit-note" data-id="${note.id}">${tr('Editar')}</button><button data-action="pin-note" data-id="${note.id}">${tr(note.pinned ? 'Desfijar' : 'Fijar')}</button><button data-action="archive-note" data-id="${note.id}">${tr('Archivar')}</button><button class="danger" data-action="delete-note" data-id="${note.id}">${tr('Eliminar')}</button></div></article>`).join('') : `<div class="empty card">${tr('No hay notas activas.')}</div>`}</div>`
 }
 
+function isLocalEvent(event) {
+  return !event.source || event.source === 'local'
+}
+
+function calendarToday() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tabletTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const value = (type) => parts.find((part) => part.type === type).value
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
+function reminderFields(reminder) {
+  return `<div class="calendar-reminder-fields" data-reminder-id="${escapeHtml(reminder.id)}"><label>${tr('Fecha del aviso')}<input name="reminderDate" type="date" value="${escapeHtml(reminder.date)}" required /></label><label>${tr('Hora del aviso')}<input name="reminderTime" type="time" value="${escapeHtml(reminder.time)}" required /></label><button type="button" class="danger" data-action="remove-calendar-reminder" aria-label="${tr('Quitar aviso')}">×</button></div>`
+}
+
 function renderCalendar() {
   const events = [...dashboard.calendarEvents].sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
-  const today = new Date().toISOString().slice(0, 10)
-  return `${title('Calendario', 'Eventos y tareas locales')}
-    <form id="calendar-form" class="card form-grid">
-      <label>${tr('Tipo')}<select name="type"><option value="event">${tr('Evento')}</option><option value="task">${tr('Tarea')}</option><option value="birthday">${tr('Cumpleaños')}</option></select></label>
-      <label>${tr('Título')}<input name="title" maxlength="80" required /></label>
-      <label>${tr('Fecha')}<input name="date" type="date" value="${today}" required /></label>
-      <label>${tr('Hora')}<input name="time" type="time" value="09:00" required /></label>
-      <button class="primary-button full" type="submit">${tr('Añadir al calendario')}</button>
+  const today = calendarToday()
+  const item = calendarEditing ?? { type: 'event', title: '', date: today, endDate: today, startTime: '09:00', endTime: '10:00', recurrence: 'none', allDay: false, location: '', notes: '', reminders: [], timeZone: tabletTimeZone }
+  const options = (values, selected) => values.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}>${tr(label)}</option>`).join('')
+  return `${title('Calendario', 'Eventos y tareas')}
+    <form id="calendar-form" class="card form-grid calendar-form">
+      <h2 class="full">${tr(calendarEditing ? 'Editar evento' : 'Nuevo evento')}</h2>
+      <label class="full">${tr('Título')}<input name="title" maxlength="80" value="${escapeHtml(item.title)}" required /></label>
+      <label>${tr('Tipo')}<select name="type">${options([['event','Evento'],['task','Tarea'],['birthday','Cumpleaños']], item.type)}</select></label>
+      <label>${tr('Repetición')}<select name="recurrence">${options([['none','No se repite'],['daily','Cada día'],['weekly','Cada semana'],['monthly','Cada mes'],['yearly','Cada año']], item.recurrence ?? 'none')}</select></label>
+      <label class="toggle full"><input name="allDay" type="checkbox" ${item.allDay ? 'checked' : ''} />${tr('Todo el día')}</label>
+      <label>${tr('Fecha de inicio')}<input name="date" type="date" value="${escapeHtml(item.date)}" required /></label>
+      <label>${tr('Fecha de fin')}<input name="endDate" type="date" value="${escapeHtml(item.endDate || item.date)}" required /></label>
+      <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de inicio')}<input name="startTime" type="time" value="${escapeHtml(item.startTime || '09:00')}" ${item.allDay ? '' : 'required'} /></label>
+      <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de fin')}<input name="endTime" type="time" value="${escapeHtml(item.endTime || '10:00')}" ${item.allDay ? '' : 'required'} /></label>
+      <small class="full muted">${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
+      <label class="full">${tr('Lugar')}<input name="location" maxlength="100" value="${escapeHtml(item.location || '')}" /></label>
+      <label class="full">${tr('Notas')}<textarea name="notes" maxlength="500">${escapeHtml(item.notes || '')}</textarea></label>
+      <fieldset class="full calendar-reminders"><legend>${tr('Recordatorios')}</legend><div id="calendar-reminder-list">${(item.reminders || []).map(reminderFields).join('')}</div><button type="button" class="secondary-button" data-action="add-calendar-reminder">+ ${tr('Añadir aviso')}</button></fieldset>
+      <div class="full actions"><button class="primary-button" type="submit">${tr(calendarEditing ? 'Guardar evento' : 'Añadir al calendario')}</button><button type="button" data-action="cancel-calendar-edit">${tr('Cancelar')}</button></div>
     </form>
     <div class="item-list">${events.length ? events.map((event) => {
-      const timing = calendarEventTiming(event)
+      const timing = calendarEventTiming({ ...event, timeZone: event.timeZone || tabletTimeZone })
       const endDate = event.endDate || event.date
       const dateRange = endDate === event.date ? event.date : `${event.date} → ${endDate}`
-      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : escapeHtml(event.startTime)} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div><div class="actions">${event.type === 'task' ? `<button data-action="toggle-event" data-id="${event.id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}${timing.ended ? '' : `<button data-action="edit-event" data-id="${event.id}">${tr('Cambiar título')}</button>`}<button class="danger" data-action="delete-event" data-id="${event.id}">${tr('Eliminar')}</button></div></article>`
+      const id = escapeHtml(event.id)
+      const local = isLocalEvent(event)
+      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : `${escapeHtml(event.startTime)}–${escapeHtml(event.endTime)}`} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}${!event.allDay && event.timeZone && event.timeZone !== tabletTimeZone ? ` · ${escapeHtml(event.timeZone)}` : ''}</small><br><small>${local ? tr('Calendario local') : `${event.source === 'google' ? 'Google Calendar' : 'Outlook'} · ${tr('Solo lectura · edita en el calendario de origen')}`}${!local && event.syncStatus !== 'synced' ? ` · ${tr('Sincronización pendiente o con error')}` : ''}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div>${local ? `<div class="actions">${event.type === 'task' ? `<button data-action="toggle-event" data-id="${id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}<button data-action="edit-event" data-id="${id}">${tr('Editar evento')}</button><button class="danger" data-action="delete-event" data-id="${id}">${tr('Eliminar')}</button></div>` : ''}</article>`
     }).join('') : `<div class="empty card">${tr('No hay eventos todavía.')}</div>`}</div>`
 }
 
@@ -498,7 +573,7 @@ function render() {
 
 async function handleSubmit(event) {
   event.preventDefault()
-  if (!online || !dashboard) return
+  if (!online || !dashboard || savingState) return
   const form = event.target
   const data = new FormData(form)
   if (form.id === 'note-form') {
@@ -506,11 +581,33 @@ async function handleSubmit(event) {
     dashboard.notes.push({ id: localId(), type: 'text', title: data.get('title'), content: data.get('content'), drawing: [], drawingPosition: 'below', drawingVisible: true, color: 'violet', pinned: false, reminderAt: null, archived: false, createdAt: now, updatedAt: now })
     await saveState(tr('Nota creada'))
   } else if (form.id === 'calendar-form') {
+    if (savingState) return
+    const title = String(data.get('title') ?? '').trim()
     const type = data.get('type')
     const date = data.get('date')
-    const time = data.get('time')
-    dashboard.calendarEvents.push({ id: localId(), type, recurrence: type === 'birthday' ? 'yearly' : 'none', completed: false, title: data.get('title'), date, endDate: date, startTime: time, endTime: time, allDay: false, location: '', notes: '', color: 'blue', reminders: [], createdAt: new Date().toISOString() })
-    await saveState(tr('Calendario actualizado'))
+    const endDate = data.get('endDate')
+    const allDay = data.has('allDay')
+    const startTime = allDay && !validTime(data.get('startTime')) ? '09:00' : data.get('startTime')
+    const endTime = allDay && !validTime(data.get('endTime')) ? '10:00' : data.get('endTime')
+    if (!title || !date || !endDate || endDate < date || (!allDay && (!validTime(startTime) || !validTime(endTime) || (date === endDate && (endTime < startTime || (type === 'event' && endTime === startTime)))))) {
+      toast(tr('Escribe un título y revisa que el fin sea posterior al inicio.'))
+      return
+    }
+    const previous = calendarEditing && dashboard.calendarEvents.find((item) => item.id === calendarEditing.id)
+    if (calendarEditing && (!previous || !isLocalEvent(previous) || JSON.stringify(previous) !== JSON.stringify(calendarEditing))) {
+      toast(tr('El evento ha cambiado en la tablet. Cancela y vuelve a abrirlo.'))
+      return
+    }
+    const now = new Date().toISOString()
+    const reminders = [...form.querySelectorAll('[data-reminder-id]')].map((row) => ({ id: row.dataset.reminderId, date: row.querySelector('[name="reminderDate"]').value, time: row.querySelector('[name="reminderTime"]').value }))
+    if (reminders.some((reminder) => !reminder.date || !validTime(reminder.time))) return
+    const item = { ...(previous || { id: localId(), createdAt: now, color: 'sun' }), source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local', type, recurrence: data.get('recurrence'), completed: type === 'task' && Boolean(previous?.completed), title, date, endDate, startTime, endTime, allDay, timeZone: previous?.timeZone || tabletTimeZone, location: data.get('location'), notes: data.get('notes'), reminders, updatedAt: now }
+    const calendarEvents = previous ? dashboard.calendarEvents.map((event) => event.id === previous.id ? item : event) : [...dashboard.calendarEvents, item]
+    if (await saveState(tr('Calendario actualizado'), { ...dashboard, calendarEvents })) {
+      calendarEditing = null
+      calendarFormDirty = false
+      render()
+    }
   } else if (form.id === 'alarm-form') {
     dashboard.alarms.push({ id: localId(), label: data.get('label'), time: data.get('time'), enabled: true, weekdays: [1,2,3,4,5,6,7], soundName: 'Sonido predeterminado', soundUri: null, createdAt: new Date().toISOString() })
     await saveState(tr('Alarma creada'))
@@ -577,7 +674,7 @@ async function handleSubmit(event) {
 
 async function handleAction(event) {
   const control = event.target.closest('[data-action]')
-  if (!control || !online || !dashboard) return
+  if (!control || !online || !dashboard || savingState) return
   const action = control.dataset.action
   const id = control.dataset.id
   if (action === 'retry-feedback' || action === 'refresh-feedback') {
@@ -602,15 +699,39 @@ async function handleAction(event) {
   } else if (action === 'delete-note') {
     if (!confirm(tr('¿Eliminar esta nota?'))) return
     dashboard.notes = dashboard.notes.filter((item) => item.id !== id)
-  } else if (action === 'toggle-event') {
-    const item = dashboard.calendarEvents.find((eventItem) => eventItem.id === id); if (item) item.completed = !item.completed
+  } else if (action === 'cancel-calendar-edit') {
+    calendarEditing = null
+    calendarFormDirty = false
+    render()
+    return
+  } else if (action === 'add-calendar-reminder') {
+    const form = control.closest('form')
+    const date = form.elements.date.value
+    const time = form.elements.startTime.value
+    form.querySelector('#calendar-reminder-list').insertAdjacentHTML('beforeend', reminderFields({ id: localId(), date, time }))
+    calendarFormDirty = true
+    return
+  } else if (action === 'remove-calendar-reminder') {
+    control.closest('[data-reminder-id]').remove()
+    calendarFormDirty = true
+    return
   } else if (action === 'edit-event') {
-    const item = dashboard.calendarEvents.find((eventItem) => eventItem.id === id); if (!item) return
-    if (calendarEventTiming(item).ended) { toast(tr('Los eventos finalizados son de solo lectura.')); return }
-    const value = prompt(tr('Título'), item.title); if (value === null) return; item.title = value.slice(0,80)
-  } else if (action === 'delete-event') {
-    if (!confirm(tr('¿Eliminar este elemento del calendario?'))) return
-    dashboard.calendarEvents = dashboard.calendarEvents.filter((item) => item.id !== id)
+    const item = dashboard.calendarEvents.find((eventItem) => eventItem.id === id)
+    if (!item || !isLocalEvent(item)) return
+    if (calendarFormDirty && !confirm(tr('¿Descartar los cambios del evento?'))) return
+    calendarEditing = structuredClone(item)
+    calendarFormDirty = true
+    render()
+    editorContent.querySelector('#calendar-form').scrollIntoView?.({ block: 'start' })
+    return
+  } else if (action === 'toggle-event' || action === 'delete-event') {
+    const item = dashboard.calendarEvents.find((eventItem) => eventItem.id === id)
+    if (!item || !isLocalEvent(item) || savingState) return
+    if (calendarFormDirty) { toast(tr('Guarda o cancela el editor primero.')); return }
+    if (action === 'delete-event' && !confirm(tr('¿Eliminar este elemento del calendario?'))) return
+    const calendarEvents = action === 'delete-event' ? dashboard.calendarEvents.filter((event) => event.id !== id) : dashboard.calendarEvents.map((event) => event.id === id ? { ...event, completed: !event.completed, updatedAt: new Date().toISOString() } : event)
+    await saveState(tr('Calendario actualizado'), { ...dashboard, calendarEvents })
+    return
   } else if (action === 'toggle-alarm') {
     const alarm = dashboard.alarms.find((item) => item.id === id); if (alarm) alarm.enabled = !alarm.enabled
   } else if (action === 'delete-alarm') {
@@ -680,6 +801,11 @@ async function beginPairing() {
 }
 
 tabs.forEach((tab) => tab.addEventListener('click', () => {
+  if (activeTab === 'calendar' && tab.dataset.tab === 'calendar') return
+  if (activeTab === 'calendar' && tab.dataset.tab !== 'calendar') {
+    if (calendarFormDirty && !confirm(tr('¿Descartar los cambios del evento?'))) return
+    calendarEditing = null; calendarFormDirty = false
+  }
   activeTab = tab.dataset.tab
   tabs.forEach((candidate) => candidate.classList.toggle('active', candidate === tab))
   render()
@@ -689,12 +815,23 @@ editorContent.addEventListener('submit', (event) => void handleSubmit(event).cat
 editorContent.addEventListener('click', (event) => void handleAction(event).catch((error) => toast(error instanceof Error ? error.message : tr('No se pudo completar la operación.'))))
 editorContent.addEventListener('change', (event) => void handleAction(event).catch((error) => toast(error instanceof Error ? error.message : tr('No se pudo completar la operación.'))))
 editorContent.addEventListener('input', (event) => {
+  if (event.target.form?.id === 'calendar-form') calendarFormDirty = true
   const outputId = event.target.dataset?.output
   if (!outputId) return
   const output = document.getElementById(outputId)
   if (output) output.textContent = `${event.target.value}%`
 })
 editorContent.addEventListener('change', (event) => {
+  if (event.target.form?.id === 'calendar-form') {
+    calendarFormDirty = true
+    const form = event.target.form
+    if (event.target.name === 'allDay') form.querySelectorAll('.calendar-time-field').forEach((label) => {
+      label.hidden = event.target.checked
+      label.querySelector('input').required = !event.target.checked
+    })
+    if (event.target.name === 'date' && form.elements.endDate.value < event.target.value) form.elements.endDate.value = event.target.value
+    if (event.target.name === 'type' && event.target.value === 'birthday' && form.elements.recurrence.value === 'none') form.elements.recurrence.value = 'yearly'
+  }
   if (event.target.name !== 'nightModeEnabled') return
   const fieldset = event.target.form?.querySelector('fieldset')
   if (fieldset) fieldset.disabled = !event.target.checked
@@ -706,7 +843,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=14').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=15').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))
@@ -720,8 +857,8 @@ async function boot() {
   showOnly('app')
   try {
     await loadState(true)
-    connectSocket()
   } catch { }
+  if (credential) connectSocket()
 }
 
 void boot()

@@ -142,4 +142,6 @@
     <string name="error_pairing_too_many_attempts">Too many pairing attempts. Try again in %1$d seconds.</string>
     <string name="error_mobile_credential_short">Invalid credential</string>
     <string name="error_mobile_access_revoked">Access revoked from the tablet</string>
+    <string name="error_mobile_state_conflict">The data has changed. Refresh the dashboard and try again.</string>
+    <string name="error_mobile_external_calendar_readonly">Edit external calendars in their original application.</string>
 </resources>

@@ -88,3 +88,29 @@
   min-height: 44px;
   white-space: nowrap;
 }
+
+/* El QR y las solicitudes quedan accesibles durante toda la vinculación. */
+.tablet-shell:has(.pairing-panel) .page-indicators {
+  visibility: hidden;
+}
+
+.pairing-panel {
+  scroll-margin-block: 16px;
+}
+
+.pairing-panel .pairing-qr,
+.pairing-panel .pairing-qr-placeholder {
+  width: min(260px, 72vw, 48svh);
+  max-width: 100%;
+}
+
+.calendar-event-editor > .calendar-editor-hint,
+.calendar-event-editor > p {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event-editor .alarm-done:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

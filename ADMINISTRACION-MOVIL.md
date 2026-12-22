@@ -11,7 +11,7 @@ El editor móvil se sirve desde la propia tablet y sus funciones locales no nece
 - consultar el estado del panel;
 - crear y administrar notas;
 - buscar y añadir una ubicación meteorológica escribiendo únicamente la ciudad; el editor obtiene automáticamente región, país, coordenadas y zona horaria mediante Open‑Meteo;
-- crear y administrar eventos, tareas, alarmas y temporizadores;
+- crear y editar eventos y tareas locales (título, fechas, horas, repetición, lugar, notas y recordatorios), alarmas y temporizadores; consultar eventos de Google y Outlook;
 - administrar ubicaciones meteorológicas;
 - cambiar la visibilidad de páginas y widgets;
 - subir y visualizar fotografías guardadas en el directorio privado de la app.
@@ -48,12 +48,14 @@ El endpoint de solicitud admite un máximo de 5 intentos por dirección IP y 30 
 | Solicitar vinculación | `POST /api/pair/request` | token temporal del QR |
 | Consultar vinculación | `GET /api/pair/request/{id}` | token temporal del QR |
 | Leer estado | `GET /api/state` | `Authorization: Bearer …` |
-| Guardar estado | `PUT /api/state` | `Authorization: Bearer …` |
+| Guardar estado | `PUT /api/state` | `Authorization: Bearer …`, cuerpo JSON con `state` y `expectedUpdatedAt` |
 | Subir fotografía | `POST /api/photos` | `Authorization: Bearer …` |
 | Leer fotografía | `GET /api/photos/{id}` | `Authorization: Bearer …` |
 | Cambios en tiempo real | `WS /ws?token=…` | credencial del dispositivo |
 
-La sincronización normal usa **Last Write Wins**. No hay cola de cambios offline en el móvil: cuando se pierde la conexión, el editor conserva la última vista, bloquea la edición e intenta reconectar.
+El guardado de la tablet conserva su política Last Write Wins, mientras que los móviles verifican la revisión del estado. No hay cola de cambios offline en el móvil: cuando se pierde la conexión, el editor conserva la última vista, bloquea la edición e intenta reconectar.
+
+En la candidata de diciembre, `GET /api/state` incluye la revisión `updatedAt` y la zona horaria de la tablet (`timeZone`). El cliente envía esa revisión en `expectedUpdatedAt` al guardar. Si el estado cambió desde su lectura, la tablet responde `409` y el editor solicita revisar los datos recientes. En el calendario, las escrituras móviles solo modifican eventos locales; los datos de Google y Outlook se consultan hasta verificar las operaciones externas con cuentas reales. El diagnóstico y las pruebas de la preparación están en [docs/ENTREGA-2026-12-22.md](docs/ENTREGA-2026-12-22.md).
 
 ## Persistencia
 

@@ -31,7 +31,7 @@ button:disabled, input:disabled, textarea:disabled, select:disabled { cursor: no
 .app-header > div { display: flex; align-items: center; gap: 10px; }
 .app-header > div > div { display: grid; gap: 2px; }
 .app-header small { color: #99a3c6; }
-.brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: #11152f; font-weight: 900; background: linear-gradient(135deg,#92e6ff,#afa2ff); }
+.brand-mark { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 13px; object-fit: contain; }
 .icon-button { width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; color: #f4f6ff; background: rgba(255,255,255,.06); }
 
 main { width: min(100%, 820px); margin: 0 auto; padding: 18px 14px calc(30px + env(safe-area-inset-bottom)); }
@@ -73,7 +73,7 @@ textarea { min-height: 120px; resize: vertical; }
 .actions button.danger { color: #ffaaa8; }
 .action-link { min-height: 38px; display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #f4f6ff; background: rgba(255,255,255,.05); text-decoration: none; }
 .calendar-item.is-ended { border-color: rgba(140,151,188,.14); background: rgba(255,255,255,.022); }
-.calendar-event-status { display: inline-flex; width: fit-content; margin-top: 8px; padding: 4px 8px; border: 1px solid rgba(132,215,193,.22); border-radius: 999px; color: #a9ead8; background: rgba(71,188,157,.09); font-size: .76rem; font-weight: 700; }
+.calendar-event-status { display: flex; width: fit-content; margin-top: 8px; padding: 4px 8px; border: 1px solid rgba(132,215,193,.22); border-radius: 999px; color: #a9ead8; background: rgba(71,188,157,.09); font-size: .76rem; font-weight: 700; }
 .calendar-event-status.is-ended { border-color: rgba(163,172,204,.18); color: #aab2ce; background: rgba(125,135,172,.09); }
 .calendar-event-status.is-overdue { border-color: rgba(255,181,100,.22); color: #ffd09a; background: rgba(255,157,65,.09); }
 .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
@@ -128,3 +128,14 @@ textarea { min-height: 120px; resize: vertical; }
   .section-title { align-items: start; flex-direction: column; }
   .night-time-grid { grid-template-columns: 1fr; }
 }
+
+.calendar-form h2 { margin: 0; font-size: 1.15rem; }
+.calendar-form [hidden] { display: none; }
+.calendar-form .actions button { min-height: 44px; }
+.calendar-form .actions .primary-button { flex: 1; background: #92e6ff; color: #11152f; }
+.calendar-reminders { min-width: 0; margin: 0; padding: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+.calendar-reminders legend { padding: 0 6px; }
+.calendar-reminder-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; align-items: end; gap: 8px; margin-bottom: 12px; }
+.calendar-reminder-fields button { height: 44px; color: #ffaaa8; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; }
+.calendar-reminders > button { min-height: 44px; }
+@media (max-width: 390px) { .calendar-reminder-fields { grid-template-columns: minmax(0,1fr) 44px; } .calendar-reminder-fields label:first-child { grid-column: 1 / -1; } }

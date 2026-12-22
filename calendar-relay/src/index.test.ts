@@ -43,6 +43,15 @@ describe('calendar provider pagination', () => {
     expect(requested.some((url) => url.includes('pageToken=page-2'))).toBe(true)
   })
 
+  it('normalizes an Outlook all-day event with an exclusive end date', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      if (String(input).includes('/me/calendars?')) return jsonResponse({ value: [{ id: 'calendar-1', name: 'Trabajo', canEdit: true }] })
+      return jsonResponse({ value: [{ id: 'all-day', subject: 'Viaje', isAllDay: true, start: { dateTime: '2026-12-24T00:00:00', timeZone: 'UTC' }, end: { dateTime: '2026-12-26T00:00:00', timeZone: 'UTC' } }] })
+    }))
+    const result = await pullOutlook('test-token', 'account', {})
+    expect(result.events).toMatchObject([{ date: '2026-12-24', endDate: '2026-12-25', allDay: true }])
+  })
+
   it('recovers an invalid Outlook delta link and follows nextLink', async () => {
     const requested: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {

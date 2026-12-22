@@ -60,12 +60,38 @@ final class PabloTabletDatabase extends SQLiteOpenHelper {
     }
 
     long writeStorage(String key, String value) {
-        long updatedAt = System.currentTimeMillis();
+        SQLiteDatabase database = getWritableDatabase();
+        database.beginTransaction();
+        try {
+            long updatedAt = replaceStorage(database, key, value, readStorage(key).updatedAt);
+            database.setTransactionSuccessful();
+            return updatedAt;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    Long writeStorageIfUnchanged(String key, String value, Long expectedUpdatedAt) {
+        SQLiteDatabase database = getWritableDatabase();
+        database.beginTransaction();
+        try {
+            Long current = readStorage(key).updatedAt;
+            if (!java.util.Objects.equals(current, expectedUpdatedAt)) return null;
+            long updatedAt = replaceStorage(database, key, value, current);
+            database.setTransactionSuccessful();
+            return updatedAt;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    private long replaceStorage(SQLiteDatabase database, String key, String value, Long previousUpdatedAt) {
+        long updatedAt = Math.max(System.currentTimeMillis(), previousUpdatedAt == null ? 0 : previousUpdatedAt + 1);
         ContentValues row = new ContentValues();
         row.put("storage_key", key);
         row.put("value", value);
         row.put("updated_at", updatedAt);
-        getWritableDatabase().insertWithOnConflict("app_storage", null, row, SQLiteDatabase.CONFLICT_REPLACE);
+        database.insertWithOnConflict("app_storage", null, row, SQLiteDatabase.CONFLICT_REPLACE);
         return updatedAt;
     }
 

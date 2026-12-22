@@ -1,3 +1,4 @@
+import { externalEventForTablet } from './calendarTimeZone'
 import type { CalendarEvent } from './dashboardState'
 import type { SyncedCalendar } from './calendarSync/contracts'
 import { toLocalDateKey, nextCalendarOccurrence, addDaysToDateKey, eventForOccurrence } from './calendarRecurrence'
@@ -15,6 +16,7 @@ export function isCalendarHoliday(event: CalendarEvent, calendars: SyncedCalenda
 function getUpcomingCalendarItems(calendarEvents: CalendarEvent[], now: Date, time: string, limit: number, calendars: SyncedCalendar[], holidaysOnly: boolean) {
   const todayKey = toLocalDateKey(now)
   return calendarEvents
+    .map(externalEventForTablet)
     .filter((event) => event.type !== 'task' || !event.completed)
     .filter((event) => isCalendarHoliday(event, calendars) === holidaysOnly)
     .map((event) => {

@@ -22,7 +22,16 @@ export function calendarEventTiming(event, now = new Date()) {
   const startDay = dateKeyToDayNumber(startDate)
   const endDay = dateKeyToDayNumber(endDate)
   const durationDays = startDay === null || endDay === null ? 1 : Math.max(1, endDay - startDay + 1)
-  const today = localDateKey(now)
+  let today = localDateKey(now)
+  let currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  if (event?.timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: event.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+      const value = (type) => parts.find((part) => part.type === type).value
+      today = `${value('year')}-${value('month')}-${value('day')}`
+      currentTime = `${value('hour')}:${value('minute')}`
+    } catch { /* Las zonas de Windows antiguas pueden no estar disponibles en el navegador. */ }
+  }
   const recurring = event?.recurrence && event.recurrence !== 'none'
   const completedTask = event?.type === 'task' && Boolean(event.completed)
   const overdueTask = event?.type === 'task' && !event.completed && !recurring && endDate < today
@@ -32,7 +41,6 @@ export function calendarEventTiming(event, now = new Date()) {
     if (endDate < today) ended = true
     else if (endDate === today && !event.allDay) {
       const endTime = /^\d{2}:\d{2}$/.test(String(event.endTime ?? '')) ? event.endTime : event.startTime
-      const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
       ended = /^\d{2}:\d{2}$/.test(String(endTime ?? '')) && endTime <= currentTime
     }
   }
@@ -47,9 +55,17 @@ export function calendarEventTiming(event, now = new Date()) {
           ? 'Próximo'
           : 'En curso'
 
+  let durationLabel = `${durationDays} ${durationDays === 1 ? 'día' : 'días'}`
+  if (!event?.allDay && startDay === endDay && /^\d{2}:\d{2}$/.test(event.startTime ?? '') && /^\d{2}:\d{2}$/.test(event.endTime ?? '')) {
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+    const duration = Math.max(0, minutes(event.endTime) - minutes(event.startTime))
+    const hours = Math.floor(duration / 60)
+    const remainder = duration % 60
+    durationLabel = [hours ? `${hours} h` : '', remainder || !hours ? `${remainder} min` : ''].filter(Boolean).join(' ')
+  }
   return {
     durationDays,
-    durationLabel: `${durationDays} ${durationDays === 1 ? 'día' : 'días'}`,
+    durationLabel,
     ended,
     status,
   }

@@ -129,7 +129,7 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
               <SettingToggle
                 icon={dashboardIcon(setting.pageId)}
                 title={tx('Página {{name}}', { name: tx(setting.label) })}
-                detail={tx('Disponible mediante swipe y navegación.')}
+                detail={tx('Se abre al deslizar y desde el menú.')}
                 checked={preferences.enabledPageIds.includes(setting.pageId)}
                 onChange={() => onTogglePage(setting.pageId)}
               />

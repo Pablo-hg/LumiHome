@@ -64,6 +64,66 @@ describe('notas desde otro dispositivo', () => {
   })
 })
 
+describe('otros formularios desde otro dispositivo', () => {
+  const field = (selector: string) => document.querySelector(selector) as HTMLInputElement
+  const tabletChange = async (socket: Record<string, (event: { data: string }) => void>, calls: string[]) => {
+    const before = calls.length
+    socket.message({ data: JSON.stringify({ type: 'state-changed', updatedAt: Date.now() }) })
+    await waitFor(() => expect(calls.slice(before)).toContain('GET /api/state'))
+    await new Promise((resolveWait) => setTimeout(resolveWait, 30))
+  }
+
+  it('conserva a la vez la alarma y el temporizador a medio rellenar', async () => {
+    const { calls, socket } = await openFeedback([])
+    fireEvent.click(field('[data-tab="clock"]'))
+    fireEvent.input(field('#alarm-form [name=label]'), { target: { value: 'Médico' } })
+    fireEvent.input(field('#timer-form [name=label]'), { target: { value: 'Pasta' } })
+    field('#timer-form [name=label]').focus()
+    await tabletChange(socket, calls)
+    expect(field('#alarm-form [name=label]').value).toBe('Médico')
+    expect(field('#timer-form [name=label]').value).toBe('Pasta')
+    expect(document.activeElement).toBe(field('#timer-form [name=label]'))
+  })
+
+  it('conserva el modo nocturno a medio cambiar y lo guarda', async () => {
+    const { calls, socket } = await openFeedback([])
+    fireEvent.click(field('[data-tab="settings"]'))
+    fireEvent.click(field('[name=nightModeEnabled]'))
+    fireEvent.input(field('[name=nightModeStart]'), { target: { value: '23:30' } })
+    fireEvent.input(field('[name=nightModeEnd]'), { target: { value: '07:15' } })
+    await tabletChange(socket, calls)
+    expect(field('[name=nightModeEnabled]').checked).toBe(false)
+    expect(field('[name=nightModeStart]').value).toBe('23:30')
+    fireEvent.submit(field('#night-settings-form'))
+    await waitFor(() => expect(calls).toContain('PUT /api/state'))
+    await waitFor(() => expect(field('[name=nightModeStart]').defaultValue).toBe('23:30'))
+    expect(field('[name=nightModeEnabled]').defaultChecked).toBe(false)
+  })
+
+  it('no sube dos veces una foto al pulsar de nuevo ni al reintentar tras un fallo', async () => {
+    const { calls } = await openFeedback([])
+    const request = window.fetch
+    const uploads: string[] = []
+    Object.defineProperty(window, 'fetch', { configurable: true, value: async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/photos') return request(input, init)
+      uploads.push((init!.body as File).name)
+      return { ok: uploads.length !== 2, status: uploads.length === 2 ? 500 : 201, headers: { get: () => 'application/json' }, json: async () => ({}) }
+    } })
+    fireEvent.click(field('[data-tab="photos"]'))
+    Object.defineProperty(field('[name=photos]'), 'files', { configurable: true, value: ['a.jpg', 'b.jpg'].map((name) => new File(['x'], name, { type: 'image/jpeg' })) })
+    const form = field('#photo-form')
+    const submit = form.querySelector('[type=submit]') as HTMLButtonElement
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(submit.disabled).toBe(true)
+    await waitFor(() => expect(submit.disabled).toBe(false))
+    expect(uploads).toEqual(['a.jpg', 'b.jpg'])
+    fireEvent.submit(form)
+    await waitFor(() => expect(uploads).toEqual(['a.jpg', 'b.jpg', 'b.jpg']))
+    expect(calls).not.toContain('PUT /api/state')
+  })
+})
+
 describe('comentarios desde otro dispositivo', () => {
   it('conserva lo escrito cuando la tablet cambia mientras se redacta', async () => {
     const { view, calls, socket } = await openFeedback([])

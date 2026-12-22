@@ -1,5 +1,5 @@
 import type { ClockWidgetStyle } from '../clockStyles'
-import { activeLocale } from '../i18n'
+import { dateFormatter } from '../i18n'
 
 interface ClockFaceProps {
   now: Date
@@ -13,7 +13,7 @@ export function ClockFace({ now, style, showSeconds = false }: ClockFaceProps) {
   const minutes = String(now.getMinutes()).padStart(2, '0')
   const seconds = String(now.getSeconds()).padStart(2, '0')
   const time = `${hours}:${minutes}`
-  const spokenTime = new Intl.DateTimeFormat(activeLocale(), {
+  const spokenTime = dateFormatter({
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(showSeconds ? { second: '2-digit' } : {}),
   }).format(now)
   const analog = style === 'analog' || style === 'analog-minimal'

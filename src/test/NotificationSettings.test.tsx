@@ -32,6 +32,19 @@ describe('NotificationSettings', () => {
     expect(permissions.requestDisplay).not.toHaveBeenCalled()
   })
 
+  it('en Reloj solo aparece si un permiso puede retrasar los avisos', async () => {
+    permissions.check.mockResolvedValue({ supported: true, display: 'granted', exactAlarm: 'granted' })
+    const ready = render(<NotificationSettings onlyProblems />)
+    await waitFor(() => expect(permissions.check).toHaveBeenCalledOnce())
+    expect(ready.container).toBeEmptyDOMElement()
+    ready.unmount()
+
+    permissions.check.mockResolvedValue({ supported: true, display: 'granted', exactAlarm: 'denied' })
+    render(<NotificationSettings onlyProblems />)
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Permitir alarmas exactas/ }))
+    expect(permissions.openExact).toHaveBeenCalledOnce()
+  })
+
   it('solicita el permiso sólo después de una acción del usuario', async () => {
     permissions.check
       .mockResolvedValueOnce({ supported: true, display: 'prompt', exactAlarm: 'unsupported' })

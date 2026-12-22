@@ -24,6 +24,7 @@ describe('accesibilidad del salvapantallas', () => {
     act(() => vi.advanceTimersByTime(30_000))
     const screensaver = screen.getByRole('button', { name: 'Cerrar salvapantallas' })
     expect(screensaver).toHaveFocus()
+    expect(screensaver.querySelector('.gallery-screensaver-agenda') !== null).toBe(!screensaver.classList.contains('without-agenda'))
     expect(fireEvent.keyDown(screensaver, { key: 'Tab' })).toBe(false)
     fireEvent.keyDown(screensaver, { key })
 
@@ -194,6 +195,22 @@ describe('protección de gestos de navegación', () => {
     fireEvent.click(screen.getByText('Médico').closest('button')!)
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }))
     expect(rows()).toBe(before + 2)
+  })
+
+  it('pide un segundo toque para borrar una alarma', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Reloj' }))
+    const rows = () => document.querySelectorAll('.alarm-row').length
+    const before = rows()
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva alarma' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(rows()).toBe(before + 1)
+    fireEvent.blur(screen.getByRole('button', { name: 'Confirmar borrado: Eliminar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(rows()).toBe(before + 1)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar borrado: Eliminar' }))
+    expect(rows()).toBe(before)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('mantiene la navegación al arrastrar con el botón principal del ratón', () => {

@@ -452,6 +452,24 @@ function calendarToday() {
   return `${value('year')}-${value('month')}-${value('day')}`
 }
 
+// Los avisos se mueven lo mismo que el inicio del evento.
+function shiftCalendarReminders(form, field) {
+  const previous = field.dataset.previous ?? field.defaultValue
+  if (!field.value || !field.validity.valid) return
+  field.dataset.previous = field.value
+  if (!previous || previous === field.value) return
+  const instant = (date, time) => Date.parse(`${date}T${time}:00Z`)
+  const offset = field.name === 'date' ? instant(field.value, '00:00') - instant(previous, '00:00') : instant('2000-01-01', field.value) - instant('2000-01-01', previous)
+  form.querySelectorAll('[data-reminder-id]').forEach((row) => {
+    const date = row.querySelector('[name="reminderDate"]')
+    const time = row.querySelector('[name="reminderTime"]')
+    const moved = new Date(instant(date.value, time.value) + offset)
+    if (Number.isNaN(moved.getTime())) return
+    date.value = moved.toISOString().slice(0, 10)
+    time.value = moved.toISOString().slice(11, 16)
+  })
+}
+
 function reminderFields(reminder) {
   return `<div class="calendar-reminder-fields" data-reminder-id="${escapeHtml(reminder.id)}"><label>${tr('Fecha del aviso')}<input name="reminderDate" type="date" value="${escapeHtml(reminder.date)}" required /></label><label>${tr('Hora del aviso')}<input name="reminderTime" type="time" value="${escapeHtml(reminder.time)}" required /></label><button type="button" class="danger" data-action="remove-calendar-reminder" aria-label="${tr('Quitar aviso')}">×</button></div>`
 }
@@ -922,6 +940,7 @@ editorContent.addEventListener('change', (event) => {
       label.hidden = event.target.checked
       label.querySelector('input').required = !event.target.checked
     })
+    if (event.target.name === 'date' || event.target.name === 'startTime') shiftCalendarReminders(form, event.target)
     if (event.target.name === 'date' && form.elements.endDate.value < event.target.value) form.elements.endDate.value = event.target.value
     if (event.target.name === 'type' && event.target.value === 'birthday' && form.elements.recurrence.value === 'none') form.elements.recurrence.value = 'yearly'
   }

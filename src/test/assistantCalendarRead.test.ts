@@ -64,7 +64,7 @@ describe('consultas de calendario de Lumi', () => {
     const state = structuredClone(DEFAULT_DASHBOARD_STATE)
     state.calendarEvents = [event('borrado', { syncStatus: 'pending-delete' })]
     const result = executeAssistantCommand(state, { type: 'get_daily_summary', args: { date: '2026-11-16' } }, environment)
-    expect(result.response).toContain('ningún elemento')
+    expect(result.response).toContain('no tienes nada en la agenda')
   })
   it('rechaza rangos y consultas inválidos antes de ejecutarlos', () => {
     expect(() => validateAssistantCommand({ type: 'get_calendar', args: { from: '2026-01-01T00:00:00', to: '2026-03-01T23:59:59' } })).toThrow()

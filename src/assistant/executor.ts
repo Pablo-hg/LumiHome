@@ -97,9 +97,9 @@ export function executeAssistantCommand(
       const weather = homeWeatherForecast
         ? tx('{{temperature}}°, {{description}} en {{location}}', { temperature: Math.round(homeWeatherForecast.current.temperature), description: weatherDescription(homeWeatherForecast.current.weatherCode, language).toLowerCase(), location: homeWeatherLocation?.name ?? 'Casa' })
         : tx('sin previsión disponible')
-      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : tx('ningún elemento en la agenda')
+      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : ''
       const alarmSummary = tx(alarms === 1 ? '{{count}} alarma activa' : '{{count}} alarmas activas', { count: alarms })
-      return unchanged(state, tx('Hoy tienes {{events}}, {{alarms}} y {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }) + calendarCaveat(state, language))
+      return unchanged(state, tx(events.length ? 'Hoy tienes {{events}} y {{alarms}}. Tiempo: {{weather}}.' : 'Hoy no tienes nada en la agenda y hay {{alarms}}. Tiempo: {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }) + calendarCaveat(state, language))
     }
     case 'get_weather': {
       if (!homeWeatherLocation || !homeWeatherForecast) return unchanged(state, tx('No hay una previsión de Casa disponible. Añade o actualiza una ubicación en Tiempo.'), 'weather')

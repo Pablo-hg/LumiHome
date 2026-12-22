@@ -12,7 +12,7 @@ describe('navegación y flujos principales', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Páginas del dashboard' }).querySelectorAll('svg')).toHaveLength(8)
     await user.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
@@ -25,7 +25,7 @@ describe('navegación y flujos principales', () => {
     expect(screen.getByText('Añade tu primera ubicación')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ir a Inicio' }))
     expect(document.querySelector('.tablet-content')).not.toHaveClass('is-weather')
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('permite deslizar desde la caja de cuentas sincronizadas del calendario', async () => {
@@ -252,7 +252,7 @@ describe('navegación y flujos principales', () => {
     expect(document.querySelector('.tablet-shell')).toHaveAttribute('data-theme', 'amoled')
 
     await user.click(screen.getByRole('button', { name: 'Volver al inicio' }))
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('cambia el idioma desde Ajustes y conserva la selección', async () => {

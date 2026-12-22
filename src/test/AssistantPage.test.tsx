@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AssistantPage } from '../pages/AssistantPage'
-import { recognizeAssistantSpeech, speakAssistantText } from '../assistant/voice'
+import { recognizeAssistantSpeech, speakAssistantText, stopAssistantSpeech } from '../assistant/voice'
 
 vi.mock('../assistant/voice', () => ({
   recognizeAssistantSpeech: vi.fn(),
@@ -33,6 +33,20 @@ describe('pantalla del asistente', () => {
     } finally {
       Object.defineProperty(window, 'matchMedia', originalMatchMedia)
     }
+  })
+
+  it('permite escribir otra petición mientras lee la respuesta anterior', async () => {
+    vi.mocked(speakAssistantText).mockImplementationOnce(() => new Promise<void>(() => undefined))
+    vi.mocked(stopAssistantSpeech).mockClear()
+    const onExecute = vi.fn().mockResolvedValueOnce({ state: {} as never, response: 'Primera respuesta.' }).mockResolvedValueOnce({ state: {} as never, response: 'Segunda respuesta.' })
+    render(<AssistantPage enabled voiceEnabled={false} readAloud now={new Date('2026-11-12T09:00:00Z')} onExecute={onExecute} onOpenPage={vi.fn()} onEditingChange={vi.fn()} />)
+    const box = screen.getByRole('textbox', { name: 'Escribe o dicta una petición' })
+    const ask = async (text: string) => { await waitFor(() => expect(box).toBeEnabled()); fireEvent.change(box, { target: { value: text } }); fireEvent.click(screen.getByRole('button', { name: 'Enviar petición' })) }
+    await ask('¿Qué hora es?')
+    expect(await screen.findByText('Primera respuesta.')).toBeInTheDocument()
+    await ask('¿Qué tengo hoy?')
+    expect(await screen.findByText('Segunda respuesta.')).toBeInTheDocument()
+    expect(stopAssistantSpeech).toHaveBeenCalled()
   })
 
   it('muestra el estado de escucha y procesa una petición dictada', async () => {

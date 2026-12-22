@@ -1665,6 +1665,11 @@ function resizeWidgetFromEdge(initial: WidgetPosition, direction: WidgetResizeDi
   return { ...initial, height: initial.height + delta }
 }
 
+const greetingFor = (now: Date) => {
+  const hour = now.getHours()
+  return hour >= 6 && hour < 14 ? 'Buenos días, Pablo' : hour >= 14 && hour < 21 ? 'Buenas tardes, Pablo' : 'Buenas noches, Pablo'
+}
+
 function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alarms, calendarEvents, calendars, showUpcomingCalendarHolidays, homeWeatherLocation, homeWeatherForecast, weatherLoading, onOpenNotes, onOpenWeather, onOpenCalendar, onOpenAssistant, onChangeWidgetLayout, onEditingChange }: { clockWidgetStyle: ClockWidgetStyle; now: Date; time: string; date: string; widgets: import('./widgetLayout').DashboardWidget[]; notes: Note[]; alarms: Alarm[]; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; showUpcomingCalendarHolidays: boolean; homeWeatherLocation: WeatherLocation | null; homeWeatherForecast: WeatherForecast | null; weatherLoading: boolean; onOpenNotes: (noteId?: string) => void; onOpenWeather: () => void; onOpenCalendar: (date?: string) => void; onOpenAssistant: () => void; onChangeWidgetLayout: (widgetId: DashboardWidgetId, orientation: DashboardOrientation, patch: Partial<WidgetPosition>) => void; onEditingChange: (isEditing: boolean) => void }) {
   const orientation = useDashboardOrientation()
   const [isEditing, setIsEditing] = useState(false)
@@ -1911,7 +1916,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
       <header className="dashboard-header">
         <div>
           <p className="eyebrow">Pablo Tablet</p>
-          <p className="welcome">{tx('Buenos días, Pablo')}</p>
+          <p className="welcome">{tx(greetingFor(now))}</p>
         </div>
       </header>
       {isEditing ? <div className="widget-editor-banner" data-swipe-block><span>{tx('Arrastra para mover · arrastra los bordes para ajustar')}</span><button type="button" onClick={finishEditing}><Check size={17} />{tx('Listo')}</button></div> : null}
@@ -2114,6 +2119,8 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
 
 
 function isCalendarEventPast(event: CalendarEvent, now: Date) {
+  // An overdue task is still pending: never draw it as finished.
+  if (isPendingTask(event)) return false
   const todayKey = toLocalDateKey(now)
   if (event.endDate < todayKey) return true
   if (event.endDate > todayKey || event.allDay) return false
@@ -2230,7 +2237,7 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
   const dayViewEvents = dayViewDates.map((date) => visibleEvents.flatMap((event) => {
     const occurrence = calendarOccurrenceForDate(event, date)
     return occurrence ? [eventForOccurrence(event, occurrence)] : []
-  }).filter((event) => !hideCompletedTasks || isPendingTask(event) || !isCalendarEventPast(event, now))
+  }).filter((event) => !hideCompletedTasks || !isCalendarEventPast(event, now))
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.startTime.localeCompare(b.startTime)))
   const calendarHours = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -2329,7 +2336,7 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
           const dayEvents = visibleEvents.flatMap((event) => {
             const occurrence = calendarOccurrenceForDate(event, key)
             return occurrence ? [eventForOccurrence(event, occurrence)] : []
-          }).filter((event) => !hideCompletedTasks || isPendingTask(event) || !isCalendarEventPast(event, now))
+          }).filter((event) => !hideCompletedTasks || !isCalendarEventPast(event, now))
           const displayedEvents = summarizeCalendarCellEvents(dayEvents, key)
           return <button key={key} type="button" className={`${key === selectedDate ? 'is-selected' : ''} ${key === todayKey ? 'is-today' : ''}`} onClick={() => showDay(key)}><strong>{day.getDate()}</strong>{displayedEvents.length > 0 ? <span className="calendar-cell-events">{displayedEvents.slice(0, 2).map((event) => <span key={event.id} className={`event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={10} /><span>{event.title || tx('Evento')}</span>{event.recurrence !== 'none' ? <RotateCw className="calendar-recurrence-mark" size={9} /> : null}</span>)}</span> : null}</button>
         })}</div>

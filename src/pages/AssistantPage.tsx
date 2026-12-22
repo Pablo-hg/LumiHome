@@ -127,7 +127,17 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const addAssistantResponse = async (result: AssistantExecutionResult, voiceRequest = false) => {
     setMessages((current) => [...current, newMessage('assistant', result.response, result.openPage)])
     if (voiceRequest) onVoiceResponseReady?.()
-    if (readAloud || voiceRequest) await speakResponse(result.spokenResponse ?? result.response)
+    const speech = result.spokenResponse ?? result.response
+    if (voiceRequest) await speakResponse(speech)
+    // Reading a written answer aloud must not block the next written request.
+    else if (readAloud) void speakResponse(speech)
+  }
+
+  const silenceSpeech = () => {
+    if (!speaking) return
+    speechSequenceRef.current += 1
+    setSpeaking(false)
+    void stopAssistantSpeech().catch(() => undefined)
   }
 
   /** Returns false when another action interrupted the speech, so the caller must not start listening. */
@@ -163,6 +173,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const submit = async (text: string, voiceRequest = false) => {
     const trimmed = text.trim()
     if (!trimmed || processingRef.current || pendingRef.current) return
+    silenceSpeech()
     if (!enabled) {
       setMessages((current) => [...current, newMessage('assistant', tx('El Asistente está desactivado. Actívalo en Ajustes para utilizarlo.'))])
       if (voiceRequest) onVoiceResponseReady?.()
@@ -176,7 +187,8 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       const message = tx('Acción cancelada. No se ha modificado ningún dato.')
       setMessages(current => [...current, newMessage('assistant', message)])
       if (voiceRequest) onVoiceResponseReady?.()
-      if (voiceRequest || readAloud) await speakResponse(message)
+      if (voiceRequest) await speakResponse(message)
+      else if (readAloud) void speakResponse(message)
       return
     }
     if (requestCount >= SESSION_LIMIT) {
@@ -278,10 +290,10 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         const message = error instanceof Error ? error.message : tx('No se ha podido procesar la petición.')
         setMessages((current) => [...current, newMessage('assistant', message)])
         let finished = true
-        if (voiceRequest || readAloud) {
-          if (voiceRequest) onVoiceResponseReady?.()
+        if (voiceRequest) {
+          onVoiceResponseReady?.()
           finished = await speakResponse(message)
-        }
+        } else if (readAloud) void speakResponse(message)
         if (finished && error instanceof AssistantTimeRequired && voiceRequest && !controller.signal.aborted) {
           processingRef.current = false
           setProcessing(false)
@@ -323,6 +335,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
 
   const cancelPending = () => {
     abortRef.current?.abort()
+    silenceSpeech()
     pendingRef.current = null
     setPending(null)
     setMessages((current) => [...current, newMessage('assistant', tx('Acción cancelada. No se ha modificado ningún dato.'))])
@@ -332,6 +345,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     const proposal = pendingRef.current
     if (!proposal) return
     abortRef.current?.abort()
+    silenceSpeech()
     pendingRef.current = null
     setInput(proposal.sourceText)
     setPending(null)

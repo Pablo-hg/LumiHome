@@ -50,20 +50,20 @@ describe('protección de gestos de navegación', () => {
 
   it('cancela el deslizamiento cuando interviene un segundo dedo', () => {
     render(<App />)
-    const surface = screen.getByText('Buenos días, Pablo')
+    const surface = screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)
     fireEvent.touchStart(surface, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchStart(surface, { touches: [touch(500, 200), touch(520, 220, 2)], changedTouches: [touch(520, 220, 2)] })
     fireEvent.touchEnd(surface, { touches: [touch(500, 200)], changedTouches: [touch(350, 220, 2)] })
     fireEvent.touchEnd(surface, { touches: [], changedTouches: [touch(350, 200)] })
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
   })
 
   it('no completa el gesto con un identificador de contacto diferente', () => {
     render(<App />)
-    const surface = screen.getByText('Buenos días, Pablo')
+    const surface = screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)
     fireEvent.touchStart(surface, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent.touchEnd(surface, { touches: [], changedTouches: [touch(350, 200, 2)] })
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
   })
 
   it('permite seleccionar texto en una nota sin cambiar de página ni quitarle el foco', () => {
@@ -81,10 +81,10 @@ describe('protección de gestos de navegación', () => {
 
   it('no navega con el botón secundario del ratón', () => {
     render(<App />)
-    const surface = screen.getByText('Buenos días, Pablo')
+    const surface = screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)
     fireEvent.pointerDown(surface, { pointerType: 'mouse', button: 2, isPrimary: true, pointerId: 1, clientX: 500, clientY: 200 })
     fireEvent.pointerUp(surface, { pointerType: 'mouse', button: 2, isPrimary: true, pointerId: 1, clientX: 350, clientY: 200 })
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
   })
 
   it('protege los botones del mes y mantiene el deslizamiento desde los días', () => {
@@ -111,11 +111,11 @@ describe('protección de gestos de navegación', () => {
 
   it.each(['blur', 'resize'] as const)('descarta la navegación si ocurre %s durante el gesto', event => {
     render(<App />)
-    const surface = screen.getByText('Buenos días, Pablo')
+    const surface = screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)
     fireEvent.touchStart(surface, { touches: [touch(500, 200)], changedTouches: [touch(500, 200)] })
     fireEvent(window, new Event(event))
     fireEvent.touchEnd(surface, { touches: [], changedTouches: [touch(350, 200)] })
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
   })
 
   it.each([
@@ -161,7 +161,7 @@ describe('protección de gestos de navegación', () => {
     expect(editor).not.toHaveFocus()
     expect(editor).toHaveValue('Texto que se conserva al terminar la edición.')
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Inicio' }))
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
     expect(loadDashboardState().notes.some(note => note.content === 'Texto que se conserva al terminar la edición.')).toBe(true)
   })
 })

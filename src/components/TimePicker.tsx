@@ -14,14 +14,13 @@ interface TimePickerProps {
 export function TimePicker({ label, value, onChange, disabled = false }: TimePickerProps) {
   const [open, setOpen] = useState(false)
   const [host, setHost] = useState<HTMLElement | null>(null)
-  const displayId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const display = /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
     ? `${String(Number(value.slice(0, 2)) % 12 || 12).padStart(2, '0')}:${value.slice(3)} ${Number(value.slice(0, 2)) >= 12 ? 'PM' : 'AM'}` : '––:––'
   const close = () => { setOpen(false); trigger.current?.focus() }
   return <div className="time-picker-field">
     <span className="time-picker-label">{label}</span>
-    <button ref={trigger} type="button" className="time-picker-trigger" aria-label={label} aria-describedby={displayId} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={event => { setHost(event.currentTarget.closest<HTMLElement>('.tablet-shell') ?? document.body); setOpen(true) }}><Clock3 size={16} /><span id={displayId}>{display}</span></button>
+    <button ref={trigger} type="button" className="time-picker-trigger" aria-label={`${label} ${display}`} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={event => { setHost(event.currentTarget.closest<HTMLElement>('.tablet-shell') ?? document.body); setOpen(true) }}><Clock3 size={16} /><span>{display}</span></button>
     {open && host ? createPortal(<TimePickerDialog label={label} value={value} onCancel={close} onApply={next => { onChange(next); close() }} />, host) : null}
   </div>
 }

@@ -112,7 +112,7 @@ describe('detalles de los widgets del dashboard', () => {
     expect(screen.getByText('2 semanas')).toBeInTheDocument()
     const days = document.querySelectorAll('.calendar-widget-month-grid > button')
     expect(days).toHaveLength(14)
-    expect(days[0]).toHaveAttribute('aria-label', expect.stringMatching(/lunes, 26/))
+    expect(days[0]).toHaveAccessibleName(/lunes, 26/)
     fireEvent.click(days[3])
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
   })

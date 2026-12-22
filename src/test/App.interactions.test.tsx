@@ -6,6 +6,32 @@ import { loadDashboardState } from '../dashboardState'
 const storageKey = 'pablo-tablet.dashboard.v17'
 const touch = (clientX: number, clientY: number, identifier = 1) => ({ clientX, clientY, identifier })
 
+describe('accesibilidad del salvapantallas', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['Enter', ' ', 'Escape'])('recupera el foco al cerrar con %s', key => {
+    vi.useFakeTimers()
+    const state = loadDashboardState()
+    state.preferences.screensaverEnabled = true
+    state.preferences.screensaverDelaySeconds = 30
+    state.alarms = []
+    state.timers = []
+    window.localStorage.setItem(storageKey, JSON.stringify(state))
+    render(<App />)
+
+    const dashboard = screen.getByRole('button', { name: 'Ir a Inicio' })
+    dashboard.focus()
+    act(() => vi.advanceTimersByTime(30_000))
+    const screensaver = screen.getByRole('button', { name: 'Cerrar salvapantallas' })
+    expect(screensaver).toHaveFocus()
+    expect(fireEvent.keyDown(screensaver, { key: 'Tab' })).toBe(false)
+    fireEvent.keyDown(screensaver, { key })
+
+    expect(screensaver).not.toBeInTheDocument()
+    expect(dashboard).toHaveFocus()
+  })
+})
+
 describe('protección de gestos de navegación', () => {
   beforeEach(() => {
     window.localStorage.clear()

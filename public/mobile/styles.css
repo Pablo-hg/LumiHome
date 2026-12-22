@@ -10,6 +10,7 @@
 body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(circle at 10% 0, #252b62 0, transparent 38%), #0b0e20; }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #92e6ff; outline-offset: 2px; }
 button:disabled, input:disabled, textarea:disabled, select:disabled { cursor: not-allowed; opacity: .48; }
 .hidden { display: none !important; }
 .install-card { margin: 20px 0; }
@@ -32,7 +33,7 @@ button:disabled, input:disabled, textarea:disabled, select:disabled { cursor: no
 .app-header > div > div { display: grid; gap: 2px; }
 .app-header small { color: #99a3c6; }
 .brand-mark { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 13px; object-fit: contain; }
-.icon-button { width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; color: #f4f6ff; background: rgba(255,255,255,.06); }
+.icon-button { width: 44px; height: 44px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; color: #f4f6ff; background: rgba(255,255,255,.06); }
 
 main { width: min(100%, 820px); margin: 0 auto; padding: 18px 14px calc(30px + env(safe-area-inset-bottom)); }
 .auth-card { display: grid; gap: 16px; margin: 9vh auto 0; padding: 24px; max-width: 520px; border: 1px solid rgba(255,255,255,.1); border-radius: 24px; background: rgba(21,25,55,.86); box-shadow: 0 28px 80px rgba(0,0,0,.3); }
@@ -51,7 +52,7 @@ textarea { min-height: 120px; resize: vertical; }
 
 .offline-banner { position: sticky; top: 78px; z-index: 4; margin-bottom: 10px; padding: 10px 13px; border-radius: 12px; color: #ffe0a8; background: #5a421d; box-shadow: 0 8px 22px rgba(0,0,0,.2); }
 .tabs { display: flex; gap: 7px; overflow-x: auto; padding: 1px 0 12px; scrollbar-width: none; }
-.tabs button { flex: 0 0 auto; padding: 9px 13px; border: 1px solid rgba(255,255,255,.09); border-radius: 999px; color: #aeb7d9; background: rgba(255,255,255,.04); }
+.tabs button { flex: 0 0 auto; min-height: 44px; padding: 9px 13px; border: 1px solid rgba(255,255,255,.09); border-radius: 999px; color: #aeb7d9; background: rgba(255,255,255,.04); }
 .tabs button.active { border-color: rgba(146,230,255,.3); color: #10142c; font-weight: 800; background: #92e6ff; }
 .editor-content { display: grid; gap: 14px; }
 .section-title { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 7px 2px; }
@@ -64,14 +65,14 @@ textarea { min-height: 120px; resize: vertical; }
 .summary-card strong { font-size: 1.9rem; }
 .summary-card span { color: #aeb7d9; }
 .item-list { display: grid; gap: 10px; }
-.item { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: rgba(255,255,255,.035); }
+.item { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; padding: 14px; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: rgba(255,255,255,.035); }
 .item-row { display: flex; align-items: center; gap: 10px; }
 .item-row > :first-child { min-width: 0; flex: 1; }
 .item small { color: #98a2c5; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.actions button { min-height: 38px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #f4f6ff; background: rgba(255,255,255,.05); }
+.actions button { min-height: 44px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #f4f6ff; background: rgba(255,255,255,.05); }
 .actions button.danger { color: #ffaaa8; }
-.action-link { min-height: 38px; display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #f4f6ff; background: rgba(255,255,255,.05); text-decoration: none; }
+.action-link { min-height: 44px; display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; color: #f4f6ff; background: rgba(255,255,255,.05); text-decoration: none; }
 .calendar-item.is-ended { border-color: rgba(140,151,188,.14); background: rgba(255,255,255,.022); }
 .calendar-event-status { display: flex; width: fit-content; margin-top: 8px; padding: 4px 8px; border: 1px solid rgba(132,215,193,.22); border-radius: 999px; color: #a9ead8; background: rgba(71,188,157,.09); font-size: .76rem; font-weight: 700; }
 .calendar-event-status.is-ended { border-color: rgba(163,172,204,.18); color: #aab2ce; background: rgba(125,135,172,.09); }
@@ -93,7 +94,7 @@ textarea { min-height: 120px; resize: vertical; }
 .range-setting input[type='range'] { padding: 0; accent-color: #92e6ff; }
 .empty { padding: 25px 12px; text-align: center; color: #99a3c6; }
 .photo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.photo { min-width: 0; overflow: hidden; border-radius: 15px; background: rgba(255,255,255,.05); }
+.photo { min-width: 0; margin: 0; overflow: hidden; border-radius: 15px; background: rgba(255,255,255,.05); }
 .photo img { width: 100%; aspect-ratio: 1; display: block; object-fit: cover; background: #161a37; }
 .photo span { display: block; padding: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9d0eb; font-size: .84rem; }
 .upload-box { display: grid; gap: 10px; padding: 16px; border: 1px dashed rgba(146,230,255,.35); border-radius: 17px; background: rgba(146,230,255,.05); }
@@ -109,7 +110,7 @@ textarea { min-height: 120px; resize: vertical; }
 .feedback-status.status-failed { color: #ffaaa8; background: rgba(255,74,74,.08); }
 .feedback-status.status-seen, .feedback-status.status-in_progress { color: #b9d5ff; background: rgba(83,137,222,.12); }
 .feedback-status.status-implemented { color: #a9ead8; background: rgba(71,188,157,.12); }
-.feedback-progress { display: flex; gap: 6px; overflow-x: auto; padding: 3px 0 5px; scrollbar-width: thin; }
+.feedback-progress { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0 5px; }
 .feedback-progress span { flex: 0 0 auto; padding: 5px 8px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; color: #727b9d; font-size: .7rem; }
 .feedback-progress span.done { color: #9acabd; border-color: rgba(71,188,157,.18); }
 .feedback-progress span.current { color: #11152f; border-color: #92e6ff; background: #92e6ff; font-weight: 800; }

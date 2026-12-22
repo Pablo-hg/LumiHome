@@ -89,7 +89,7 @@ import { prepareAssistantCommand } from './assistant/prepare'
 import { executeAssistantCommand } from './assistant/executor'
 import { DEFAULT_ALARM_SOUND, getDeviceAlarmSounds, previewAlarmSound, stopAlarmSoundPreview, type DeviceAlarmSound } from './alarmSounds'
 import { notificationId, snoozeAlarmNotification, snoozeCalendarEventNotification } from './reminderNotifications'
-import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, DEFAULT_WIDGETS, placeWidgets, resizeWidgets, type DashboardOrientation, type DashboardWidgetId, type PlacedWidget, type WidgetPosition } from './widgetLayout'
+import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, fitWidgetsToGrid, placeWidgets, resizeWidgets, type DashboardOrientation, type DashboardWidgetId, type PlacedWidget, type WidgetPosition } from './widgetLayout'
 import { playInteractionSound } from './deviceSettings'
 import { shouldPlayInteractionSoundOnClick } from './interactionSoundEvents'
 import { deleteGalleryPhotoFile, galleryPhotoSource, pickGalleryPhotos } from './gallery'
@@ -140,12 +140,6 @@ type CalendarEventPatch = Partial<Pick<CalendarEvent, 'type' | 'recurrence' | 'c
 type NotePatch = Partial<Pick<Note, 'title' | 'content' | 'drawing' | 'color' | 'pinned' | 'reminderAt'>>
 type WidgetResizeDirection = 'left' | 'right' | 'top' | 'bottom'
 
-function safeWidgetPosition(widgetId: DashboardWidgetId, orientation: DashboardOrientation): WidgetPosition {
-  const fallback = DEFAULT_WIDGETS.find((widget) => widget.id === widgetId)?.layouts[orientation] ?? { x: 0, y: 0, width: 1, height: 1 }
-  if (orientation === 'portrait' && widgetId === 'agenda') return { x: 0, y: 0, width: 3, height: 2 }
-  return { ...fallback }
-}
-
 function createLocalId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -177,7 +171,7 @@ function App() {
   const suppressClick = useRef(false)
   const deliveredSimulationIds = useRef(new Set<string>())
   const shownCalendarAlerts = useRef(new Set<string>())
-  const pendingCalendarAlerts = useRef<RingingAlert[]>([])
+  const pendingRingingAlerts = useRef<RingingAlert[]>([])
   const ringingAlertRef = useRef<RingingAlert | null>(null)
   const calendarSyncInFlight = useRef(new Set<string>())
   const dashboardStateRef = useRef(dashboardState)
@@ -276,7 +270,15 @@ function App() {
 
   const startRinging = useCallback((alert: RingingAlert) => {
     setScreensaverVisible(false)
-    if (alert.kind !== 'calendar' && ringingAlertRef.current?.kind === 'calendar') pendingCalendarAlerts.current.unshift(ringingAlertRef.current)
+    const active = ringingAlertRef.current
+    if (active) {
+      if (alert.kind !== 'calendar' && [active, ...pendingRingingAlerts.current].some(item => item.kind === alert.kind && item.sourceId === alert.sourceId)) return
+      if (alert.kind !== 'calendar' && active.kind === 'calendar') pendingRingingAlerts.current.unshift(active)
+      else {
+        pendingRingingAlerts.current.push(alert)
+        return
+      }
+    }
     ringingAlertRef.current = alert
     setRingingAlert(alert)
     if (alert.kind === 'calendar' && alert.notificationId !== undefined && Capacitor.isNativePlatform()) {
@@ -306,18 +308,24 @@ function App() {
     setInteractionLocked(false)
     navigator.vibrate?.(0)
     void stopAlarmSoundPreview()
-    let next = pendingCalendarAlerts.current.shift()
+    let next = pendingRingingAlerts.current.shift()
     while (next) {
-      const event = dashboardStateRef.current.calendarEvents.find(event => event.id === next?.sourceId)
-      if (event && !(event.type === 'task' && event.completed)) { startRinging(next); break }
-      next = pendingCalendarAlerts.current.shift()
+      const state = dashboardStateRef.current
+      const alert = next
+      const valid = alert.kind === 'calendar'
+        ? state.calendarEvents.some(event => event.id === alert.sourceId && !(event.type === 'task' && event.completed))
+        : alert.kind === 'alarm'
+          ? state.alarms.some(alarm => alarm.id === alert.sourceId && alarm.enabled)
+          : state.timers.some(timer => timer.id === alert.sourceId)
+      if (valid) { startRinging(alert); break }
+      next = pendingRingingAlerts.current.shift()
     }
   }, [startRinging])
 
   const enqueueCalendarAlert = useCallback((key: string, alert: RingingAlert) => {
     if (shownCalendarAlerts.current.has(key)) return
     shownCalendarAlerts.current.add(key)
-    if (ringingAlertRef.current) pendingCalendarAlerts.current.push(alert)
+    if (ringingAlertRef.current) pendingRingingAlerts.current.push(alert)
     else startRinging(alert)
   }, [startRinging])
 
@@ -340,8 +348,7 @@ function App() {
     if (finished.length === 0) return
     const timeout = window.setTimeout(() => {
       setDashboardState((current) => ({ ...current, timers: current.timers.map((timer) => finished.some((item) => item.id === timer.id) ? { ...timer, remainingSeconds: 0, endsAt: null } : timer) }))
-      const timer = finished[0]
-      startRinging({ kind: 'timer', sourceId: timer.id, title: timer.label || 'Temporizador', subtitle: 'El temporizador ha terminado.', soundUri: timer.soundUri })
+      for (const timer of finished) startRinging({ kind: 'timer', sourceId: timer.id, title: timer.label || 'Temporizador', subtitle: 'El temporizador ha terminado.', soundUri: timer.soundUri })
     }, 0)
     return () => window.clearTimeout(timeout)
   }, [dashboardState.timers, now, startRinging, dashboardReady])
@@ -714,13 +721,18 @@ function App() {
     setDashboardState((current) => ({ ...current, calendarEvents: current.calendarEvents.filter((event) => event.id !== eventId || event.source !== 'local') }))
   }
 
-  const syncCalendarAccount = useCallback(async (accountId: string, connectionToken?: string) => {
+  const syncCalendarAccount = useCallback(async (accountId: string, connectionToken?: string, newAccount?: CalendarAccount) => {
     if (calendarSyncInFlight.current.has(accountId)) return
     const snapshot = dashboardStateRef.current
-    const account = snapshot.calendarAccounts.find((item) => item.id === accountId)
+    const account = newAccount ?? snapshot.calendarAccounts.find((item) => item.id === accountId)
     if (!account) return
     calendarSyncInFlight.current.add(accountId)
-    setDashboardState((current) => ({ ...current, calendarAccounts: current.calendarAccounts.map((item) => item.id === accountId ? { ...item, status: 'syncing', error: null } : item) }))
+    setDashboardState((current) => ({
+      ...current,
+      calendarAccounts: newAccount
+        ? [...current.calendarAccounts.filter(item => item.provider !== account.provider), { ...account, status: 'syncing', error: null }]
+        : current.calendarAccounts.map(item => item.id === accountId ? { ...item, status: 'syncing', error: null } : item),
+    }))
     try {
       // Hasta verificar escrituras con ambas cuentas reales, la entrega importa eventos y conserva la cola local.
       const token = connectionToken ?? await readCalendarConnectionToken(accountId)
@@ -744,18 +756,8 @@ function App() {
 
   const connectCalendarAccount = useCallback(async (account: CalendarAccount, token: string) => {
     await writeCalendarConnectionToken(account.id, token)
-    setDashboardState((current) => ({ ...current, calendarAccounts: [...current.calendarAccounts.filter((item) => item.provider !== account.provider), { ...account, status: 'syncing' }] }))
-    try {
-      const result = await calendarRelay.synchronize(account, token, [])
-      setDashboardState((current) => {
-        const applied = applyCalendarSync(current.calendarEvents, current.externalCalendars, current.calendarOutbox, account, result)
-        return { ...current, calendarEvents: applied.events, externalCalendars: applied.calendars, calendarOutbox: applied.outbox, calendarAccounts: [...current.calendarAccounts.filter((item) => item.provider !== account.provider), applied.account] }
-      })
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : tx('No se pudo realizar la primera sincronización.')
-      setDashboardState((current) => ({ ...current, calendarAccounts: current.calendarAccounts.map((item) => item.id === account.id ? { ...item, status: 'error', error: message } : item) }))
-    }
-  }, [])
+    await syncCalendarAccount(account.id, token, account)
+  }, [syncCalendarAccount])
 
   const disconnectCalendarAccount = useCallback(async (accountId: string) => {
     const account = dashboardStateRef.current.calendarAccounts.find((item) => item.id === accountId)
@@ -955,22 +957,7 @@ function App() {
       if (!visible) return { ...current, widgets }
 
       for (const orientation of ['landscape', 'portrait'] as const) {
-        const target = widgets.find((widget) => widget.id === widgetId)
-        if (!target) return current
-        const arranged = arrangeWidgets(widgets, orientation, widgetId, target.layouts[orientation])
-        if (arranged) {
-          widgets = arranged
-          continue
-        }
-
-        const safeWidgets = widgets.map((widget) => ({
-          ...widget,
-          layouts: { ...widget.layouts, [orientation]: safeWidgetPosition(widget.id, orientation) },
-        }))
-        const safeTarget = safeWidgets.find((widget) => widget.id === widgetId)
-        widgets = safeTarget
-          ? arrangeWidgets(safeWidgets, orientation, widgetId, safeTarget.layouts[orientation]) ?? safeWidgets
-          : safeWidgets
+        widgets = fitWidgetsToGrid(widgets, orientation, widgetId)
       }
       return { ...current, widgets }
     })
@@ -1462,12 +1449,28 @@ function DashboardPage({
 
 function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars, onDismiss }: { photo: GalleryPhoto | undefined; now: Date; time: string; date: string; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; onDismiss: () => void }) {
   const upcomingEvents = getUpcomingCalendarEvents(calendarEvents, now, time, 3, calendars)
-  const dismiss = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const screensaver = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const overlay = screensaver.current
+    const previousFocus = document.activeElement
+    overlay?.focus({ preventScroll: true })
+    return () => {
+      if (document.activeElement === overlay && previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true })
+    }
+  }, [])
+  const dismiss = (event: ReactPointerEvent<HTMLDivElement> | ReactMouseEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.stopPropagation()
     onDismiss()
   }
-  return <div className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={(event) => { event.preventDefault(); event.stopPropagation() }}>
+  return <div ref={screensaver} className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={dismiss} onKeyDown={(event) => {
+    if (event.key === 'Tab') event.preventDefault()
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onDismiss()
+    }
+  }}>
     {photo ? <img key={photo.id} src={galleryPhotoSource(photo.uri)} alt="" /> : null}
     <div className="gallery-screensaver-shade" />
     <div className="gallery-screensaver-clock"><time>{time}</time><span>{date}</span>{photo ? null : <small>{tx('Añade fotos desde la Galería')}</small>}</div>
@@ -2088,10 +2091,13 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
           // Una etiqueta y +N en compacto; en grande caben las dos si solo hay dos.
           const showSecondEvent = area >= 6 && cell.events.length === 2
           const remaining = Math.max(0, cell.events.length - 1)
-          return <button key={cell.key} type="button" aria-label={tx('Abrir {{name}}', { name: formatCalendarDay(new Date(`${cell.key}T12:00:00`)) })} aria-current={isToday ? 'date' : undefined} className={`${isToday ? 'is-today' : ''} ${cell.muted ? 'is-muted' : ''}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => onActivate(() => onOpenCalendar(cell.key))}>
-            <strong>{cell.day}</strong>
+          const shownEvents = cell.events.slice(0, showSecondEvent ? 2 : 1)
+          const dayLabel = tx('Abrir {{name}}', { name: formatCalendarDay(new Date(`${cell.key}T12:00:00`)) })
+          return <button key={cell.key} type="button" aria-current={isToday ? 'date' : undefined} className={`${isToday ? 'is-today' : ''} ${cell.muted ? 'is-muted' : ''}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => onActivate(() => onOpenCalendar(cell.key))}>
+            <span className="sr-only">{dayLabel}</span>
+            <strong aria-hidden="true">{cell.day}</strong>
             {isToday ? <span className="calendar-widget-today" aria-hidden="true">{tx('Hoy')}</span> : null}
-            {cell.events.slice(0, showSecondEvent ? 2 : 1).map((event, index) => <small key={event.id} title={event.title || tx('Evento')} className={`calendar-widget-event ${index === 1 ? 'calendar-widget-second-event' : ''} event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={9} />{event.title || tx('Evento')}</small>)}
+            {shownEvents.map((event, index) => <small key={event.id} title={event.title || tx('Evento')} className={`calendar-widget-event ${index === 1 ? 'calendar-widget-second-event' : ''} event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={9} />{event.title || tx('Evento')}</small>)}
             {remaining > 0 ? <span className={`calendar-widget-more ${showSecondEvent ? 'calendar-widget-second-count' : ''}`} aria-label={tx(remaining === 1 ? '{{count}} evento más' : '{{count}} eventos más', { count: remaining })}>+{remaining}</span> : null}
           </button>
         })}</div>
@@ -2747,7 +2753,7 @@ function ClockPage({
         <div className="clock-management">
           <section className="alarm-panel" aria-labelledby="alarms-title">
             <div className="alarm-panel-heading"><div><p className="eyebrow">{tx('Programación semanal')}</p><h1 id="alarms-title">{tx('Alarmas')}</h1></div><button type="button" className="text-action is-active" onClick={createAndEditAlarm}><Plus size={16} />{tx('Nueva alarma')}</button></div>
-            {alarms.length > 0 ? <div className="alarm-list">{[...alarms].sort((a, b) => a.time.localeCompare(b.time)).map((alarm) => <div key={alarm.id} className={`alarm-row ${alarm.enabled ? '' : 'is-disabled'}`}><button type="button" className="alarm-summary" onClick={() => setEditingAlarmId(alarm.id)} aria-label={tx('Configurar {{name}}', { name: alarm.label })}><strong>{alarm.time}</strong><span><b>{alarm.label || tx('Alarma')}</b><small>{formatAlarmWeekdays(alarm.weekdays)} · {alarm.soundName}</small></span><ChevronRight size={17} /></button><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-label={tx('Activar {{name}}', { name: alarm.label })} aria-checked={alarm.enabled} onClick={() => onUpdateAlarm(alarm.id, { enabled: !alarm.enabled })}><span /></button></div>)}</div> : <div className="alarm-empty"><AlarmClock size={22} /><span>{tx('No hay alarmas configuradas.')}</span></div>}
+            {alarms.length > 0 ? <div className="alarm-list">{[...alarms].sort((a, b) => a.time.localeCompare(b.time)).map((alarm) => <div key={alarm.id} className={`alarm-row ${alarm.enabled ? '' : 'is-disabled'}`}><button type="button" className="alarm-summary" onClick={() => setEditingAlarmId(alarm.id)} title={tx('Configurar {{name}}', { name: alarm.label || tx('Alarma') })}><strong>{alarm.time}</strong><span><b>{alarm.label || tx('Alarma')}</b><small>{formatAlarmWeekdays(alarm.weekdays)} · {alarm.soundName}</small></span><ChevronRight size={17} /></button><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-label={tx('Activar {{name}}', { name: alarm.label })} aria-checked={alarm.enabled} onClick={() => onUpdateAlarm(alarm.id, { enabled: !alarm.enabled })}><span /></button></div>)}</div> : <div className="alarm-empty"><AlarmClock size={22} /><span>{tx('No hay alarmas configuradas.')}</span></div>}
           </section>
           <section className="timer-panel" aria-labelledby="timers-title">
             <div className="utility-heading"><div className="utility-tabs" role="tablist"><button type="button" role="tab" aria-selected={utilityMode === 'timers'} className={utilityMode === 'timers' ? 'is-active' : ''} onClick={() => setUtilityMode('timers')}>{tx('Temporizadores')}</button><button type="button" role="tab" aria-selected={utilityMode === 'stopwatch'} className={utilityMode === 'stopwatch' ? 'is-active' : ''} onClick={() => setUtilityMode('stopwatch')}>{tx('Cronómetro')}</button></div>{utilityMode === 'timers' ? <button type="button" className="text-action is-active" onClick={createAndEditTimer}><Plus size={16} />{tx('Nuevo')}</button> : null}</div>

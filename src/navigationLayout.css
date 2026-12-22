@@ -35,6 +35,17 @@
   margin-bottom: 0;
 }
 
+/* Los paginadores de ancho completo y el asistente tienen zonas táctiles propias. */
+.tablet-shell.page-nav-position-bottom:not(.page-nav-style-dock) {
+  --assistant-nav-offset: calc(var(--page-nav-height, var(--page-nav-edge-size)) + 8px);
+}
+
+@media (max-width: 600px) {
+  .tablet-shell.page-nav-style-dock.page-nav-position-bottom {
+    --assistant-nav-offset: calc(var(--page-nav-height, 56px) + var(--page-nav-gap));
+  }
+}
+
 /* La vista de escritura conserva una salida accesible aunque oculte el dock. */
 .note-editor-done {
   display: none;

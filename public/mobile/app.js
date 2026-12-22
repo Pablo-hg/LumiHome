@@ -807,7 +807,11 @@ tabs.forEach((tab) => tab.addEventListener('click', () => {
     calendarEditing = null; calendarFormDirty = false
   }
   activeTab = tab.dataset.tab
-  tabs.forEach((candidate) => candidate.classList.toggle('active', candidate === tab))
+  tabs.forEach((candidate) => {
+    candidate.classList.toggle('active', candidate === tab)
+    if (candidate === tab) candidate.setAttribute('aria-current', 'page')
+    else candidate.removeAttribute('aria-current')
+  })
   render()
   if (activeTab === 'feedback') void loadFeedback(true).catch(() => {})
 }))
@@ -843,7 +847,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=15').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=16').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))

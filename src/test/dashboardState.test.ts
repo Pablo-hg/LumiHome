@@ -52,6 +52,16 @@ describe('migraciones del estado', () => {
     expect(state.preferences.showUpcomingCalendarHolidays).toBe(true)
   })
 
+  it('conserva desactivada la página de Lumi al recuperar un estado actual', () => {
+    const state = loadDashboardState(JSON.stringify({ preferences: { assistantEnabled: true, enabledPageIds: ['dashboard', 'clock'] } }))
+    expect(state.preferences.enabledPageIds).toEqual(['dashboard', 'clock'])
+  })
+
+  it('incorpora Lumi al migrar un estado v17 anterior al asistente', () => {
+    const state = loadDashboardState(JSON.stringify({ preferences: { enabledPageIds: ['dashboard', 'clock'] } }))
+    expect(state.preferences.enabledPageIds).toEqual(['dashboard', 'clock', 'assistant'])
+  })
+
   it('conserva todos los trazos y puntos válidos al guardar y reabrir un dibujo grande', () => {
     const drawing = Array.from({ length: 301 }, (_, index) => ({
       color: '#7fa2ff', width: 3,

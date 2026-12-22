@@ -174,6 +174,19 @@ export async function fetchWeatherForecast(location: WeatherLocation, signal?: A
   return forecast
 }
 
+/** Quita de una previsión guardada los días y las horas que ya han pasado en su ubicación. */
+export function withoutPastForecast(forecast: WeatherForecast, now: Date, timeZone?: string): WeatherForecast {
+  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }
+  let parts: Intl.DateTimeFormatPart[]
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', { ...options, timeZone: !timeZone || timeZone === 'auto' ? undefined : timeZone }).formatToParts(now)
+  } catch { parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(now) }
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
+  const today = `${part('year')}-${part('month')}-${part('day')}`
+  const hour = `${today}T${part('hour')}`
+  return { ...forecast, daily: forecast.daily.filter((day) => day.date >= today), hourly: forecast.hourly.filter((item) => item.time.slice(0, 13) >= hour) }
+}
+
 export function isWeatherHourDay(hour: WeatherHour, forecast: WeatherForecast) {
   if (typeof hour.isDay === 'boolean') return hour.isDay
   const day = forecast.daily.find((candidate) => candidate.date === hour.time.slice(0, 10))

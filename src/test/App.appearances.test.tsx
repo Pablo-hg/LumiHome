@@ -9,6 +9,8 @@ describe('las diez apariencias en la aplicación', () => {
     await setAppLanguage(language)
     const initial = structuredClone(loadDashboardState())
     initial.preferences.language = language
+    // Desde las 22:30 el modo nocturno cambia Original por AMOLED.
+    initial.preferences.nightModeEnabled = false
     initial.preferences.clockWidgetStyle = 'analog-minimal'
     initial.notes = [{
       id: 'drawing-to-preserve', type: 'drawing', title: 'Dibujo guardado', content: '',

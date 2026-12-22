@@ -160,7 +160,12 @@ describe('detalles de los widgets del dashboard', () => {
     expect(tomorrow).toHaveAccessibleName(/Evento 5/)
   })
 
-  it('resume el día en el widget de Tiempo con máxima, mínima, lluvia y viento', async () => {
+  it.each([
+    { name: 'durante el día', now: '2026-11-10T07:30:00Z', expected: ['Máxima12°', 'Mínima6°', 'Lluvia35%', 'Viento5 km/h'] },
+    { name: 'con la previsión de ayer pasada la medianoche', now: '2026-11-10T23:05:00Z', expected: ['Máxima20°', 'Mínima1°', 'Lluvia90%', 'Viento5 km/h'] },
+  ])('resume el día en el widget de Tiempo $name', async ({ now, expected }) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
     const location = { id: 'madrid', name: 'Madrid', region: '', country: 'España', latitude: 40.4, longitude: -3.7, timezone: 'Europe/Madrid' }
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       current: { time: '2026-11-10T08:30', temperature_2m: 9, relative_humidity_2m: 51, wind_speed_10m: 5, weather_code: 2, is_day: 1 },
@@ -176,7 +181,7 @@ describe('detalles de los widgets del dashboard', () => {
       render(<App />)
       await waitFor(() => expect(document.querySelector('.weather-card .weather-stats')).toBeInTheDocument())
       const stats = [...document.querySelectorAll('.weather-card .weather-stats > span')].map(stat => stat.textContent)
-      expect(stats).toEqual(['Máxima12°', 'Mínima6°', 'Lluvia35%', 'Viento5 km/h'])
+      expect(stats).toEqual(expected)
     } finally {
       vi.unstubAllGlobals()
     }

@@ -1,7 +1,10 @@
 import { blocksPageSwipe, INTERACTIVE } from './pageSwipe'
+import { ConfirmDeleteButton } from './components/ConfirmDeleteButton'
+import { NotificationSettings } from './components/settings/NotificationSettings'
+import { getUpcomingWidgetAlarms, timeUntilAlarm } from './clockWidgetAlarms'
 import { TimePicker, DateTimePicker } from './components/TimePicker'
 import { deliveredCalendarReminders } from './calendarReminderDelivery'
-import { calendarReminderKey, dueCalendarReminders } from './calendarReminderSchedule'
+import { calendarReminderKey, clockMinutes, dueCalendarReminders, shiftReminders } from './calendarReminderSchedule'
 import { checkNotificationPermissionStatus } from './notificationPermissions'
 import { CALENDAR_CATEGORY_ORDER, CALENDAR_CATEGORY_LABELS, getUpcomingCalendarGroups, getUpcomingCalendarEvents, isCalendarHoliday, isPendingTask } from './calendarUpcoming'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
@@ -102,7 +105,7 @@ import { calendarRelay } from './calendarSync/relayClient'
 import { readCalendarConnectionToken, removeCalendarConnectionToken, writeCalendarConnectionToken } from './calendarSync/secretVault'
 import { CalendarConnectionsPanel } from './calendarSync/CalendarConnectionsPanel'
 import type { CalendarAccount, SyncedCalendar } from './calendarSync/contracts'
-import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, type WeatherForecast, type WeatherLocation } from './weather'
+import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from './weather'
 import { externalEventForTablet } from './calendarTimeZone'
 import { addDaysToDateKey, calendarOccurrenceForDate, dateKeyToDayNumber, eventForOccurrence, offsetDateKey, toLocalDateKey } from './calendarRecurrence'
 import { formatCountdown, pauseTimer, resetTimer, startTimer, timerHasFinished, timerRemainingSeconds } from './timerLogic'
@@ -123,7 +126,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { AssistantPage, type AssistantPageHandle } from './pages/AssistantPage'
 import { PageHeader } from './components/PageHeader'
 import { nativeCalendarEventsForYears } from './nativeCalendarDates'
-import { activeLocale, setAppLanguage, tx, txFor } from './i18n'
+import { activeLocale, dateFormatter, setAppLanguage, tx, txFor } from './i18n'
 import type { TranslationKey } from './i18n/translations'
 import { setNativeAppLanguage } from './nativeLocale'
 import './App.css'
@@ -227,7 +230,11 @@ function App() {
   const screensaverPhoto = dashboardState.galleryPhotos.find((photo) => photo.id === screensaverPhotoId && photo.deletedAt === null)
   const homeWeatherLocation = dashboardState.weatherLocations.find((location) => location.id === dashboardState.homeWeatherLocationId) ?? dashboardState.weatherLocations[0] ?? null
   const selectedWeatherLocation = dashboardState.weatherLocations.find((location) => location.id === dashboardState.selectedWeatherLocationId) ?? homeWeatherLocation
-  const { forecasts: weatherForecasts, loading: weatherLoading, errors: weatherErrors, refresh: refreshWeather } = useWeatherForecasts(homeWeatherLocation, selectedWeatherLocation)
+  const { forecasts: storedWeatherForecasts, loading: weatherLoading, errors: weatherErrors, refresh: refreshWeather } = useWeatherForecasts(homeWeatherLocation, selectedWeatherLocation)
+  const weatherQuarter = Math.floor(now.getTime() / 900_000)
+  const weatherForecasts = useMemo(() => Object.fromEntries(Object.entries(storedWeatherForecasts).map(([id, forecast]) => [
+    id, withoutPastForecast(forecast, new Date(weatherQuarter * 900_000), dashboardState.weatherLocations.find((location) => location.id === id)?.timezone),
+  ])), [storedWeatherForecasts, weatherQuarter, dashboardState.weatherLocations])
   const nightModeActive = isNightModeActive(now, dashboardState.preferences)
   useDeviceEffects(dashboardState, nightModeActive, dashboardReady)
   const activeThemeId = nightModeActive && dashboardState.preferences.themeId === 'original'
@@ -1457,7 +1464,7 @@ function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars,
     event.stopPropagation()
     onDismiss()
   }
-  return <div ref={screensaver} className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={dismiss} onKeyDown={(event) => {
+  return <div ref={screensaver} className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'} ${upcomingEvents.length === 0 ? 'without-agenda' : ''}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={dismiss} onKeyDown={(event) => {
     if (event.key === 'Tab') event.preventDefault()
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
       event.preventDefault()
@@ -1468,12 +1475,10 @@ function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars,
     {photo ? <img key={photo.id} src={galleryPhotoSource(photo.uri)} alt="" /> : null}
     <div className="gallery-screensaver-shade" />
     <div className="gallery-screensaver-clock"><time>{time}</time><span>{date}</span>{photo ? null : <small>{tx('Añade fotos desde la Galería')}</small>}</div>
-    <aside className="gallery-screensaver-agenda" aria-label={tx('Próximos eventos')}>
+    {upcomingEvents.length > 0 ? <aside className="gallery-screensaver-agenda" aria-label={tx('Próximos eventos')}>
       <header><CalendarDays size={20} /><span>{tx('Próximos eventos')}</span></header>
-      {upcomingEvents.length > 0
-        ? upcomingEvents.map((event) => <div key={event.id} className={`event-${event.color} kind-${event.type} ${nativeCalendarClass(event)}`}><i /><span><strong><CalendarEventTypeMark type={event.type} source={event.source} />{event.title || tx('Evento')}</strong><small>{formatCalendarEventTime(event, toLocalDateKey(now))}</small></span></div>)
-        : <p>{tx('No hay eventos próximos')}</p>}
-    </aside>
+      {upcomingEvents.map((event) => <div key={event.id} className={`event-${event.color} kind-${event.type} ${nativeCalendarClass(event)}`}><i /><span><strong><CalendarEventTypeMark type={event.type} source={event.source} />{event.title || tx('Evento')}</strong><small>{formatCalendarEventTime(event, toLocalDateKey(now))}</small></span></div>)}
+    </aside> : null}
   </div>
 }
 
@@ -1491,6 +1496,8 @@ function GalleryPage({ photos, onAddPhotos, onMoveToTrash, onMoveSelectionToTras
   const deletedPhotos = photos.filter((photo) => photo.deletedAt !== null)
   const visiblePhotos = showTrash ? deletedPhotos : activePhotos
   const selectedPhoto = photos.find((photo) => photo.id === selectedPhotoId)
+  const viewerIndex = visiblePhotos.findIndex((photo) => photo.id === selectedPhotoId)
+  const viewerSwipe = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     onEditingChange(selectedPhotoId !== null || selectionMode)
@@ -1503,6 +1510,21 @@ function GalleryPage({ photos, onAddPhotos, onMoveToTrash, onMoveSelectionToTras
   const closeViewer = () => {
     setSelectedPhotoId(null)
     setConfirmPermanentDelete(false)
+  }
+
+  const showViewerPhoto = (step: -1 | 1) => {
+    const next = viewerIndex === -1 ? undefined : visiblePhotos[viewerIndex + step]
+    if (!next) return
+    setSelectedPhotoId(next.id)
+    setConfirmPermanentDelete(false)
+  }
+
+  const finishViewerSwipe = (touch: { clientX: number; clientY: number } | undefined) => {
+    const start = viewerSwipe.current
+    viewerSwipe.current = null
+    if (!start || !touch) return
+    const deltaX = touch.clientX - start.x
+    if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(touch.clientY - start.y) * 1.5) showViewerPhoto(deltaX < 0 ? 1 : -1)
   }
 
   const clearPhotoHold = () => {
@@ -1615,9 +1637,11 @@ function GalleryPage({ photos, onAddPhotos, onMoveToTrash, onMoveSelectionToTras
 
     {selectedPhoto ? <div className="gallery-viewer" data-swipe-block role="dialog" aria-modal="true" aria-label={selectedPhoto.name}>
       <button type="button" className="gallery-viewer-close" onClick={closeViewer} aria-label={tx('Cerrar foto')}><X size={25} /></button>
-      <img src={galleryPhotoSource(selectedPhoto.uri)} alt={selectedPhoto.name} />
+      <img src={galleryPhotoSource(selectedPhoto.uri)} alt={selectedPhoto.name} draggable={false} onTouchStart={(event) => { viewerSwipe.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null }} onTouchEnd={(event) => finishViewerSwipe(event.changedTouches[0])} onTouchCancel={() => { viewerSwipe.current = null }} />
+      {viewerIndex > 0 ? <button type="button" className="gallery-viewer-close gallery-viewer-previous" onClick={() => showViewerPhoto(-1)} aria-label={tx('Foto anterior')}><ChevronLeft size={27} /></button> : null}
+      {viewerIndex !== -1 && viewerIndex < visiblePhotos.length - 1 ? <button type="button" className="gallery-viewer-close gallery-viewer-next" onClick={() => showViewerPhoto(1)} aria-label={tx('Foto siguiente')}><ChevronRight size={27} /></button> : null}
       <footer>
-        <div><strong>{selectedPhoto.name}</strong><span>{new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(selectedPhoto.createdAt))}</span></div>
+        <div><strong>{selectedPhoto.name}</strong><span>{dateFormatter({ day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(selectedPhoto.createdAt))}</span></div>
         {selectedPhoto.deletedAt ? <div className="gallery-viewer-actions">
           <button type="button" onClick={() => { onRestore(selectedPhoto.id); closeViewer() }}><RotateCcw size={18} />{tx('Restaurar')}</button>
           {confirmPermanentDelete
@@ -2026,7 +2050,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
     <ClockFace now={now} style={clockWidgetStyle} showSeconds={area > 1} />
     <p className="date">{date}</p>
     <ClockWidgetAlarms alarms={alarms} now={now} />
-    {widget.layout.height >= 2 && area >= 4 ? <div className="clock-details"><span><SunMedium size={20} />{tx('Que tengas un día estupendo')}</span><strong>{new Intl.DateTimeFormat(activeLocale(), { weekday: 'long' }).format(now)}</strong></div> : null}
+    {widget.layout.height >= 2 && area >= 4 ? <div className="clock-details"><span><SunMedium size={20} />{tx('Que tengas un día estupendo')}</span><strong>{dateFormatter({ weekday: 'long' }).format(now)}</strong></div> : null}
     {widget.layout.height >= 2 && area >= 6 ? <div className="clock-day-progress"><span style={{ width: `${Math.round(((now.getHours() * 60 + now.getMinutes()) / 1440) * 100)}%` }} /></div> : null}
   </article></DashboardWidgetFrame>
 
@@ -2051,7 +2075,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
   }
 
   const firstWeekday = (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7
-  const weekdayFormatter = new Intl.DateTimeFormat(activeLocale(), { weekday: 'narrow' })
+  const weekdayFormatter = dateFormatter({ weekday: 'narrow' })
   const dayCount: Record<string, number> = { '1x1': 7, '1x2': 14, '1x3': 21, '1x4': 42, '2x1': 7, '2x2': 28, '2x3': 42, '2x4': 42, '3x1': 7, '3x2': 35, '3x3': 42, '3x4': 42, '4x1': 7, '4x2': 42, '4x3': 42, '4x4': 42 }
   const visibleDayCount = dayCount[sizeKey] ?? 7
   const showWholeMonth = visibleDayCount === 42
@@ -2075,7 +2099,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
   const calendarSubtitle = visibleDayCount === 7
     ? tx('Esta semana')
     : showWholeMonth
-    ? new Intl.DateTimeFormat(activeLocale(), { month: 'long', year: 'numeric' }).format(now)
+    ? dateFormatter({ month: 'long', year: 'numeric' }).format(now)
     : tx('{{count}} semanas', { count: visibleDayCount / 7 })
 
   return <DashboardWidgetFrame {...frameProps}><article className="agenda-card calendar-widget responsive-calendar-widget widget-card">
@@ -2127,7 +2151,7 @@ function isCalendarEventPast(event: CalendarEvent, now: Date) {
   return event.endTime <= currentTime
 }
 
-const formatCalendarShortDate = (date: string, todayKey?: string) => date === todayKey ? tx('Hoy') : new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`))
+const formatCalendarShortDate = (date: string, todayKey?: string) => date === todayKey ? tx('Hoy') : dateFormatter({ day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`))
 
 function formatCalendarEventTime(event: CalendarEvent, todayKey?: string) {
   const shortDate = (date: string) => formatCalendarShortDate(date, todayKey)
@@ -2146,9 +2170,9 @@ function formatCalendarEventTimeForDay(event: CalendarEvent, selectedDate: strin
   return tx('En curso')
 }
 
-const formatCalendarMonth = (date: Date) => new Intl.DateTimeFormat(activeLocale(), { month: 'long', year: 'numeric' }).format(date)
-const formatCalendarDay = (date: Date) => new Intl.DateTimeFormat(activeLocale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(date)
-const formatCalendarDayColumn = (date: Date) => new Intl.DateTimeFormat(activeLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(date)
+const formatCalendarMonth = (date: Date) => dateFormatter({ month: 'long', year: 'numeric' }).format(date)
+const formatCalendarDay = (date: Date) => dateFormatter({ weekday: 'long', day: 'numeric', month: 'long' }).format(date)
+const formatCalendarDayColumn = (date: Date) => dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }).format(date)
 const CALENDAR_HOUR_HEIGHT = 64
 
 function calendarTimeMinutes(time: string) {
@@ -2330,7 +2354,7 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
           <div><p className="eyebrow">{tx('Agenda unificada')}</p><h1>{formatCalendarMonth(visibleMonth)}</h1></div>
           <div data-swipe-block><button type="button" className="btn btn-primary primary-action" onClick={createEvent}><Plus size={18} />{tx('Nuevo')}</button><button type="button" className={`calendar-hide-completed ${hideCompletedTasks ? 'is-active' : ''}`} onClick={() => onHideCompletedTasksChange(!hideCompletedTasks)} aria-pressed={hideCompletedTasks}><EyeOff size={17} /><span>{tx('Ocultar finalizados')}</span></button><button type="button" onClick={() => changeMonth(-1)} aria-label={tx('Mes anterior')}><ChevronLeft size={20} /></button><button type="button" className="calendar-today-button" onClick={goToToday}>{tx('Hoy')}</button><button type="button" onClick={() => changeMonth(1)} aria-label={tx('Mes siguiente')}><ChevronRight size={20} /></button></div>
         </header>
-        <div className="calendar-weekdays">{Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(activeLocale(), { weekday: 'short' }).format(new Date(2026, 0, 5 + index)).replace('.', '')).map((day) => <span key={day}>{day}</span>)}</div>
+        <div className="calendar-weekdays">{Array.from({ length: 7 }, (_, index) => dateFormatter({ weekday: 'short' }).format(new Date(2026, 0, 5 + index)).replace('.', '')).map((day) => <span key={day}>{day}</span>)}</div>
         <div className="calendar-month-grid">{monthCells.map((day, index) => {
           if (!day) return <span key={`empty-${index}`} className="calendar-empty-day" />
           const key = toLocalDateKey(day)
@@ -2369,10 +2393,12 @@ function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDe
   const [remindersOpen, setRemindersOpen] = useState(false)
   const invalidDuration = !event.allDay && event.type === 'event' && `${event.endDate}T${event.endTime}` <= `${event.date}T${event.startTime}`
   const [multiDay, setMultiDay] = useState(() => event.endDate > event.date)
+  // El primer aviso a la vista: se mueve al cambiar la hora del evento.
+  const firstReminder = [...event.reminders].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)).slice(0, 1).map((reminder) => `${formatCalendarShortDate(reminder.date)}, ${reminder.time}`)[0]
   const [startYear, startMonth, startDay] = event.date.split('-').map(Number)
   const [endYear, endMonth, endDay] = event.endDate.split('-').map(Number)
   const years = Array.from(new Set([...Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index), startYear, endYear])).sort((a, b) => a - b)
-  const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Intl.DateTimeFormat(activeLocale(), { month: 'long' }).format(new Date(2026, index, 1)) }))
+  const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: dateFormatter({ month: 'long' }).format(new Date(2026, index, 1)) }))
   const makeDate = (nextYear: number, nextMonth: number, nextDay: number) => {
     const safeDay = Math.min(nextDay, new Date(nextYear, nextMonth, 0).getDate())
     return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`
@@ -2383,7 +2409,7 @@ function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDe
     onUpdate(event.id, {
       date,
       endDate: addDaysToDateKey(event.endDate, offset),
-      reminders: event.reminders.map((reminder) => ({ ...reminder, date: addDaysToDateKey(reminder.date, offset) })),
+      reminders: shiftReminders(event.reminders, offset * 1440),
     })
   }
   const updateEndDate = (nextYear: number, nextMonth: number, nextDay: number) => {
@@ -2392,7 +2418,14 @@ function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDe
     onUpdate(event.id, endDate === event.date && event.endTime < event.startTime ? { endDate, endTime: event.startTime } : { endDate })
   }
   const updateStartTime = (startTime: string) => {
-    onUpdate(event.id, event.date === event.endDate && startTime > event.endTime ? { startTime, endTime: startTime } : { startTime })
+    const patch: CalendarEventPatch = { startTime, reminders: shiftReminders(event.reminders, clockMinutes(startTime) - clockMinutes(event.startTime)) }
+    // Al retrasar el inicio más allá del fin, el evento conserva su duración dentro del mismo día.
+    if (event.date === event.endDate && startTime >= event.endTime) {
+      const duration = Math.max(0, clockMinutes(event.endTime) - clockMinutes(event.startTime))
+      const end = Math.min(23 * 60 + 59, clockMinutes(startTime) + duration)
+      patch.endTime = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`
+    }
+    onUpdate(event.id, patch)
   }
   const updateEndTime = (endTime: string) => {
     onUpdate(event.id, { endTime: event.date === event.endDate && endTime < event.startTime ? event.startTime : endTime })
@@ -2454,19 +2487,19 @@ function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDe
       <div className="calendar-event-details">
         <label className="calendar-location-field"><span>{tx('Lugar')}</span><input value={event.location} maxLength={100} placeholder={tx('Añadir ubicación')} onChange={(change) => onUpdate(event.id, { location: change.target.value })} /></label>
         <label className="calendar-notes-field"><span>{tx('Notas')}</span><textarea value={event.notes} maxLength={500} placeholder={tx('Añadir detalles')} onChange={(change) => onUpdate(event.id, { notes: change.target.value })} /></label>
-        <button type="button" className="calendar-reminders-summary" onClick={() => setRemindersOpen(true)}><span><BellRing size={18} /><span><strong>{tx('Recordatorios')}</strong><small>{event.reminders.length === 0 ? tx('Sin avisos') : tx(event.reminders.length === 1 ? '{{count}} aviso configurado' : '{{count}} avisos configurados', { count: event.reminders.length })}</small></span></span><ChevronRight size={18} /></button>
+        <button type="button" className="calendar-reminders-summary" onClick={() => setRemindersOpen(true)}><span><BellRing size={18} /><span><strong>{tx('Recordatorios')}</strong><small>{event.reminders.length === 0 ? tx('Sin avisos') : `${tx(event.reminders.length === 1 ? '{{count}} aviso' : '{{count}} avisos', { count: event.reminders.length })} · ${firstReminder}`}</small></span></span><ChevronRight size={18} /></button>
         <div className="calendar-color-field"><span>{tx('Color')}</span><div>{(['blue', 'mint', 'coral', 'sun'] as CalendarEventColor[]).map((color) => <button key={color} type="button" className={`calendar-color event-${color} ${event.color === color ? 'is-selected' : ''}`} onClick={() => onUpdate(event.id, { color })} aria-label={tx('Usar color {{color}}', { color })} />)}</div></div>
       </div>
       {conflict ? <p role="alert">{tx('El evento ha cambiado o ya no está disponible. Vuelve a abrirlo para editarlo.')}</p> : null}
       {invalidDuration ? <p role="status">{tx('El fin del evento debe ser posterior al inicio.')}</p> : null}
-      <footer className="alarm-editor-footer">{existing ? <button type="button" className="text-action danger alarm-delete" disabled={conflict} onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button> : <button type="button" className="text-action" onClick={onClose}>{tx('Cancelar')}</button>}<button type="button" className="alarm-done" disabled={conflict || !event.title.trim() || invalidDuration} onClick={onSave}>{tx('Guardar')}</button></footer>
+      <footer className="alarm-editor-footer">{existing ? <ConfirmDeleteButton className="text-action danger alarm-delete" label={tx('Eliminar')} disabled={conflict} onDelete={onDelete} /> : <button type="button" className="text-action" onClick={onClose}>{tx('Cancelar')}</button>}<button type="button" className="alarm-done" disabled={conflict || !event.title.trim() || invalidDuration} onClick={onSave}>{tx('Guardar')}</button></footer>
     </section>
   </div>
 }
 
 function CalendarRemindersEditor({ event, onUpdate, onClose }: { event: CalendarEvent; onUpdate: (eventId: string, patch: CalendarEventPatch) => void; onClose: () => void }) {
   const years = Array.from(new Set([...Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index), ...event.reminders.map((reminder) => Number(reminder.date.slice(0, 4)))])).sort((a, b) => a - b)
-  const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Intl.DateTimeFormat(activeLocale(), { month: 'long' }).format(new Date(2026, index, 1)) }))
+  const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: dateFormatter({ month: 'long' }).format(new Date(2026, index, 1)) }))
   const sortedReminders = [...event.reminders].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
 
   const updateReminders = (reminders: CalendarEventReminder[]) => onUpdate(event.id, { reminders })
@@ -2487,7 +2520,7 @@ function CalendarRemindersEditor({ event, onUpdate, onClose }: { event: Calendar
     <section className="alarm-editor calendar-reminders-editor">
       <header className="alarm-editor-header"><div><p className="eyebrow">{event.title || tx('Evento')}</p><h2>{tx('Recordatorios')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Volver al evento')}><X size={20} /></button></header>
       <p className="calendar-reminders-help">{tx('Puedes añadir todos los avisos que necesites y elegir la fecha y hora exactas.')}</p>
-      <div className="calendar-reminder-presets"><button type="button" onClick={() => addReminder(offsetDateKey(event.date, -7))}><Plus size={16} />{tx('1 semana antes')}</button><button type="button" onClick={() => addReminder(offsetDateKey(event.date, -1))}><Plus size={16} />{tx('1 día antes')}</button><button type="button" onClick={() => addReminder(event.date, event.startTime, true)}><Plus size={16} />{tx('Personalizado')}</button></div>
+      <div className="calendar-reminder-presets"><button type="button" onClick={() => addReminder(offsetDateKey(event.date, -7))}><Plus size={16} />{tx('1 semana antes')}</button><button type="button" onClick={() => addReminder(offsetDateKey(event.date, -1))}><Plus size={16} />{tx('1 día antes')}</button>{event.allDay ? null : [60, 10].map((minutes) => <button key={minutes} type="button" onClick={() => { const [reminder] = shiftReminders([{ id: '', date: event.date, time: event.startTime }], -minutes); addReminder(reminder.date, reminder.time) }}><Plus size={16} />{tx(minutes === 60 ? '1 hora antes' : '10 minutos antes')}</button>)}<button type="button" onClick={() => addReminder(event.date, event.startTime, true)}><Plus size={16} />{tx('Personalizado')}</button></div>
       <div className="calendar-reminders-list">{sortedReminders.length > 0 ? sortedReminders.map((reminder) => {
         const [year, month, day] = reminder.date.split('-').map(Number)
         const days = Array.from({ length: new Date(year, month, 0).getDate() }, (_, index) => index + 1)
@@ -2509,7 +2542,7 @@ function formatWeatherHour(value: string) {
 }
 
 function formatWeatherDay(value: string, short = false) {
-  return new Intl.DateTimeFormat(activeLocale(), { weekday: short ? 'short' : 'long' }).format(new Date(`${value}T12:00:00`)).replace('.', '')
+  return dateFormatter({ weekday: short ? 'short' : 'long' }).format(new Date(`${value}T12:00:00`)).replace('.', '')
 }
 
 function WeatherIcon({ code, size, isDay = true }: { code: number; size: number; isDay?: boolean }) {
@@ -2616,12 +2649,12 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
               {locations.map((location) => <option key={location.id} value={location.id}>{location.name}{location.id === homeLocationId ? ` · ${tx('Casa')}` : ''}</option>)}
             </select>
             {selectedLocation.id !== homeLocationId ? <button type="button" className="weather-selector-action" onClick={() => onSetHomeLocation(selectedLocation.id)} aria-label={tx('Establecer {{name}} como Casa', { name: selectedLocation.name })} title={tx('Establecer como Casa')}><Star size={15} /></button> : <span className="weather-home-badge"><Home size={12} />{tx('Casa')}</span>}
-            <button type="button" className="weather-selector-action is-danger" onClick={() => onRemoveLocation(selectedLocation.id)} aria-label={tx('Eliminar {{name}}', { name: selectedLocation.name })} title={tx('Eliminar ubicación')}><X size={15} /></button>
+            <ConfirmDeleteButton key={selectedLocation.id} compact short icon={<X size={15} />} className="weather-selector-action is-danger" label={tx('Eliminar {{name}}', { name: selectedLocation.name })} onDelete={() => onRemoveLocation(selectedLocation.id)} />
           </div> : <div className="weather-saved-locations">
             {locations.map((location) => <div key={location.id} className={`weather-location-chip ${selectedLocation?.id === location.id ? 'is-active' : ''}`}>
               <button type="button" onClick={() => onSelectLocation(location.id)}><MapPin size={14} /><span>{location.name}</span>{location.id === homeLocationId ? <small><Home size={11} />{tx('Casa')}</small> : null}</button>
               {location.id !== homeLocationId ? <button type="button" className="weather-chip-action" onClick={() => onSetHomeLocation(location.id)} aria-label={tx('Establecer {{name}} como Casa', { name: location.name })} title={tx('Establecer como Casa')}><Star size={14} /></button> : null}
-              <button type="button" className="weather-chip-action is-danger" onClick={() => onRemoveLocation(location.id)} aria-label={tx('Eliminar {{name}}', { name: location.name })} title={tx('Eliminar ubicación')}><X size={14} /></button>
+              <ConfirmDeleteButton compact short icon={<X size={14} />} className="weather-chip-action is-danger" label={tx('Eliminar {{name}}', { name: location.name })} onDelete={() => onRemoveLocation(location.id)} />
             </div>)}
           </div>}
           <div className="weather-location-search">
@@ -2672,7 +2705,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
           <div className="daily-forecast">
             {forecast.daily.map((day, index) => <div key={day.date} className="daily-forecast-row"><span className="daily-icon"><WeatherIcon code={day.weatherCode} size={25} /></span><span className="daily-copy"><strong>{index === 0 ? tx('Hoy') : formatWeatherDay(day.date)}</strong><small>{weatherDescription(day.weatherCode)} · {tx('{{value}}% lluvia', { value: Math.round(day.precipitationProbability) })}</small></span><strong>{Math.round(day.temperatureMax)}° / {Math.round(day.temperatureMin)}°</strong></div>)}
           </div>
-          <p className="weather-source-note">{tx('Datos meteorológicos de Open‑Meteo · Actualizado a las {{time}}', { time: new Intl.DateTimeFormat(activeLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(forecast.fetchedAt)) })}</p>
+          <p className="weather-source-note">{tx('Datos meteorológicos de Open‑Meteo · Actualizado a las {{time}}', { time: dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(new Date(forecast.fetchedAt)) })}</p>
         </section>
       </div> : null}
     </div>
@@ -2724,6 +2757,7 @@ function ClockPage({
   const [alarmSounds, setAlarmSounds] = useState<DeviceAlarmSound[]>([DEFAULT_ALARM_SOUND])
   const editingAlarm = alarms.find((alarm) => alarm.id === editingAlarmId)
   const editingTimer = timers.find((timer) => timer.id === editingTimerId)
+  const nextAlarm = getUpcomingWidgetAlarms(alarms, now)[0]
 
   useEffect(() => {
     let active = true
@@ -2769,7 +2803,8 @@ function ClockPage({
         </section>
         <div className="clock-management">
           <section className="alarm-panel" aria-labelledby="alarms-title">
-            <div className="alarm-panel-heading"><div><p className="eyebrow">{tx('Programación semanal')}</p><h1 id="alarms-title">{tx('Alarmas')}</h1></div><button type="button" className="text-action is-active" onClick={createAndEditAlarm}><Plus size={16} />{tx('Nueva alarma')}</button></div>
+            <div className="alarm-panel-heading"><div>{nextAlarm ? null : <p className="eyebrow">{tx('Programación semanal')}</p>}<h1 id="alarms-title">{tx('Alarmas')}</h1>{nextAlarm ? <p className="alarm-next">{timeUntilAlarm(nextAlarm.nextAt, now)}</p> : null}</div><button type="button" className="text-action is-active" onClick={createAndEditAlarm}><Plus size={16} />{tx('Nueva alarma')}</button></div>
+            {nextAlarm || timers.length > 0 ? <NotificationSettings onlyProblems /> : null}
             {alarms.length > 0 ? <div className="alarm-list">{[...alarms].sort((a, b) => a.time.localeCompare(b.time)).map((alarm) => <div key={alarm.id} className={`alarm-row ${alarm.enabled ? '' : 'is-disabled'}`}><button type="button" className="alarm-summary" onClick={() => setEditingAlarmId(alarm.id)} title={tx('Configurar {{name}}', { name: alarm.label || tx('Alarma') })}><strong>{alarm.time}</strong><span><b>{alarm.label || tx('Alarma')}</b><small>{formatAlarmWeekdays(alarm.weekdays)} · {alarm.soundName}</small></span><ChevronRight size={17} /></button><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-label={tx('Activar {{name}}', { name: alarm.label })} aria-checked={alarm.enabled} onClick={() => onUpdateAlarm(alarm.id, { enabled: !alarm.enabled })}><span /></button></div>)}</div> : <div className="alarm-empty"><AlarmClock size={22} /><span>{tx('No hay alarmas configuradas.')}</span></div>}
           </section>
           <section className="timer-panel" aria-labelledby="timers-title">
@@ -2777,7 +2812,7 @@ function ClockPage({
             {utilityMode === 'timers' ? (timers.length > 0 ? <div className="timer-list">{timers.map((timer) => {
               const remaining = timerRemainingSeconds(timer, now)
               const running = Boolean(timer.endsAt)
-              return <div key={timer.id} className="timer-row"><button type="button" className="timer-summary" onClick={() => setEditingTimerId(timer.id)}><span>{timer.label}</span><strong>{formatCountdown(remaining)}</strong></button><button type="button" className="text-action" onClick={() => { const next = running ? pauseTimer(timer, now) : startTimer(timer, now); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx(running ? 'Pausar' : 'Iniciar')}</button><button type="button" className="text-action" onClick={() => { const next = resetTimer(timer); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx('Reiniciar')}</button><button type="button" className="text-action danger" onClick={() => onDeleteTimer(timer.id)} aria-label={tx('Eliminar {{name}}', { name: timer.label })}><Trash2 size={16} /></button></div>
+              return <div key={timer.id} className="timer-row"><button type="button" className="timer-summary" onClick={() => setEditingTimerId(timer.id)}><span>{timer.label}</span><strong>{formatCountdown(remaining)}</strong></button><button type="button" className="text-action" onClick={() => { const next = running ? pauseTimer(timer, now) : startTimer(timer, now); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx(running ? 'Pausar' : 'Iniciar')}</button>{running || remaining !== timer.durationSeconds ? <button type="button" className="text-action" onClick={() => { const next = resetTimer(timer); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx('Reiniciar')}</button> : null}<ConfirmDeleteButton compact short label={tx('Eliminar {{name}}', { name: timer.label })} onDelete={() => onDeleteTimer(timer.id)} /></div>
             })}</div> : <div className="alarm-empty"><Clock3 size={22} /><span>{tx('No hay temporizadores activos.')}</span></div>) : <StopwatchPanel stopwatch={stopwatch} now={now} onToggle={onToggleStopwatch} onReset={onResetStopwatch} />}
           </section>
         </div>
@@ -2837,7 +2872,7 @@ function AlarmEditor({ alarm, sounds, onUpdate, onDelete, onDismiss, onClose, on
         <fieldset className="weekday-picker"><legend>{tx('Repetir')}</legend><div>{ALARM_WEEKDAYS.map((weekday) => <button key={weekday.value} type="button" className={alarm.weekdays.includes(weekday.value) ? 'is-selected' : ''} onClick={() => toggleWeekday(weekday.value)} aria-pressed={alarm.weekdays.includes(weekday.value)} aria-label={tx(weekday.label as import('./i18n/translations').TranslationKey)}>{alarmWeekdayInitial(weekday)}</button>)}</div></fieldset>
         <div className="alarm-sound-field"><label><span>{tx('Sonido')}</span><select value={alarm.soundUri ?? ''} onChange={(event) => { const sound = sounds.find((item) => item.uri === event.target.value) ?? DEFAULT_ALARM_SOUND; onUpdate(alarm.id, { soundName: sound.name, soundUri: sound.uri || null }) }}>{sounds.map((sound) => <option key={sound.uri || 'default'} value={sound.uri}>{sound.name === 'Sonido predeterminado' ? tx('Sonido predeterminado') : sound.name}</option>)}</select></label><button type="button" className="sound-preview" onClick={previewSound}><Volume2 size={18} />{tx('Probar')}</button></div>
       </div>
-      <div className="alarm-editor-footer"><button type="button" className="text-action danger alarm-delete" onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button><label className="alarm-enabled"><span>{tx('Alarma activa')}</span><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-checked={alarm.enabled} onClick={() => onUpdate(alarm.id, { enabled: !alarm.enabled })}><span /></button></label><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></div>
+      <div className="alarm-editor-footer"><ConfirmDeleteButton className="text-action danger alarm-delete" label={tx('Eliminar')} onDelete={onDelete} /><label className="alarm-enabled"><span>{tx('Alarma activa')}</span><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-checked={alarm.enabled} onClick={() => onUpdate(alarm.id, { enabled: !alarm.enabled })}><span /></button></label><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></div>
     </section>
   </div>
 }
@@ -2863,7 +2898,7 @@ function TimerEditor({ timer, sounds, onUpdate, onDelete, onDismiss, onClose, on
       <fieldset className="timer-presets"><legend>{tx('Duración rápida')}</legend><div>{[1, 5, 10, 15].map((minutes) => <button key={minutes} type="button" className={timer.durationSeconds === minutes * 60 ? 'is-selected' : ''} onClick={() => setMinutes(minutes)}>{minutes} {tx('min')}</button>)}</div></fieldset>
       <label className="custom-duration"><span>{tx('Otra duración')}</span><span><input type="number" inputMode="numeric" min="1" max="1440" value={Math.max(1, Math.round(timer.durationSeconds / 60))} onChange={(event) => setMinutes(Number(event.target.value))} /> {tx('minutos')}</span></label>
       <div className="alarm-sound-field"><label><span>{tx('Sonido')}</span><select value={timer.soundUri ?? ''} onChange={(event) => { const sound = sounds.find((item) => item.uri === event.target.value) ?? DEFAULT_ALARM_SOUND; void stopAlarmSoundPreview(); onUpdate(timer.id, { soundName: sound.name, soundUri: sound.uri || null }) }}>{sounds.map((sound) => <option key={sound.uri || 'default'} value={sound.uri}>{sound.name === 'Sonido predeterminado' ? tx('Sonido predeterminado') : sound.name}</option>)}</select></label><button type="button" className="sound-preview" onClick={previewSound}><Volume2 size={18} />{tx('Probar')}</button></div>
-      <div className="alarm-editor-footer"><button type="button" className="text-action danger alarm-delete" onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></div>
+      <div className="alarm-editor-footer"><ConfirmDeleteButton className="text-action danger alarm-delete" label={tx('Eliminar')} onDelete={onDelete} /><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></div>
     </section>
   </div>
 }
@@ -2951,7 +2986,7 @@ function NotesPage({
             {notesForView.length === 0 ? <div className="notes-empty"><FileText size={24} /><p>{tx(showArchived ? 'No hay notas archivadas.' : 'Aún no hay notas.')}</p>{!showArchived ? <button type="button" onClick={() => setIsCreateMenuOpen(true)}>{tx('Crear la primera')}</button> : null}</div> : null}
           </div>
         </aside>
-        {selectedNote ? <NoteEditor key={selectedNote.id} note={selectedNote} readOnly={showArchived} drawingExpanded={drawingExpanded} onDrawingExpandedChange={setDrawingExpanded} onUpdate={onUpdateNote} onArchive={() => { onArchiveNote(selectedNote.id); setSelectedId(null) }} onRestore={() => { onRestoreNote(selectedNote.id); setShowArchived(false); setSelectedId(selectedNote.id) }} onDelete={() => { if (window.confirm(tx('¿Eliminar esta nota de forma permanente?'))) { onDeleteNote(selectedNote.id); setSelectedId(null) } }} onPreviewNotification={onPreviewNotification} onEditingChange={onEditingChange} /> : <div className="notes-editor-placeholder"><FileText size={32} /><h2>{tx(showArchived ? 'Archivo vacío' : 'Tu espacio de notas')}</h2><p>{tx(showArchived ? 'Las notas archivadas aparecerán aquí.' : 'Crea una nota para guardar ideas y recordatorios locales.')}</p>{!showArchived ? <button type="button" onClick={() => setIsCreateMenuOpen(true)}>{tx('Nueva nota')}</button> : null}</div>}
+        {selectedNote ? <NoteEditor key={selectedNote.id} note={selectedNote} readOnly={showArchived} drawingExpanded={drawingExpanded} onDrawingExpandedChange={setDrawingExpanded} onUpdate={onUpdateNote} onArchive={() => { onArchiveNote(selectedNote.id); setSelectedId(null) }} onRestore={() => { onRestoreNote(selectedNote.id); setShowArchived(false); setSelectedId(selectedNote.id) }} onDelete={() => { onDeleteNote(selectedNote.id); setSelectedId(null) }} onPreviewNotification={onPreviewNotification} onEditingChange={onEditingChange} /> : <div className="notes-editor-placeholder"><FileText size={32} /><h2>{tx(showArchived ? 'Archivo vacío' : 'Tu espacio de notas')}</h2><p>{tx(showArchived ? 'Las notas archivadas aparecerán aquí.' : 'Crea una nota para guardar ideas y recordatorios locales.')}</p>{!showArchived ? <button type="button" onClick={() => setIsCreateMenuOpen(true)}>{tx('Nueva nota')}</button> : null}</div>}
       </section>
     </div>
   )
@@ -3291,7 +3326,7 @@ function NoteEditor({ note, readOnly, drawingExpanded, onDrawingExpandedChange, 
       <div className="note-editor-actions">
         <div className="note-colors" aria-label={tx('Color de la nota')}>{colors.map((color) => <button key={color} type="button" disabled={readOnly} className={`color-dot ${color} ${note.color === color ? 'is-active' : ''}`} onClick={() => onUpdate(note.id, { color })} aria-label={tx('Usar color {{color}}', { color })} />)}</div>
         {!readOnly ? <button type="button" className={`text-action ${note.pinned ? 'is-active' : ''}`} onClick={() => onUpdate(note.id, { pinned: !note.pinned })}><Pin size={16} />{tx(note.pinned ? 'Fijada' : 'Fijar')}</button> : null}
-        <div className="editor-destructive-actions">{readOnly ? <button type="button" className="text-action" onClick={onRestore}><RotateCcw size={16} />{tx('Restaurar')}</button> : <button type="button" className="text-action" onClick={onArchive}><Archive size={16} />{tx('Archivar')}</button>}<button type="button" className="text-action danger" onClick={onDelete} aria-label={tx('Eliminar nota')}><Trash2 size={16} /></button></div>
+        <div className="editor-destructive-actions">{readOnly ? <button type="button" className="text-action" onClick={onRestore}><RotateCcw size={16} />{tx('Restaurar')}</button> : <button type="button" className="text-action" onClick={onArchive}><Archive size={16} />{tx('Archivar')}</button>}<ConfirmDeleteButton compact label={tx('Eliminar nota')} onDelete={onDelete} /></div>
       </div>
       <div className="note-editor-heading">
         <input className="note-title-input" value={note.title} maxLength={80} readOnly={readOnly} onChange={(event) => onUpdate(note.id, { title: event.target.value })} onFocus={() => onEditingChange(true)} onBlur={() => onEditingChange(false)} placeholder={tx('Título de la nota')} aria-label={tx('Título de la nota')} />

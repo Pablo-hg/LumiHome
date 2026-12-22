@@ -6937,6 +6937,9 @@
   }
 }
 
+.gallery-screensaver.is-empty.without-agenda { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.gallery-screensaver.is-empty.without-agenda .gallery-screensaver-clock { grid-row: auto; }
+
 .gallery-screensaver-agenda {
   backdrop-filter: blur(18px);
   background: rgba(3, 10, 23, 0.68);

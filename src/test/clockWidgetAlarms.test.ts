@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getUpcomingWidgetAlarms } from '../clockWidgetAlarms'
+import { getUpcomingWidgetAlarms, timeUntilAlarm } from '../clockWidgetAlarms'
 import type { Alarm } from '../dashboardState'
 
 const alarm = (id: string, time: string, weekdays: Alarm['weekdays'], enabled = true): Alarm => ({ id, time, weekdays, enabled, label: id, soundName: 'Predeterminado', soundUri: null, createdAt: '2026-10-29T00:00:00Z' })
@@ -28,4 +28,13 @@ describe('próximas alarmas del widget', () => {
     expect(result[0].nextAt.getMonth()).toBe(10)
     expect(result[1].nextAt.getDate()).toBe(7)
   })
+})
+
+it.each([
+  [new Date(2026, 11, 23, 7, 30), 'Suena en 8 h 30 min'],
+  [new Date(2026, 11, 22, 23, 0, 20), 'Suena en 1 min'],
+  [new Date(2026, 11, 23, 1, 0), 'Suena en 2 h'],
+  [new Date(2026, 11, 25, 2, 15), 'Suena en 2 d 3 h'],
+])('dice cuánto falta para la alarma de %s', (nextAt, expected) => {
+  expect(timeUntilAlarm(nextAt, new Date(2026, 11, 22, 23, 0))).toBe(expected)
 })

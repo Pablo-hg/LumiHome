@@ -1,6 +1,6 @@
 import type { Alarm } from '../dashboardState'
 import { getUpcomingWidgetAlarms } from '../clockWidgetAlarms'
-import { activeLocale, tx } from '../i18n'
+import { dateFormatter, tx } from '../i18n'
 import { toLocalDateKey } from '../calendarRecurrence'
 
 export function ClockWidgetAlarms({ alarms, now }: { alarms: Alarm[]; now: Date }) {
@@ -12,7 +12,7 @@ export function ClockWidgetAlarms({ alarms, now }: { alarms: Alarm[]; now: Date 
     <h2>{tx('Próximas alarmas')}</h2>
     <ul>{upcoming.map(({ alarm, nextAt }) => <li key={alarm.id}>
       <time dateTime={nextAt.toISOString()}>{alarm.time}</time>
-      <span><strong>{alarm.label || tx('Alarma')}</strong><small>{toLocalDateKey(nextAt) === toLocalDateKey(now) ? tx('Hoy') : toLocalDateKey(nextAt) === toLocalDateKey(tomorrow) ? tx('Mañana') : new Intl.DateTimeFormat(activeLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(nextAt)}</small></span>
+      <span><strong>{alarm.label || tx('Alarma')}</strong><small>{toLocalDateKey(nextAt) === toLocalDateKey(now) ? tx('Hoy') : toLocalDateKey(nextAt) === toLocalDateKey(tomorrow) ? tx('Mañana') : dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }).format(nextAt)}</small></span>
     </li>)}</ul>
   </section>
 }

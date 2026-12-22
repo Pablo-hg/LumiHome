@@ -22,6 +22,20 @@ export function calendarReminderOccurrences(event: CalendarEvent, reminder: Cale
 }
 
 
+export function clockMinutes(time: string) {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+/** Mueve los avisos lo mismo que se ha movido el evento, también si cruzan la medianoche. */
+export function shiftReminders(reminders: CalendarEvent['reminders'], offsetMinutes: number) {
+  return reminders.map((reminder) => {
+    const total = clockMinutes(reminder.time) + offsetMinutes
+    const minutes = ((total % 1440) + 1440) % 1440
+    return { ...reminder, date: addDaysToDateKey(reminder.date, Math.floor(total / 1440)), time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}` }
+  })
+}
+
 export function calendarReminderKey(eventId: string, reminderId: string, index: number) {
   return `calendar:${eventId}:${reminderId}:${index}`
 }

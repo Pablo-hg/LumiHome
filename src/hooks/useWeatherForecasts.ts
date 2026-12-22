@@ -40,9 +40,12 @@ export function useWeatherForecasts(homeLocation: WeatherLocation | null, select
     const update = () => locations.forEach((location) => void refresh(location, controller.signal))
     update()
     const interval = window.setInterval(update, 30 * 60 * 1_000)
+    // Al volver la conexión no se espera a la siguiente media hora.
+    window.addEventListener('online', update)
     return () => {
       controller.abort()
       window.clearInterval(interval)
+      window.removeEventListener('online', update)
     }
   }, [homeLocation, selectedLocation, refresh])
 

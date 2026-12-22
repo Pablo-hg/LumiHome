@@ -3210,9 +3210,6 @@
 .widget-size-2x2 .responsive-calendar-widget .calendar-widget-body {
   grid-template-columns: minmax(0, 1.25fr) minmax(150px, 0.75fr);
 }
-.widget-size-2x2 .calendar-event-line time {
-  display: none;
-}
 .widget-size-2x1 .responsive-calendar-widget,
 .widget-size-3x1 .responsive-calendar-widget,
 .widget-size-4x1 .responsive-calendar-widget {

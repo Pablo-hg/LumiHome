@@ -135,4 +135,49 @@ describe('detalles de los widgets del dashboard', () => {
     expect(marks.find(mark => mark.classList.contains('kind-task'))).not.toHaveClass('is-past')
     expect(marks.find(mark => mark.classList.contains('kind-event'))).toHaveClass('is-past')
   })
+
+  it('marca cada día con puntos de color y conserva los títulos en el nombre accesible', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 10, 8, 30))
+    const state = loadDashboardState()
+    state.widgets = state.widgets.map(widget => ({ ...widget, visible: widget.id === 'agenda' }))
+    state.calendarEvents = Array.from({ length: 5 }, (_, index): CalendarEvent => ({
+      id: `punto-${index}`, source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local',
+      type: 'event', recurrence: 'none', completed: false, title: `Evento ${index + 1}`, date: index < 4 ? '2026-11-10' : '2026-11-11', endDate: index < 4 ? '2026-11-10' : '2026-11-11',
+      startTime: '18:00', endTime: '19:00', allDay: false, timeZone: 'Europe/Madrid', location: '', notes: '',
+      color: (['blue', 'mint', 'coral', 'sun', 'sun'] as const)[index], reminders: [], createdAt: '2026-11-10T06:30:00Z', updatedAt: '2026-11-10T06:30:00Z',
+    }))
+    localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify(state))
+    render(<App />)
+    const today = document.querySelector<HTMLButtonElement>('.calendar-widget-month-grid > button[aria-current="date"]')!
+    const dots = today.querySelector('.calendar-widget-dots')!
+    expect([...dots.querySelectorAll('i')].map(dot => dot.className.trim())).toEqual(['event-blue', 'event-mint'])
+    expect(dots).toHaveTextContent('+')
+    const tomorrow = today.nextElementSibling as HTMLButtonElement
+    expect(tomorrow.querySelectorAll('.calendar-widget-dots i')).toHaveLength(1)
+    expect(tomorrow.querySelector('.calendar-widget-dots')).not.toHaveTextContent('+')
+    expect(tomorrow).toHaveAccessibleName(/Evento 5/)
+  })
+
+  it('resume el día en el widget de Tiempo con máxima, mínima, lluvia y viento', async () => {
+    const location = { id: 'madrid', name: 'Madrid', region: '', country: 'España', latitude: 40.4, longitude: -3.7, timezone: 'Europe/Madrid' }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      current: { time: '2026-11-10T08:30', temperature_2m: 9, relative_humidity_2m: 51, wind_speed_10m: 5, weather_code: 2, is_day: 1 },
+      hourly: { time: ['2026-11-10T09:00'], temperature_2m: [10], precipitation_probability: [0], weather_code: [2], is_day: [1] },
+      daily: { time: ['2026-11-10', '2026-11-11'], temperature_2m_max: [12.4, 20], temperature_2m_min: [5.6, 1], precipitation_probability_max: [35, 90], sunrise: ['2026-11-10T07:40', ''], sunset: ['2026-11-10T18:00', ''], weather_code: [2, 3] },
+    }))))
+    try {
+      const state = loadDashboardState()
+      state.widgets = state.widgets.map(widget => ({ ...widget, visible: widget.id === 'weather' }))
+      state.weatherLocations = [location]
+      state.homeWeatherLocationId = location.id
+      localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify(state))
+      render(<App />)
+      await waitFor(() => expect(document.querySelector('.weather-card .weather-stats')).toBeInTheDocument())
+      const stats = [...document.querySelectorAll('.weather-card .weather-stats > span')].map(stat => stat.textContent)
+      expect(stats).toEqual(['Máxima12°', 'Mínima6°', 'Lluvia35%', 'Viento5 km/h'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

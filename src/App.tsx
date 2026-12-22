@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next'
 import {
   AlarmClock,
   Archive,
+  ArrowDown,
+  ArrowUp,
   BellRing,
   CakeSlice,
   CalendarDays,
@@ -54,6 +56,7 @@ import {
   Sunset,
   Trash2,
   Undo2,
+  Umbrella,
   Upload,
   Volume2,
   Wind,
@@ -2043,9 +2046,10 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
     if (!homeWeatherForecast) return <DashboardWidgetFrame {...frameProps}><button type="button" className="weather-card responsive-weather-widget weather-widget-empty widget-card interactive-card" onClick={() => onActivate(onOpenWeather)}><div className="weather-icon"><RefreshCw className={weatherLoading ? 'is-spinning' : ''} size={34} /></div><div><strong>{homeWeatherLocation.name}</strong><span>{tx(weatherLoading ? 'Actualizando la previsión…' : 'Toca para volver a intentarlo.')}</span></div></button></DashboardWidgetFrame>
     const weatherHours = homeWeatherForecast.hourly
     const forecast = homeWeatherForecast.daily
+    const today = forecast[0]
     return <DashboardWidgetFrame {...frameProps}><button type="button" className="weather-card responsive-weather-widget widget-card interactive-card" onClick={() => onActivate(onOpenWeather)}>
       <div className="weather-current"><div className="weather-icon"><WeatherIcon code={homeWeatherForecast.current.weatherCode} isDay={homeWeatherForecast.current.isDay} size={area >= 4 ? 46 : 36} /></div><div><p className="temperature">{Math.round(homeWeatherForecast.current.temperature)}°</p><p className="weather-copy">{weatherDescription(homeWeatherForecast.current.weatherCode)}</p><span><Home size={13} />{homeWeatherLocation.name}</span></div></div>
-      <div className="weather-stats"><span><Droplets size={17} /><small>{tx('Humedad')}</small><strong>{Math.round(homeWeatherForecast.current.humidity)}%</strong></span><span><Wind size={17} /><small>{tx('Viento')}</small><strong>{Math.round(homeWeatherForecast.current.windSpeed)} km/h</strong></span><span><Sunrise size={17} /><small>{tx('Amanecer')}</small><strong>{formatWeatherHour(homeWeatherForecast.daily[0]?.sunrise ?? '')}</strong></span><span><Sunset size={17} /><small>{tx('Anochecer')}</small><strong>{formatWeatherHour(homeWeatherForecast.daily[0]?.sunset ?? '')}</strong></span></div>
+      <div className="weather-stats"><span><ArrowUp size={17} /><small>{tx('Máxima')}</small><strong>{today ? `${Math.round(today.temperatureMax)}°` : '—'}</strong></span><span><ArrowDown size={17} /><small>{tx('Mínima')}</small><strong>{today ? `${Math.round(today.temperatureMin)}°` : '—'}</strong></span><span><Umbrella size={17} /><small>{tx('Lluvia')}</small><strong>{today ? `${Math.round(today.precipitationProbability)}%` : '—'}</strong></span><span><Wind size={17} /><small>{tx('Viento')}</small><strong>{Math.round(homeWeatherForecast.current.windSpeed)} km/h</strong></span></div>
       {(hourCount[sizeKey] ?? 0) > 0 ? <div className="weather-hours"><p>{tx('Próximas horas')}</p>{weatherHours.slice(0, hourCount[sizeKey]).map((hour) => <span key={hour.time}><small>{formatWeatherHour(hour.time)}</small><WeatherIcon code={hour.weatherCode} isDay={isWeatherHourDay(hour, homeWeatherForecast)} size={20} /><strong>{Math.round(hour.temperature)}°</strong></span>)}</div> : null}
       {(forecastCount[sizeKey] ?? 0) > 0 ? <div className="weather-forecast"><p>{tx('Próximos días')}</p>{forecast.slice(0, forecastCount[sizeKey]).map((day, index) => <span key={day.date}><b>{index === 0 ? tx('Hoy') : formatWeatherDay(day.date, true)}</b><WeatherIcon code={day.weatherCode} size={18} /><strong>{Math.round(day.temperatureMax)}°</strong><small>{Math.round(day.temperatureMin)}°</small></span>)}</div> : null}
     </button></DashboardWidgetFrame>
@@ -2103,6 +2107,10 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
             <strong aria-hidden="true">{cell.day}</strong>
             {isToday ? <span className="calendar-widget-today" aria-hidden="true">{tx('Hoy')}</span> : null}
             {shownEvents.map((event, index) => <small key={event.id} title={event.title || tx('Evento')} className={`calendar-widget-event ${index === 1 ? 'calendar-widget-second-event' : ''} event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={9} />{event.title || tx('Evento')}</small>)}
+            {cell.events.length > 0 ? <span className="calendar-widget-dots" aria-hidden="true">
+              {cell.events.slice(0, cell.events.length > 3 ? 2 : 3).map((event) => <i key={event.id} className={`event-${event.color} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`} />)}
+              {cell.events.length > 3 ? <b>+</b> : null}
+            </span> : null}
             {remaining > 0 ? <span className={`calendar-widget-more ${showSecondEvent ? 'calendar-widget-second-count' : ''}`} aria-label={tx(remaining === 1 ? '{{count}} evento más' : '{{count}} eventos más', { count: remaining })}>+{remaining}</span> : null}
           </button>
         })}</div>

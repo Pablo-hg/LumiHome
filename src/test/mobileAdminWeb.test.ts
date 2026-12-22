@@ -165,9 +165,64 @@ describe('administración móvil', () => {
     const endedEvent = view.getByText('Evento terminado').closest('article')!
     const futureEvent = view.getByText('Evento futuro').closest('article')!
     expect(within(endedEvent).getByText('3 días · Finalizado')).toBeInTheDocument()
-    expect(within(endedEvent).queryByRole('button', { name: 'Cambiar título' })).not.toBeInTheDocument()
-    expect(within(futureEvent).getByText('1 día · Próximo')).toBeInTheDocument()
-    expect(within(futureEvent).getByRole('button', { name: 'Cambiar título' })).toBeInTheDocument()
+    expect(within(endedEvent).getByRole('button', { name: 'Editar evento' })).toBeInTheDocument()
+    expect(within(futureEvent).getByText('1 h · Próximo')).toBeInTheDocument()
+    expect(within(futureEvent).getByRole('button', { name: 'Editar evento' })).toBeInTheDocument()
+  })
+
+  it('permite editar todos los campos de un evento local y protege los externos', async () => {
+    const html = readFileSync(resolve(process.cwd(), 'public/mobile/index.html'), 'utf8')
+    const script = readFileSync(resolve(process.cwd(), 'public/mobile/app.js'), 'utf8')
+    document.open()
+    document.write(html)
+    document.close()
+    window.localStorage.setItem('pablo-tablet.mobile-token.v1', 'calendar-test')
+    const local = { id: 'local', source: 'local', title: 'Reunión', type: 'event', date: '2099-01-01', endDate: '2099-01-01', startTime: '09:00', endTime: '10:00', recurrence: 'none', timeZone: 'Europe/Madrid', reminders: [] }
+    const external = { ...local, id: 'google', source: 'google', title: 'Importado', syncStatus: 'synced' }
+    const state = { preferences: {}, calendarEvents: [local, external] }
+    let saved: typeof state | undefined
+    let revision: number | undefined
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        saved = body.state
+        revision = body.expectedUpdatedAt
+      }
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => init?.method === 'PUT' ? { updatedAt: 43 } : { state, updatedAt: 42, timeZone: 'Europe/Madrid', device: { name: 'Móvil de prueba' } } }
+    })
+    Object.defineProperty(window, 'fetch', { configurable: true, value: fetchMock })
+    Object.defineProperty(window, 'WebSocket', { configurable: true, value: class { addEventListener() {} close() {} } })
+    Object.assign(window, { calendarEventTiming })
+    window.eval(script.replace("import { calendarEventTiming } from './calendarTiming.js'", ''))
+    const view = within(document.body)
+    await waitFor(() => expect(view.getByRole('heading', { name: 'Tu panel' })).toBeInTheDocument())
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    const imported = view.getByText('Importado').closest('article')!
+    expect(within(imported).queryByRole('button', { name: 'Editar evento' })).toBeNull()
+    expect(within(imported).queryByRole('button', { name: 'Eliminar' })).toBeNull()
+    fireEvent.click(within(view.getByText('Reunión').closest('article')!).getByRole('button', { name: 'Editar evento' }))
+    const form = within(document.querySelector('#calendar-form') as HTMLElement)
+    fireEvent.change(form.getByLabelText('Título'), { target: { value: 'Reunión editada' } })
+    fireEvent.change(form.getByLabelText('Fecha de fin'), { target: { value: '2099-01-02' } })
+    fireEvent.change(form.getByLabelText('Hora de fin'), { target: { value: '11:30' } })
+    fireEvent.change(form.getByLabelText('Repetición'), { target: { value: 'weekly' } })
+    fireEvent.click(form.getByRole('button', { name: /Añadir aviso/ }))
+    fireEvent.change(form.getByLabelText('Hora del aviso'), { target: { value: '08:30' } })
+    fireEvent.submit(document.querySelector('#calendar-form')!)
+    await waitFor(() => expect(saved).toBeDefined())
+    expect(revision).toBe(42)
+    expect(saved!.calendarEvents[0]).toMatchObject({ title: 'Reunión editada', endDate: '2099-01-02', endTime: '11:30', recurrence: 'weekly', timeZone: 'Europe/Madrid', reminders: [{ date: '2099-01-01', time: '08:30' }] })
+    expect(saved!.calendarEvents[1]).toEqual(external)
+    await waitFor(() => expect(view.getByRole('button', { name: 'Añadir al calendario' })).toBeInTheDocument())
+    const newForm = within(document.querySelector('#calendar-form') as HTMLElement)
+    fireEvent.change(newForm.getByLabelText('Título'), { target: { value: 'Día completo' } })
+    const endTime = newForm.getByLabelText('Hora de fin') as HTMLInputElement
+    fireEvent.change(endTime, { target: { value: '' } })
+    fireEvent.click(newForm.getByLabelText('Todo el día'))
+    expect(endTime.required).toBe(false)
+    fireEvent.submit(document.querySelector('#calendar-form')!)
+    await waitFor(() => expect(saved!.calendarEvents).toHaveLength(3))
+    expect(saved!.calendarEvents[2]).toMatchObject({ title: 'Día completo', allDay: true, endTime: '10:00' })
   })
 
   it('guarda un comentario en la cola de la tablet sin exponer credenciales de GitHub', async () => {

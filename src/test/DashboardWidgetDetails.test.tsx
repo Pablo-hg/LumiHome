@@ -79,7 +79,7 @@ describe('detalles de los widgets del dashboard', () => {
     const contact = (clientX: number) => ({ identifier: 1, clientX, clientY: 200 })
     fireEvent.touchStart(agenda, { touches: [contact(500)], changedTouches: [contact(500)] })
     fireEvent.touchEnd(agenda, { touches: [], changedTouches: [contact(350)] })
-    expect(screen.getByText('Buenos días, Pablo')).toBeVisible()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeVisible()
     fireEvent.click(within(agenda).getByRole('button', { name: /Revisar la agenda/ }))
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
     expect(screen.getByRole('button', { name: 'Ir a Calendario' })).toHaveAttribute('aria-current', 'page')
@@ -112,8 +112,27 @@ describe('detalles de los widgets del dashboard', () => {
     expect(screen.getByText('2 semanas')).toBeInTheDocument()
     const days = document.querySelectorAll('.calendar-widget-month-grid > button')
     expect(days).toHaveLength(14)
-    expect(days[0]).toHaveAttribute('aria-label', expect.stringMatching(/lunes, 26/))
+    expect(days[0]).toHaveAccessibleName(/lunes, 26/)
     fireEvent.click(days[3])
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
+  })
+
+  it('no tacha en Inicio una tarea pendiente cuya hora ya ha pasado', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 10, 10, 18, 30))
+    const state = loadDashboardState()
+    state.widgets = state.widgets.map(widget => ({ ...widget, visible: widget.id === 'agenda' }))
+    const base: CalendarEvent = {
+      id: 'pendiente', source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local',
+      type: 'task', recurrence: 'none', completed: false, title: 'Sacar la basura', date: '2026-11-10', endDate: '2026-11-10',
+      startTime: '13:00', endTime: '13:00', allDay: false, timeZone: 'Europe/Madrid', location: '', notes: '', color: 'mint', reminders: [],
+      createdAt: '2026-11-10T06:30:00Z', updatedAt: '2026-11-10T06:30:00Z',
+    }
+    state.calendarEvents = [base, { ...base, id: 'evento', type: 'event', title: 'Médico', date: '2026-11-09', endDate: '2026-11-09', endTime: '14:00' }]
+    localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify(state))
+    render(<App />)
+    const marks = [...document.querySelectorAll('.calendar-widget-month-grid .calendar-widget-event')]
+    expect(marks.find(mark => mark.classList.contains('kind-task'))).not.toHaveClass('is-past')
+    expect(marks.find(mark => mark.classList.contains('kind-event'))).toHaveClass('is-past')
   })
 })

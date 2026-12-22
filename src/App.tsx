@@ -2,7 +2,7 @@ import { TimePicker, DateTimePicker } from './components/TimePicker'
 import { deliveredCalendarReminders } from './calendarReminderDelivery'
 import { calendarReminderKey, dueCalendarReminders } from './calendarReminderSchedule'
 import { checkNotificationPermissionStatus } from './notificationPermissions'
-import { CALENDAR_CATEGORY_ORDER, CALENDAR_CATEGORY_LABELS, getUpcomingCalendarGroups, getUpcomingCalendarEvents, isCalendarHoliday } from './calendarUpcoming'
+import { CALENDAR_CATEGORY_ORDER, CALENDAR_CATEGORY_LABELS, getUpcomingCalendarGroups, getUpcomingCalendarEvents, isCalendarHoliday, isPendingTask } from './calendarUpcoming'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Capacitor } from '@capacitor/core'
@@ -89,18 +89,18 @@ import { prepareAssistantCommand } from './assistant/prepare'
 import { executeAssistantCommand } from './assistant/executor'
 import { DEFAULT_ALARM_SOUND, getDeviceAlarmSounds, previewAlarmSound, stopAlarmSoundPreview, type DeviceAlarmSound } from './alarmSounds'
 import { notificationId, snoozeAlarmNotification, snoozeCalendarEventNotification } from './reminderNotifications'
-import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, DEFAULT_WIDGETS, placeWidgets, resizeWidgets, type DashboardOrientation, type DashboardWidgetId, type PlacedWidget, type WidgetPosition } from './widgetLayout'
+import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, fitWidgetsToGrid, placeWidgets, resizeWidgets, type DashboardOrientation, type DashboardWidgetId, type PlacedWidget, type WidgetPosition } from './widgetLayout'
 import { playInteractionSound } from './deviceSettings'
 import { shouldPlayInteractionSoundOnClick } from './interactionSoundEvents'
 import { deleteGalleryPhotoFile, galleryPhotoSource, pickGalleryPhotos } from './gallery'
-import { compactCalendarOutbox, createCalendarOutboxEntry } from './calendarSync/repository'
 import { applyCalendarSync } from './calendarSync/repository'
 import { calendarRelay } from './calendarSync/relayClient'
 import { readCalendarConnectionToken, removeCalendarConnectionToken, writeCalendarConnectionToken } from './calendarSync/secretVault'
 import { CalendarConnectionsPanel } from './calendarSync/CalendarConnectionsPanel'
 import type { CalendarAccount, SyncedCalendar } from './calendarSync/contracts'
 import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, type WeatherForecast, type WeatherLocation } from './weather'
-import { addDaysToDateKey, calendarOccurrenceForDate, eventForOccurrence, offsetDateKey, toLocalDateKey } from './calendarRecurrence'
+import { externalEventForTablet } from './calendarTimeZone'
+import { addDaysToDateKey, calendarOccurrenceForDate, dateKeyToDayNumber, eventForOccurrence, offsetDateKey, toLocalDateKey } from './calendarRecurrence'
 import { formatCountdown, pauseTimer, resetTimer, startTimer, timerHasFinished, timerRemainingSeconds } from './timerLogic'
 import { isNightModeActive } from './nightMode'
 import { ClockWidgetAlarms } from './components/ClockWidgetAlarms'
@@ -140,12 +140,6 @@ type CalendarEventPatch = Partial<Pick<CalendarEvent, 'type' | 'recurrence' | 'c
 type NotePatch = Partial<Pick<Note, 'title' | 'content' | 'drawing' | 'color' | 'pinned' | 'reminderAt'>>
 type WidgetResizeDirection = 'left' | 'right' | 'top' | 'bottom'
 
-function safeWidgetPosition(widgetId: DashboardWidgetId, orientation: DashboardOrientation): WidgetPosition {
-  const fallback = DEFAULT_WIDGETS.find((widget) => widget.id === widgetId)?.layouts[orientation] ?? { x: 0, y: 0, width: 1, height: 1 }
-  if (orientation === 'portrait' && widgetId === 'agenda') return { x: 0, y: 0, width: 3, height: 2 }
-  return { ...fallback }
-}
-
 function createLocalId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -177,7 +171,7 @@ function App() {
   const suppressClick = useRef(false)
   const deliveredSimulationIds = useRef(new Set<string>())
   const shownCalendarAlerts = useRef(new Set<string>())
-  const pendingCalendarAlerts = useRef<RingingAlert[]>([])
+  const pendingRingingAlerts = useRef<RingingAlert[]>([])
   const ringingAlertRef = useRef<RingingAlert | null>(null)
   const calendarSyncInFlight = useRef(new Set<string>())
   const dashboardStateRef = useRef(dashboardState)
@@ -276,7 +270,15 @@ function App() {
 
   const startRinging = useCallback((alert: RingingAlert) => {
     setScreensaverVisible(false)
-    if (alert.kind !== 'calendar' && ringingAlertRef.current?.kind === 'calendar') pendingCalendarAlerts.current.unshift(ringingAlertRef.current)
+    const active = ringingAlertRef.current
+    if (active) {
+      if (alert.kind !== 'calendar' && [active, ...pendingRingingAlerts.current].some(item => item.kind === alert.kind && item.sourceId === alert.sourceId)) return
+      if (alert.kind !== 'calendar' && active.kind === 'calendar') pendingRingingAlerts.current.unshift(active)
+      else {
+        pendingRingingAlerts.current.push(alert)
+        return
+      }
+    }
     ringingAlertRef.current = alert
     setRingingAlert(alert)
     if (alert.kind === 'calendar' && alert.notificationId !== undefined && Capacitor.isNativePlatform()) {
@@ -306,18 +308,24 @@ function App() {
     setInteractionLocked(false)
     navigator.vibrate?.(0)
     void stopAlarmSoundPreview()
-    let next = pendingCalendarAlerts.current.shift()
+    let next = pendingRingingAlerts.current.shift()
     while (next) {
-      const event = dashboardStateRef.current.calendarEvents.find(event => event.id === next?.sourceId)
-      if (event && !(event.type === 'task' && event.completed)) { startRinging(next); break }
-      next = pendingCalendarAlerts.current.shift()
+      const state = dashboardStateRef.current
+      const alert = next
+      const valid = alert.kind === 'calendar'
+        ? state.calendarEvents.some(event => event.id === alert.sourceId && !(event.type === 'task' && event.completed))
+        : alert.kind === 'alarm'
+          ? state.alarms.some(alarm => alarm.id === alert.sourceId && alarm.enabled)
+          : state.timers.some(timer => timer.id === alert.sourceId)
+      if (valid) { startRinging(alert); break }
+      next = pendingRingingAlerts.current.shift()
     }
   }, [startRinging])
 
   const enqueueCalendarAlert = useCallback((key: string, alert: RingingAlert) => {
     if (shownCalendarAlerts.current.has(key)) return
     shownCalendarAlerts.current.add(key)
-    if (ringingAlertRef.current) pendingCalendarAlerts.current.push(alert)
+    if (ringingAlertRef.current) pendingRingingAlerts.current.push(alert)
     else startRinging(alert)
   }, [startRinging])
 
@@ -340,8 +348,7 @@ function App() {
     if (finished.length === 0) return
     const timeout = window.setTimeout(() => {
       setDashboardState((current) => ({ ...current, timers: current.timers.map((timer) => finished.some((item) => item.id === timer.id) ? { ...timer, remainingSeconds: 0, endsAt: null } : timer) }))
-      const timer = finished[0]
-      startRinging({ kind: 'timer', sourceId: timer.id, title: timer.label || 'Temporizador', subtitle: 'El temporizador ha terminado.', soundUri: timer.soundUri })
+      for (const timer of finished) startRinging({ kind: 'timer', sourceId: timer.id, title: timer.label || 'Temporizador', subtitle: 'El temporizador ha terminado.', soundUri: timer.soundUri })
     }, 0)
     return () => window.clearTimeout(timeout)
   }, [dashboardState.timers, now, startRinging, dashboardReady])
@@ -671,7 +678,7 @@ function App() {
       : current)
   }
 
-  const createCalendarEvent = (date: string) => {
+  const createCalendarDraft = (date: string): CalendarEvent => {
     const createdAt = new Date().toISOString()
     const event: CalendarEvent = {
       id: createLocalId(),
@@ -684,7 +691,7 @@ function App() {
       type: 'event',
       recurrence: 'none',
       completed: false,
-      title: 'Nuevo evento',
+      title: '',
       date,
       endDate: date,
       startTime: '09:00',
@@ -698,75 +705,45 @@ function App() {
       createdAt,
       updatedAt: createdAt,
     }
-    setDashboardState((current) => ({ ...current, calendarEvents: [...current.calendarEvents, event] }))
-    return event.id
+    return event
   }
 
-  const updateCalendarEvent = (eventId: string, patch: CalendarEventPatch) => {
+  const saveCalendarEvent = (draft: CalendarEvent, original: CalendarEvent | null) => {
     setDashboardState((current) => {
-      const previous = current.calendarEvents.find((event) => event.id === eventId)
-      if (!previous) return current
-      const updated: CalendarEvent = {
-        ...previous,
-        ...patch,
-        updatedAt: new Date().toISOString(),
-        syncStatus: previous.source === 'local' ? 'local' : previous.syncStatus === 'pending-create' ? 'pending-create' : 'pending-update',
-      }
-      const entry = createCalendarOutboxEntry(updated, previous.externalId ? 'update' : 'create', createLocalId)
-      return {
-        ...current,
-        calendarEvents: current.calendarEvents.map((event) => event.id === eventId ? updated : event),
-        calendarOutbox: entry ? compactCalendarOutbox(current.calendarOutbox, entry) : current.calendarOutbox,
-      }
-    })
-  }
-
-  const setCalendarEventDestination = (eventId: string, syncedCalendarId: string | null) => {
-    setDashboardState((current) => {
-      const previous = current.calendarEvents.find((event) => event.id === eventId)
-      if (!previous || (previous.source !== 'local' && previous.syncStatus !== 'pending-create')) return current
-      const withoutPreviousCreate = current.calendarOutbox.filter((entry) => entry.eventId !== eventId)
-      if (syncedCalendarId === null) {
-        const localEvent: CalendarEvent = { ...previous, source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local', updatedAt: new Date().toISOString() }
-        return { ...current, calendarEvents: current.calendarEvents.map((event) => event.id === eventId ? localEvent : event), calendarOutbox: withoutPreviousCreate }
-      }
-      const calendar = current.externalCalendars.find((item) => item.id === syncedCalendarId && !item.readOnly)
-      const account = calendar ? current.calendarAccounts.find((item) => item.id === calendar.accountId && item.enabled) : null
-      if (!calendar || !account) return current
-      const externalEvent: CalendarEvent = { ...previous, source: calendar.provider, accountId: calendar.accountId, calendarId: calendar.remoteId, externalId: null, externalVersion: null, syncStatus: 'pending-create', color: calendar.color, updatedAt: new Date().toISOString() }
-      const entry = createCalendarOutboxEntry(externalEvent, 'create', createLocalId)
-      return { ...current, calendarEvents: current.calendarEvents.map((event) => event.id === eventId ? externalEvent : event), calendarOutbox: entry ? [...withoutPreviousCreate, entry] : withoutPreviousCreate }
+      const previous = current.calendarEvents.find((event) => event.id === draft.id)
+      if (draft.source !== 'local' || !draft.title.trim() || (original ? previous?.source !== 'local' || previous.updatedAt !== original.updatedAt : previous)) return current
+      const saved = { ...draft, title: draft.title.trim(), updatedAt: new Date().toISOString() }
+      return { ...current, calendarEvents: original ? current.calendarEvents.map((event) => event.id === saved.id ? saved : event) : [...current.calendarEvents, saved] }
     })
   }
 
   const deleteCalendarEvent = (eventId: string) => {
-    setDashboardState((current) => {
-      const event = current.calendarEvents.find((item) => item.id === eventId)
-      const entry = event ? createCalendarOutboxEntry(event, 'delete', createLocalId) : null
-      return {
-        ...current,
-        calendarEvents: current.calendarEvents.filter((item) => item.id !== eventId),
-        calendarOutbox: entry ? compactCalendarOutbox(current.calendarOutbox, entry) : current.calendarOutbox,
-      }
-    })
+    setDashboardState((current) => ({ ...current, calendarEvents: current.calendarEvents.filter((event) => event.id !== eventId || event.source !== 'local') }))
   }
 
-  const syncCalendarAccount = useCallback(async (accountId: string, connectionToken?: string) => {
+  const syncCalendarAccount = useCallback(async (accountId: string, connectionToken?: string, newAccount?: CalendarAccount) => {
     if (calendarSyncInFlight.current.has(accountId)) return
     const snapshot = dashboardStateRef.current
-    const account = snapshot.calendarAccounts.find((item) => item.id === accountId)
+    const account = newAccount ?? snapshot.calendarAccounts.find((item) => item.id === accountId)
     if (!account) return
     calendarSyncInFlight.current.add(accountId)
-    setDashboardState((current) => ({ ...current, calendarAccounts: current.calendarAccounts.map((item) => item.id === accountId ? { ...item, status: 'syncing', error: null } : item) }))
+    setDashboardState((current) => ({
+      ...current,
+      calendarAccounts: newAccount
+        ? [...current.calendarAccounts.filter(item => item.provider !== account.provider), { ...account, status: 'syncing', error: null }]
+        : current.calendarAccounts.map(item => item.id === accountId ? { ...item, status: 'syncing', error: null } : item),
+    }))
     try {
+      // Hasta verificar escrituras con ambas cuentas reales, la entrega importa eventos y conserva la cola local.
       const token = connectionToken ?? await readCalendarConnectionToken(accountId)
       if (!token) throw new Error(tx('La credencial de conexión no está disponible. Vuelve a conectar la cuenta.'))
-      const result = await calendarRelay.synchronize(account, token, snapshot.calendarOutbox.filter((entry) => entry.accountId === accountId))
+      const result = await calendarRelay.synchronize(account, token, [])
       setDashboardState((current) => {
         const liveAccount = current.calendarAccounts.find((item) => item.id === accountId)
         if (!liveAccount) return current
         const applied = applyCalendarSync(current.calendarEvents, current.externalCalendars, current.calendarOutbox, liveAccount, result)
-        return { ...current, calendarEvents: applied.events, externalCalendars: applied.calendars, calendarOutbox: applied.outbox, calendarAccounts: current.calendarAccounts.map((item) => item.id === accountId ? applied.account : item) }
+        const syncedAccount = applied.outbox.some((entry) => entry.accountId === accountId) ? { ...applied.account, error: tx('Hay cambios pendientes en esta cuenta. Se conservan para revisión.') } : applied.account
+        return { ...current, calendarEvents: applied.events, externalCalendars: applied.calendars, calendarOutbox: applied.outbox, calendarAccounts: current.calendarAccounts.map((item) => item.id === accountId ? syncedAccount : item) }
       })
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : tx('No se pudo sincronizar el calendario.')
@@ -779,23 +756,13 @@ function App() {
 
   const connectCalendarAccount = useCallback(async (account: CalendarAccount, token: string) => {
     await writeCalendarConnectionToken(account.id, token)
-    setDashboardState((current) => ({ ...current, calendarAccounts: [...current.calendarAccounts.filter((item) => item.provider !== account.provider), { ...account, status: 'syncing' }] }))
-    try {
-      const snapshot = dashboardStateRef.current
-      const result = await calendarRelay.synchronize(account, token, snapshot.calendarOutbox.filter((entry) => entry.accountId === account.id))
-      setDashboardState((current) => {
-        const applied = applyCalendarSync(current.calendarEvents, current.externalCalendars, current.calendarOutbox, account, result)
-        return { ...current, calendarEvents: applied.events, externalCalendars: applied.calendars, calendarOutbox: applied.outbox, calendarAccounts: [...current.calendarAccounts.filter((item) => item.provider !== account.provider), applied.account] }
-      })
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : tx('No se pudo realizar la primera sincronización.')
-      setDashboardState((current) => ({ ...current, calendarAccounts: current.calendarAccounts.map((item) => item.id === account.id ? { ...item, status: 'error', error: message } : item) }))
-    }
-  }, [])
+    await syncCalendarAccount(account.id, token, account)
+  }, [syncCalendarAccount])
 
   const disconnectCalendarAccount = useCallback(async (accountId: string) => {
     const account = dashboardStateRef.current.calendarAccounts.find((item) => item.id === accountId)
     if (!account) return
+    if (dashboardStateRef.current.calendarOutbox.some((entry) => entry.accountId === accountId)) throw new Error(tx('Hay cambios pendientes en esta cuenta. Se conservan para revisión.'))
     const token = await readCalendarConnectionToken(accountId)
     try {
       if (token) await calendarRelay.disconnect(account, token)
@@ -990,22 +957,7 @@ function App() {
       if (!visible) return { ...current, widgets }
 
       for (const orientation of ['landscape', 'portrait'] as const) {
-        const target = widgets.find((widget) => widget.id === widgetId)
-        if (!target) return current
-        const arranged = arrangeWidgets(widgets, orientation, widgetId, target.layouts[orientation])
-        if (arranged) {
-          widgets = arranged
-          continue
-        }
-
-        const safeWidgets = widgets.map((widget) => ({
-          ...widget,
-          layouts: { ...widget.layouts, [orientation]: safeWidgetPosition(widget.id, orientation) },
-        }))
-        const safeTarget = safeWidgets.find((widget) => widget.id === widgetId)
-        widgets = safeTarget
-          ? arrangeWidgets(safeWidgets, orientation, widgetId, safeTarget.layouts[orientation]) ?? safeWidgets
-          : safeWidgets
+        widgets = fitWidgetsToGrid(widgets, orientation, widgetId)
       }
       return { ...current, widgets }
     })
@@ -1254,10 +1206,9 @@ function App() {
             onArchiveNote={archiveNote}
             onRestoreNote={restoreNote}
             onDeleteNote={deleteNote}
-            onCreateCalendarEvent={createCalendarEvent}
-            onUpdateCalendarEvent={updateCalendarEvent}
+            onCreateCalendarEvent={createCalendarDraft}
+            onSaveCalendarEvent={saveCalendarEvent}
             onDeleteCalendarEvent={deleteCalendarEvent}
-            onSetCalendarEventDestination={setCalendarEventDestination}
             onConnectCalendarAccount={connectCalendarAccount}
             onSyncCalendarAccount={syncCalendarAccount}
             onDisconnectCalendarAccount={disconnectCalendarAccount}
@@ -1393,9 +1344,8 @@ function DashboardPage({
   onRestoreNote,
   onDeleteNote,
   onCreateCalendarEvent,
-  onUpdateCalendarEvent,
+  onSaveCalendarEvent,
   onDeleteCalendarEvent,
-  onSetCalendarEventDestination,
   onConnectCalendarAccount,
   onSyncCalendarAccount,
   onDisconnectCalendarAccount,
@@ -1455,10 +1405,9 @@ function DashboardPage({
   onArchiveNote: (noteId: string) => void
   onRestoreNote: (noteId: string) => void
   onDeleteNote: (noteId: string) => void
-  onCreateCalendarEvent: (date: string) => string
-  onUpdateCalendarEvent: (eventId: string, patch: CalendarEventPatch) => void
+  onCreateCalendarEvent: (date: string) => CalendarEvent
+  onSaveCalendarEvent: (draft: CalendarEvent, original: CalendarEvent | null) => void
   onDeleteCalendarEvent: (eventId: string) => void
-  onSetCalendarEventDestination: (eventId: string, calendarId: string | null) => void
   onConnectCalendarAccount: (account: CalendarAccount, token: string) => Promise<void>
   onSyncCalendarAccount: (accountId: string) => Promise<void>
   onDisconnectCalendarAccount: (accountId: string) => Promise<void>
@@ -1491,7 +1440,7 @@ function DashboardPage({
   onEditingChange: (isEditing: boolean) => void
 }) {
   if (page.id === 'clock') return <ClockPage clockWidgetStyle={clockWidgetStyle} onClockWidgetStyleChange={onClockWidgetStyleChange} time={time} date={date} now={now} alarms={alarms} timers={timers} stopwatch={stopwatch} onCreateAlarm={onCreateAlarm} onUpdateAlarm={onUpdateAlarm} onDeleteAlarm={onDeleteAlarm} onCreateTimer={onCreateTimer} onUpdateTimer={onUpdateTimer} onDeleteTimer={onDeleteTimer} onToggleStopwatch={onToggleStopwatch} onResetStopwatch={onResetStopwatch} onPreviewNotification={onPreviewNotification} />
-  if (page.id === 'calendar') return <CalendarPage now={now} initialDate={calendarInitialDate} events={calendarEvents} accounts={calendarAccounts} calendars={externalCalendars} hideCompletedTasks={hideCompletedCalendarTasks} onHideCompletedTasksChange={onHideCompletedCalendarTasksChange} onCreate={onCreateCalendarEvent} onUpdate={onUpdateCalendarEvent} onDelete={onDeleteCalendarEvent} onSetDestination={onSetCalendarEventDestination} onConnected={onConnectCalendarAccount} onSync={onSyncCalendarAccount} onDisconnect={onDisconnectCalendarAccount} onEditingChange={onEditingChange} />
+  if (page.id === 'calendar') return <CalendarPage now={now} initialDate={calendarInitialDate} events={calendarEvents} accounts={calendarAccounts} calendars={externalCalendars} hideCompletedTasks={hideCompletedCalendarTasks} onHideCompletedTasksChange={onHideCompletedCalendarTasksChange} onCreate={onCreateCalendarEvent} onSave={onSaveCalendarEvent} onDelete={onDeleteCalendarEvent} onConnected={onConnectCalendarAccount} onSync={onSyncCalendarAccount} onDisconnect={onDisconnectCalendarAccount} onEditingChange={onEditingChange} />
   if (page.id === 'gallery') return <GalleryPage photos={galleryPhotos} onAddPhotos={onAddGalleryPhotos} onMoveToTrash={onMoveGalleryPhotoToTrash} onMoveSelectionToTrash={onMoveGalleryPhotosToTrash} onRestore={onRestoreGalleryPhoto} onPermanentlyDelete={onPermanentlyDeleteGalleryPhoto} onEditingChange={onEditingChange} />
   if (page.id === 'weather') return <WeatherPage locations={weatherLocations} homeLocationId={homeWeatherLocationId} selectedLocationId={selectedWeatherLocationId} forecasts={weatherForecasts} loading={weatherLoading} errors={weatherErrors} onAddLocation={onAddWeatherLocation} onRemoveLocation={onRemoveWeatherLocation} onSetHomeLocation={onSetHomeWeatherLocation} onSelectLocation={onSelectWeatherLocation} onRefresh={onRefreshWeather} onEditingChange={onEditingChange} />
   if (page.id === 'notes') return <NotesPage notes={notes} onCreateNote={onCreateNote} onUpdateNote={onUpdateNote} onArchiveNote={onArchiveNote} onRestoreNote={onRestoreNote} onDeleteNote={onDeleteNote} onPreviewNotification={onPreviewNotification} onEditingChange={onEditingChange} />
@@ -1500,12 +1449,28 @@ function DashboardPage({
 
 function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars, onDismiss }: { photo: GalleryPhoto | undefined; now: Date; time: string; date: string; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; onDismiss: () => void }) {
   const upcomingEvents = getUpcomingCalendarEvents(calendarEvents, now, time, 3, calendars)
-  const dismiss = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const screensaver = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const overlay = screensaver.current
+    const previousFocus = document.activeElement
+    overlay?.focus({ preventScroll: true })
+    return () => {
+      if (document.activeElement === overlay && previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true })
+    }
+  }, [])
+  const dismiss = (event: ReactPointerEvent<HTMLDivElement> | ReactMouseEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.stopPropagation()
     onDismiss()
   }
-  return <div className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={(event) => { event.preventDefault(); event.stopPropagation() }}>
+  return <div ref={screensaver} className={`gallery-screensaver ${photo ? 'has-photo' : 'is-empty'}`} role="button" tabIndex={0} aria-label={tx('Cerrar salvapantallas')} onPointerDown={dismiss} onClick={dismiss} onKeyDown={(event) => {
+    if (event.key === 'Tab') event.preventDefault()
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onDismiss()
+    }
+  }}>
     {photo ? <img key={photo.id} src={galleryPhotoSource(photo.uri)} alt="" /> : null}
     <div className="gallery-screensaver-shade" />
     <div className="gallery-screensaver-clock"><time>{time}</time><span>{date}</span>{photo ? null : <small>{tx('Añade fotos desde la Galería')}</small>}</div>
@@ -1698,6 +1663,11 @@ function resizeWidgetFromEdge(initial: WidgetPosition, direction: WidgetResizeDi
   }
   const delta = Math.max(-(initial.height - 1), Math.min(rows - initial.y - initial.height, cellDelta))
   return { ...initial, height: initial.height + delta }
+}
+
+const greetingFor = (now: Date) => {
+  const hour = now.getHours()
+  return hour >= 6 && hour < 14 ? 'Buenos días, Pablo' : hour >= 14 && hour < 21 ? 'Buenas tardes, Pablo' : 'Buenas noches, Pablo'
 }
 
 function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alarms, calendarEvents, calendars, showUpcomingCalendarHolidays, homeWeatherLocation, homeWeatherForecast, weatherLoading, onOpenNotes, onOpenWeather, onOpenCalendar, onOpenAssistant, onChangeWidgetLayout, onEditingChange }: { clockWidgetStyle: ClockWidgetStyle; now: Date; time: string; date: string; widgets: import('./widgetLayout').DashboardWidget[]; notes: Note[]; alarms: Alarm[]; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; showUpcomingCalendarHolidays: boolean; homeWeatherLocation: WeatherLocation | null; homeWeatherForecast: WeatherForecast | null; weatherLoading: boolean; onOpenNotes: (noteId?: string) => void; onOpenWeather: () => void; onOpenCalendar: (date?: string) => void; onOpenAssistant: () => void; onChangeWidgetLayout: (widgetId: DashboardWidgetId, orientation: DashboardOrientation, patch: Partial<WidgetPosition>) => void; onEditingChange: (isEditing: boolean) => void }) {
@@ -1946,7 +1916,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
       <header className="dashboard-header">
         <div>
           <p className="eyebrow">Pablo Tablet</p>
-          <p className="welcome">{tx('Buenos días, Pablo')}</p>
+          <p className="welcome">{tx(greetingFor(now))}</p>
         </div>
       </header>
       {isEditing ? <div className="widget-editor-banner" data-swipe-block><span>{tx('Arrastra para mover · arrastra los bordes para ajustar')}</span><button type="button" onClick={finishEditing}><Check size={17} />{tx('Listo')}</button></div> : null}
@@ -2097,7 +2067,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
     const value = new Date(calendarStart)
     value.setDate(calendarStart.getDate() + index)
     const key = toLocalDateKey(value)
-    const events = calendarEvents.flatMap((event) => {
+    const events = calendarEvents.map(externalEventForTablet).flatMap((event) => {
       const occurrence = calendarOccurrenceForDate(event, key)
       return occurrence ? [eventForOccurrence(event, occurrence)] : []
     })
@@ -2126,10 +2096,13 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
           // Una etiqueta y +N en compacto; en grande caben las dos si solo hay dos.
           const showSecondEvent = area >= 6 && cell.events.length === 2
           const remaining = Math.max(0, cell.events.length - 1)
-          return <button key={cell.key} type="button" aria-label={tx('Abrir {{name}}', { name: formatCalendarDay(new Date(`${cell.key}T12:00:00`)) })} aria-current={isToday ? 'date' : undefined} className={`${isToday ? 'is-today' : ''} ${cell.muted ? 'is-muted' : ''}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => onActivate(() => onOpenCalendar(cell.key))}>
-            <strong>{cell.day}</strong>
+          const shownEvents = cell.events.slice(0, showSecondEvent ? 2 : 1)
+          const dayLabel = tx('Abrir {{name}}', { name: formatCalendarDay(new Date(`${cell.key}T12:00:00`)) })
+          return <button key={cell.key} type="button" aria-current={isToday ? 'date' : undefined} className={`${isToday ? 'is-today' : ''} ${cell.muted ? 'is-muted' : ''}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => onActivate(() => onOpenCalendar(cell.key))}>
+            <span className="sr-only">{dayLabel}</span>
+            <strong aria-hidden="true">{cell.day}</strong>
             {isToday ? <span className="calendar-widget-today" aria-hidden="true">{tx('Hoy')}</span> : null}
-            {cell.events.slice(0, showSecondEvent ? 2 : 1).map((event, index) => <small key={event.id} title={event.title || tx('Evento')} className={`calendar-widget-event ${index === 1 ? 'calendar-widget-second-event' : ''} event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={9} />{event.title || tx('Evento')}</small>)}
+            {shownEvents.map((event, index) => <small key={event.id} title={event.title || tx('Evento')} className={`calendar-widget-event ${index === 1 ? 'calendar-widget-second-event' : ''} event-${event.color} kind-${event.type} ${nativeCalendarClass(event)} ${event.completed ? 'is-completed' : ''} ${event.source !== 'native' && isCalendarEventPast(event, now) ? 'is-past' : ''}`}><CalendarEventTypeMark type={event.type} source={event.source} size={9} />{event.title || tx('Evento')}</small>)}
             {remaining > 0 ? <span className={`calendar-widget-more ${showSecondEvent ? 'calendar-widget-second-count' : ''}`} aria-label={tx(remaining === 1 ? '{{count}} evento más' : '{{count}} eventos más', { count: remaining })}>+{remaining}</span> : null}
           </button>
         })}</div>
@@ -2146,6 +2119,8 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
 
 
 function isCalendarEventPast(event: CalendarEvent, now: Date) {
+  // An overdue task is still pending: never draw it as finished.
+  if (isPendingTask(event)) return false
   const todayKey = toLocalDateKey(now)
   if (event.endDate < todayKey) return true
   if (event.endDate > todayKey || event.allDay) return false
@@ -2226,7 +2201,7 @@ function summarizeCalendarCellEvents(events: CalendarEvent[], date: string) {
   return [taskSummary, ...events.filter((event) => event.type !== 'task')]
 }
 
-function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompletedTasks, onHideCompletedTasksChange, onCreate, onUpdate, onDelete, onSetDestination, onConnected, onSync, onDisconnect, onEditingChange }: { now: Date; initialDate: string | null; events: CalendarEvent[]; accounts: CalendarAccount[]; calendars: SyncedCalendar[]; hideCompletedTasks: boolean; onHideCompletedTasksChange: (hidden: boolean) => void; onCreate: (date: string) => string; onUpdate: (eventId: string, patch: CalendarEventPatch) => void; onDelete: (eventId: string) => void; onSetDestination: (eventId: string, calendarId: string | null) => void; onConnected: (account: CalendarAccount, token: string) => Promise<void>; onSync: (accountId: string) => Promise<void>; onDisconnect: (accountId: string) => Promise<void>; onEditingChange: (isEditing: boolean) => void }) {
+function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompletedTasks, onHideCompletedTasksChange, onCreate, onSave, onDelete, onConnected, onSync, onDisconnect, onEditingChange }: { now: Date; initialDate: string | null; events: CalendarEvent[]; accounts: CalendarAccount[]; calendars: SyncedCalendar[]; hideCompletedTasks: boolean; onHideCompletedTasksChange: (hidden: boolean) => void; onCreate: (date: string) => CalendarEvent; onSave: (draft: CalendarEvent, original: CalendarEvent | null) => void; onDelete: (eventId: string) => void; onConnected: (account: CalendarAccount, token: string) => Promise<void>; onSync: (accountId: string) => Promise<void>; onDisconnect: (accountId: string) => Promise<void>; onEditingChange: (isEditing: boolean) => void }) {
   const todayKey = toLocalDateKey(now)
   const initialDateKey = initialDate ?? todayKey
   const [visibleMonth, setVisibleMonth] = useState(() => {
@@ -2235,14 +2210,16 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
   })
   const [selectedDate, setSelectedDate] = useState(initialDateKey)
   const [calendarView, setCalendarView] = useState<'month' | 'day'>(initialDate ? 'day' : 'month')
-  const [editingEventId, setEditingEventId] = useState<string | null>(null)
+  const [draft, setDraft] = useState<CalendarEvent | null>(null)
+  const [originalEvent, setOriginalEvent] = useState<CalendarEvent | null>(null)
   const dayViewScrollRef = useRef<HTMLDivElement>(null)
   const visibleYear = visibleMonth.getFullYear()
   const pageEvents = useMemo(
-    () => [...events.filter((event) => event.source !== 'native'), ...nativeCalendarEventsForYears([visibleYear - 1, visibleYear, visibleYear + 1])],
+    () => [...events.filter((event) => event.source !== 'native').map(externalEventForTablet), ...nativeCalendarEventsForYears([visibleYear - 1, visibleYear, visibleYear + 1])],
     [events, visibleYear],
   )
-  const editingEvent = pageEvents.find((event) => event.id === editingEventId)
+  const liveEvent = originalEvent ? pageEvents.find((event) => event.id === originalEvent.id) : undefined
+  const editConflict = Boolean(originalEvent && originalEvent.source === 'local' && (!liveEvent || liveEvent.updatedAt !== originalEvent.updatedAt))
   const firstWeekday = (visibleMonth.getDay() + 6) % 7
   const daysInMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate()
   const monthCells = Array.from({ length: Math.ceil((firstWeekday + daysInMonth) / 7) * 7 }, (_, index) => {
@@ -2294,14 +2271,22 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
   const changeDay = (offset: number) => showDay(addDaysToDateKey(selectedDate, offset))
 
   const openEditor = (eventId: string) => {
-    setEditingEventId(eventId)
+    const event = events.find((item) => item.id === eventId) ?? pageEvents.find((item) => item.id === eventId)
+    if (!event) return
+    setOriginalEvent(event)
+    setDraft(event)
     onEditingChange(true)
   }
   const closeEditor = () => {
-    setEditingEventId(null)
+    setDraft(null)
+    setOriginalEvent(null)
     onEditingChange(false)
   }
-  const createEvent = () => openEditor(onCreate(selectedDate))
+  const createEvent = () => {
+    setOriginalEvent(null)
+    setDraft(onCreate(selectedDate))
+    onEditingChange(true)
+  }
 
   return <div className="fullscreen-page calendar-page page-enter">
     <PageHeader pageLabel="Calendario" />
@@ -2372,35 +2357,33 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
         <CalendarConnectionsPanel accounts={accounts} onConnected={onConnected} onSync={onSync} onDisconnect={onDisconnect} />
       </div>
     </div>}
-    {editingEvent ? <CalendarEventEditor event={editingEvent} calendars={calendars} onUpdate={onUpdate} onSetDestination={onSetDestination} onDelete={() => { onDelete(editingEvent.id); closeEditor() }} onClose={closeEditor} /> : null}
+    {draft ? <CalendarEventEditor key={draft.id} event={draft} existing={Boolean(originalEvent)} conflict={editConflict}
+      onUpdate={(_, patch) => setDraft((current) => current ? { ...current, ...patch } : current)}
+      onSave={() => { if (!editConflict) { onSave(draft, originalEvent); closeEditor() } }}
+      onDelete={() => { if (originalEvent && !editConflict) { onDelete(draft.id); closeEditor() } }} onClose={closeEditor} /> : null}
   </div>
 }
 
-function CalendarEventEditor({ event, calendars, onUpdate, onSetDestination, onDelete, onClose }: { event: CalendarEvent; calendars: SyncedCalendar[]; onUpdate: (eventId: string, patch: CalendarEventPatch) => void; onSetDestination: (eventId: string, calendarId: string | null) => void; onDelete: () => void; onClose: () => void }) {
+function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDelete, onClose }: { event: CalendarEvent; existing: boolean; conflict: boolean; onUpdate: (eventId: string, patch: CalendarEventPatch) => void; onSave: () => void; onDelete: () => void; onClose: () => void }) {
   const [remindersOpen, setRemindersOpen] = useState(false)
+  const invalidDuration = !event.allDay && event.type === 'event' && `${event.endDate}T${event.endTime}` <= `${event.date}T${event.startTime}`
   const [multiDay, setMultiDay] = useState(() => event.endDate > event.date)
   const [startYear, startMonth, startDay] = event.date.split('-').map(Number)
   const [endYear, endMonth, endDay] = event.endDate.split('-').map(Number)
-  const years = Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index)
+  const years = Array.from(new Set([...Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index), startYear, endYear])).sort((a, b) => a - b)
   const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Intl.DateTimeFormat(activeLocale(), { month: 'long' }).format(new Date(2026, index, 1)) }))
-  const writableCalendars = calendars.filter((calendar) => !calendar.readOnly)
-  const selectedCalendar = calendars.find((calendar) => calendar.provider === event.source && calendar.accountId === event.accountId && calendar.remoteId === event.calendarId)
-  const canChangeDestination = event.source === 'local' || event.syncStatus === 'pending-create'
   const makeDate = (nextYear: number, nextMonth: number, nextDay: number) => {
     const safeDay = Math.min(nextDay, new Date(nextYear, nextMonth, 0).getDate())
     return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`
   }
   const updateStartDate = (nextYear: number, nextMonth: number, nextDay: number) => {
     const date = makeDate(nextYear, nextMonth, nextDay)
-    if (!multiDay) {
-      onUpdate(event.id, { date, endDate: date, ...(event.startTime > event.endTime ? { endTime: event.startTime } : {}) })
-      return
-    }
-    if (date > event.endDate) {
-      onUpdate(event.id, { date, endDate: date, endTime: event.startTime })
-      return
-    }
-    onUpdate(event.id, date === event.endDate && event.startTime > event.endTime ? { date, endTime: event.startTime } : { date })
+    const offset = dateKeyToDayNumber(date) - dateKeyToDayNumber(event.date)
+    onUpdate(event.id, {
+      date,
+      endDate: addDaysToDateKey(event.endDate, offset),
+      reminders: event.reminders.map((reminder) => ({ ...reminder, date: addDaysToDateKey(reminder.date, offset) })),
+    })
   }
   const updateEndDate = (nextYear: number, nextMonth: number, nextDay: number) => {
     const chosenEndDate = makeDate(nextYear, nextMonth, nextDay)
@@ -2436,17 +2419,29 @@ function CalendarEventEditor({ event, calendars, onUpdate, onSetDestination, onD
     </div>
   }
 
+  if (event.source !== 'local') return <div className="alarm-editor-backdrop calendar-editor-backdrop" role="dialog" aria-modal="true" aria-label={tx('Detalles del evento')}>
+    <section className="alarm-editor calendar-event-editor">
+      <header className="alarm-editor-header"><div><p className="eyebrow">{event.source === 'google' ? 'Google Calendar' : 'Outlook'}</p><h2>{event.title}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
+      <p>{tx('Edita este evento en su calendario de origen y sincroniza la cuenta.')}</p>
+      <p>{event.date}{event.endDate !== event.date ? ` – ${event.endDate}` : ''} · {event.allDay ? tx('Todo el día') : `${event.startTime} – ${event.endTime} (${event.timeZone})`}</p>
+      {event.syncStatus !== 'synced' ? <p role="status">{tx('Hay cambios externos pendientes de sincronización o revisión.')}</p> : null}
+      {event.location ? <p>{event.location}</p> : null}{event.notes ? <p>{event.notes}</p> : null}
+      <footer className="alarm-editor-footer"><button type="button" className="alarm-done" onClick={onClose}>{tx('Cerrar')}</button></footer>
+    </section>
+  </div>
+
   if (remindersOpen) return <CalendarRemindersEditor event={event} onUpdate={onUpdate} onClose={() => setRemindersOpen(false)} />
 
   return <div className="alarm-editor-backdrop calendar-editor-backdrop" role="dialog" aria-modal="true" aria-label={tx('Editar evento')}>
     <section className="alarm-editor calendar-event-editor">
       <header className="alarm-editor-header"><div><p className="eyebrow">{event.source === 'local' ? tx('Calendario local') : event.source === 'google' ? 'Google Calendar' : 'Outlook'}</p><h2>{tx('Configurar evento')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
-      <label className="calendar-destination-field"><span>{tx('Guardar en')}</span><select value={event.source === 'local' ? 'local' : selectedCalendar?.id ?? 'local'} disabled={!canChangeDestination} onChange={(change) => onSetDestination(event.id, change.target.value === 'local' ? null : change.target.value)}><option value="local">{tx('Calendario local')}</option>{writableCalendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.name} · {calendar.provider === 'google' ? 'Google' : 'Outlook'}</option>)}</select>{!canChangeDestination ? <small>{tx('Los eventos ya sincronizados conservan su calendario de origen.')}</small> : null}</label>
-      <label className="calendar-title-field"><span>{tx('Título')}</span><input value={event.title} maxLength={80} onChange={(change) => onUpdate(event.id, { title: change.target.value })} /></label>
+      <p className="calendar-editor-hint">{tx('Zona horaria: {{value}}', { value: event.timeZone })}</p>
+      <label className="calendar-title-field"><span>{tx('Título')}</span><input value={event.title} required maxLength={80} onChange={(change) => onUpdate(event.id, { title: change.target.value })} /></label>
       <div className="calendar-type-field"><span>{tx('Tipo')}</span><div className="calendar-type-options">{CALENDAR_EVENT_TYPES.map((option) => <button key={option.value} type="button" className={`calendar-type-option kind-${option.value} ${event.type === option.value ? 'is-selected' : ''}`} aria-pressed={event.type === option.value} onClick={() => onUpdate(event.id, { type: option.value, completed: option.value === 'task' ? event.completed : false, recurrence: option.value === 'birthday' && event.recurrence === 'none' ? 'yearly' : event.recurrence })}><CalendarEventTypeMark type={option.value} size={17} />{tx(option.label as import('./i18n/translations').TranslationKey)}</button>)}</div></div>
       <div className="calendar-recurrence-field"><span>{tx('Repetición')}</span><div className="calendar-recurrence-options">{CALENDAR_RECURRENCES.map((option) => <button key={option.value} type="button" className={event.recurrence === option.value ? 'is-selected' : ''} aria-pressed={event.recurrence === option.value} onClick={() => onUpdate(event.id, { recurrence: option.value })}>{option.value !== 'none' ? <RotateCw size={14} /> : null}{tx(option.label as import('./i18n/translations').TranslationKey)}</button>)}</div></div>
       <div className={`calendar-event-switches ${event.type === 'task' ? 'has-task' : ''}`}>
-        {event.type === 'task' ? <button type="button" className={`calendar-task-status ${event.completed ? 'is-completed' : ''}`} role="switch" aria-checked={event.completed} onClick={() => onUpdate(event.id, { completed: !event.completed })}><span><Check size={18} />{tx(event.completed ? 'Tarea completada' : 'Marcar como completada')}</span><span className={`toggle ${event.completed ? 'is-on' : ''}`}><span /></span></button> : null}
+        {/* Completing a repeating task would silently end the whole series. */}
+        {event.type === 'task' && (event.recurrence === 'none' || event.completed) ? <button type="button" className={`calendar-task-status ${event.completed ? 'is-completed' : ''}`} role="switch" aria-checked={event.completed} onClick={() => onUpdate(event.id, { completed: !event.completed })}><span><Check size={18} />{tx(event.completed ? 'Tarea completada' : 'Marcar como completada')}</span><span className={`toggle ${event.completed ? 'is-on' : ''}`}><span /></span></button> : null}
         <button type="button" className="calendar-all-day" role="switch" aria-checked={event.allDay} onClick={() => onUpdate(event.id, { allDay: !event.allDay })}><span><CalendarDays size={18} />{tx('Todo el día')}</span><span className={`toggle ${event.allDay ? 'is-on' : ''}`}><span /></span></button>
         <button type="button" className="calendar-all-day" role="switch" aria-checked={multiDay} onClick={() => {
           const next = !multiDay
@@ -2461,13 +2456,15 @@ function CalendarEventEditor({ event, calendars, onUpdate, onSetDestination, onD
         <button type="button" className="calendar-reminders-summary" onClick={() => setRemindersOpen(true)}><span><BellRing size={18} /><span><strong>{tx('Recordatorios')}</strong><small>{event.reminders.length === 0 ? tx('Sin avisos') : tx(event.reminders.length === 1 ? '{{count}} aviso configurado' : '{{count}} avisos configurados', { count: event.reminders.length })}</small></span></span><ChevronRight size={18} /></button>
         <div className="calendar-color-field"><span>{tx('Color')}</span><div>{(['blue', 'mint', 'coral', 'sun'] as CalendarEventColor[]).map((color) => <button key={color} type="button" className={`calendar-color event-${color} ${event.color === color ? 'is-selected' : ''}`} onClick={() => onUpdate(event.id, { color })} aria-label={tx('Usar color {{color}}', { color })} />)}</div></div>
       </div>
-      <footer className="alarm-editor-footer"><button type="button" className="text-action danger alarm-delete" onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button><button type="button" className="alarm-done" onClick={onClose}>{tx('Hecho')}</button></footer>
+      {conflict ? <p role="alert">{tx('El evento ha cambiado o ya no está disponible. Vuelve a abrirlo para editarlo.')}</p> : null}
+      {invalidDuration ? <p role="status">{tx('El fin del evento debe ser posterior al inicio.')}</p> : null}
+      <footer className="alarm-editor-footer">{existing ? <button type="button" className="text-action danger alarm-delete" disabled={conflict} onClick={onDelete}><Trash2 size={16} />{tx('Eliminar')}</button> : <button type="button" className="text-action" onClick={onClose}>{tx('Cancelar')}</button>}<button type="button" className="alarm-done" disabled={conflict || !event.title.trim() || invalidDuration} onClick={onSave}>{tx('Guardar')}</button></footer>
     </section>
   </div>
 }
 
 function CalendarRemindersEditor({ event, onUpdate, onClose }: { event: CalendarEvent; onUpdate: (eventId: string, patch: CalendarEventPatch) => void; onClose: () => void }) {
-  const years = Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index)
+  const years = Array.from(new Set([...Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 1 + index), ...event.reminders.map((reminder) => Number(reminder.date.slice(0, 4)))])).sort((a, b) => a - b)
   const months = Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: new Intl.DateTimeFormat(activeLocale(), { month: 'long' }).format(new Date(2026, index, 1)) }))
   const sortedReminders = [...event.reminders].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
 
@@ -2764,7 +2761,7 @@ function ClockPage({
         <div className="clock-management">
           <section className="alarm-panel" aria-labelledby="alarms-title">
             <div className="alarm-panel-heading"><div><p className="eyebrow">{tx('Programación semanal')}</p><h1 id="alarms-title">{tx('Alarmas')}</h1></div><button type="button" className="text-action is-active" onClick={createAndEditAlarm}><Plus size={16} />{tx('Nueva alarma')}</button></div>
-            {alarms.length > 0 ? <div className="alarm-list">{[...alarms].sort((a, b) => a.time.localeCompare(b.time)).map((alarm) => <div key={alarm.id} className={`alarm-row ${alarm.enabled ? '' : 'is-disabled'}`}><button type="button" className="alarm-summary" onClick={() => setEditingAlarmId(alarm.id)} aria-label={tx('Configurar {{name}}', { name: alarm.label })}><strong>{alarm.time}</strong><span><b>{alarm.label || tx('Alarma')}</b><small>{formatAlarmWeekdays(alarm.weekdays)} · {alarm.soundName}</small></span><ChevronRight size={17} /></button><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-label={tx('Activar {{name}}', { name: alarm.label })} aria-checked={alarm.enabled} onClick={() => onUpdateAlarm(alarm.id, { enabled: !alarm.enabled })}><span /></button></div>)}</div> : <div className="alarm-empty"><AlarmClock size={22} /><span>{tx('No hay alarmas configuradas.')}</span></div>}
+            {alarms.length > 0 ? <div className="alarm-list">{[...alarms].sort((a, b) => a.time.localeCompare(b.time)).map((alarm) => <div key={alarm.id} className={`alarm-row ${alarm.enabled ? '' : 'is-disabled'}`}><button type="button" className="alarm-summary" onClick={() => setEditingAlarmId(alarm.id)} title={tx('Configurar {{name}}', { name: alarm.label || tx('Alarma') })}><strong>{alarm.time}</strong><span><b>{alarm.label || tx('Alarma')}</b><small>{formatAlarmWeekdays(alarm.weekdays)} · {alarm.soundName}</small></span><ChevronRight size={17} /></button><button type="button" className={`alarm-toggle ${alarm.enabled ? 'is-on' : ''}`} role="switch" aria-label={tx('Activar {{name}}', { name: alarm.label })} aria-checked={alarm.enabled} onClick={() => onUpdateAlarm(alarm.id, { enabled: !alarm.enabled })}><span /></button></div>)}</div> : <div className="alarm-empty"><AlarmClock size={22} /><span>{tx('No hay alarmas configuradas.')}</span></div>}
           </section>
           <section className="timer-panel" aria-labelledby="timers-title">
             <div className="utility-heading"><div className="utility-tabs" role="tablist"><button type="button" role="tab" aria-selected={utilityMode === 'timers'} className={utilityMode === 'timers' ? 'is-active' : ''} onClick={() => setUtilityMode('timers')}>{tx('Temporizadores')}</button><button type="button" role="tab" aria-selected={utilityMode === 'stopwatch'} className={utilityMode === 'stopwatch' ? 'is-active' : ''} onClick={() => setUtilityMode('stopwatch')}>{tx('Cronómetro')}</button></div>{utilityMode === 'timers' ? <button type="button" className="text-action is-active" onClick={createAndEditTimer}><Plus size={16} />{tx('Nuevo')}</button> : null}</div>

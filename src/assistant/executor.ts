@@ -26,6 +26,14 @@ export interface AssistantExecutionResult {
   noteCandidates?: { id: string; title: string }[]
 }
 
+/** Los días de alarma se guardan como en Android: 1 es domingo. Se leen de lunes a domingo. */
+function alarmDaysText(weekdays: number[], language?: SupportedLanguage) {
+  if (weekdays.length === 7) return translateFor(language)('todos los días')
+  const names: TranslationKey[] = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+  const ordered = [...weekdays].sort((a, b) => (a + 5) % 7 - (b + 5) % 7)
+  return new Intl.ListFormat(activeLocale(language), { style: 'long', type: 'conjunction' }).format(ordered.map((day) => translateFor(language)(names[day - 1]).toLocaleLowerCase(activeLocale(language))))
+}
+
 const unchanged = (state: DashboardState, response: string, openPage?: DashboardPageId): AssistantExecutionResult => ({ state, response, openPage })
 
 const formatDateTime = (value: string, language?: SupportedLanguage) => new Intl.DateTimeFormat(activeLocale(language), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
@@ -39,7 +47,7 @@ function calendarCaveat(state: DashboardState, language?: SupportedLanguage) {
     (hasExternal ? ` ${tx('Los calendarios externos pueden estar desactualizados y sus cambios o cancelaciones individuales de series podrían no reflejarse. Compruébalos en el calendario de origen.')}` : '')
 }
 
-function formatTimerDuration(totalSeconds: number, language?: SupportedLanguage) {
+export function formatTimerDuration(totalSeconds: number, language?: SupportedLanguage) {
   const tx = translateFor(language)
   const hours = Math.floor(totalSeconds / 3_600)
   const minutes = Math.floor((totalSeconds % 3_600) / 60)
@@ -89,9 +97,9 @@ export function executeAssistantCommand(
       const weather = homeWeatherForecast
         ? tx('{{temperature}}°, {{description}} en {{location}}', { temperature: Math.round(homeWeatherForecast.current.temperature), description: weatherDescription(homeWeatherForecast.current.weatherCode, language).toLowerCase(), location: homeWeatherLocation?.name ?? 'Casa' })
         : tx('sin previsión disponible')
-      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : tx('ningún elemento en la agenda')
+      const eventSummary = events.length ? tx(events.length === 1 ? '{{count}} elemento en la agenda' : '{{count}} elementos en la agenda', { count: events.length }) : ''
       const alarmSummary = tx(alarms === 1 ? '{{count}} alarma activa' : '{{count}} alarmas activas', { count: alarms })
-      return unchanged(state, tx('Hoy tienes {{events}}, {{alarms}} y {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }) + calendarCaveat(state, language))
+      return unchanged(state, tx(events.length ? 'Hoy tienes {{events}} y {{alarms}}. Tiempo: {{weather}}.' : 'Hoy no tienes nada en la agenda y hay {{alarms}}. Tiempo: {{weather}}.', { events: eventSummary, alarms: alarmSummary, weather }) + calendarCaveat(state, language))
     }
     case 'get_weather': {
       if (!homeWeatherLocation || !homeWeatherForecast) return unchanged(state, tx('No hay una previsión de Casa disponible. Añade o actualiza una ubicación en Tiempo.'), 'weather')
@@ -115,7 +123,9 @@ export function executeAssistantCommand(
         const partial = days.length < 7 ? ` ${tx('Solo tengo previsión para {{count}} de los 7 días; los demás no están disponibles.', { count: days.length })}` : ''
         return unchanged(state, tx('Previsión de la semana que viene en {{location}}:', { location: homeWeatherLocation.name }) + `\n${details}` + partial, 'weather')
       }
-      const forecast = command.args.period === 'tomorrow' ? homeWeatherForecast.daily[1] : homeWeatherForecast.daily[0]
+      // Una previsión descargada ayer todavía empieza por ayer: se busca por fecha.
+      const requestedDate = addDaysToDateKey(toLocalDateKey(now), command.args.period === 'tomorrow' ? 1 : 0)
+      const forecast = homeWeatherForecast.daily.find((day) => day.date === requestedDate) ?? homeWeatherForecast.daily[command.args.period === 'tomorrow' ? 1 : 0]
       if (!forecast) return unchanged(state, tx('La previsión solicitada todavía no está disponible.'), 'weather')
       if (command.args.period === 'now') {
         return unchanged(state, tx('Ahora hay {{temperature}}° y {{description}} en {{location}}.', { temperature: Math.round(homeWeatherForecast.current.temperature), description: weatherDescription(homeWeatherForecast.current.weatherCode, language).toLowerCase(), location: homeWeatherLocation.name }), 'weather')
@@ -127,11 +137,19 @@ export function executeAssistantCommand(
       const from = command.args.from.slice(0, 10)
       const to = command.args.to.slice(0, 10)
       const occurrences = new Map<string, typeof state.calendarEvents[number]>()
+      const everyPendingTask = command.args.taskStatus === 'pending'
+      const listedSeries = new Set<string>()
       for (let date = from; date <= to; date = addDaysToDateKey(date, 1)) {
         for (const event of state.calendarEvents) {
           if (event.syncStatus === 'pending-delete' || (command.args.type && event.type !== command.args.type) || (command.args.taskStatus === 'completed' ? !event.completed : event.completed)) continue
           const occurrence = calendarOccurrenceForDate(event, date)
-          if (occurrence) occurrences.set(`${event.id}:${occurrence.startDate}`, eventForOccurrence(event, occurrence))
+          if (!occurrence) continue
+          if (everyPendingTask && event.recurrence !== 'none') {
+            // De una tarea repetida basta con la próxima vez.
+            if (date < toLocalDateKey(now) || listedSeries.has(event.id)) continue
+            listedSeries.add(event.id)
+          }
+          occurrences.set(`${event.id}:${occurrence.startDate}`, eventForOccurrence(event, occurrence))
         }
       }
       const events = [...occurrences.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? '' : a.startTime).localeCompare(b.allDay ? '' : b.startTime) || a.title.localeCompare(b.title))
@@ -227,11 +245,10 @@ export function executeAssistantCommand(
     case 'get_clock_status': {
       const sections: string[] = []
       if (command.args.include !== 'timers') {
-        const days: TranslationKey[] = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
         const alarms = [...state.alarms].sort((a, b) => a.time.localeCompare(b.time))
         if (!alarms.length) sections.push(tx('No tienes alarmas configuradas.'))
         else for (const alarm of alarms) {
-          const repetition = alarm.weekdays.length === 7 ? tx('todos los días') : new Intl.ListFormat(activeLocale(language), { style: 'long', type: 'conjunction' }).format(alarm.weekdays.map((day) => tx(days[day - 1]).toLocaleLowerCase(activeLocale(language))))
+          const repetition = alarmDaysText(alarm.weekdays, language)
           sections.push(tx(alarm.enabled ? 'Alarma «{{name}}» a las {{time}}, {{days}}; está activada.' : 'Alarma «{{name}}» a las {{time}}, {{days}}; está desactivada.', { name: alarm.label, time: alarm.time, days: repetition }))
         }
       }
@@ -341,7 +358,7 @@ export function executeAssistantCommand(
         soundUri: null,
         createdAt: now.toISOString(),
       }
-      return { state: { ...state, alarms: [...state.alarms, alarm] }, response: tx('Alarma diaria creada a las {{time}}.', { time: alarm.time }), openPage: 'clock' }
+      return { state: { ...state, alarms: [...state.alarms, alarm] }, response: alarm.weekdays.length === 7 ? tx('Alarma diaria creada a las {{time}}.', { time: alarm.time }) : tx('Alarma creada a las {{time}}: {{days}}.', { time: alarm.time, days: alarmDaysText(alarm.weekdays, language) }), openPage: 'clock' }
     }
     case 'start_timer': {
       const endsAt = new Date(now.getTime() + command.args.durationSeconds * 1_000).toISOString()
@@ -381,7 +398,7 @@ export function assistantCommandSummary(command: AssistantCommand, language?: Su
     case 'create_note':
       return { title: tx('Crear nota'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Contenido: {{value}}', { value: command.args.content }), command.args.reminderAt ? tx('Aviso: {{value}}', { value: formatDateTime(command.args.reminderAt, language) }) : tx('Sin aviso')] }
     case 'create_alarm':
-      return { title: tx('Crear alarma diaria'), details: [tx('Hora: {{value}}', { value: formatDateTime(command.args.at, language).split(', ').at(-1) ?? command.args.at }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
+      return { title: tx(command.args.repeatDays.length === 7 ? 'Crear alarma diaria' : 'Crear alarma'), details: [...(command.args.repeatDays.length === 7 ? [] : [tx('Días: {{value}}', { value: alarmDaysText(command.args.repeatDays, language) })]), tx('Hora: {{value}}', { value: formatDateTime(command.args.at, language).split(', ').at(-1) ?? command.args.at }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
     case 'start_timer':
       return { title: tx('Iniciar temporizador'), details: [tx('Duración: {{value}}', { value: formatTimerDuration(command.args.durationSeconds, language) }), tx('Etiqueta: {{value}}', { value: command.args.label })] }
     default:

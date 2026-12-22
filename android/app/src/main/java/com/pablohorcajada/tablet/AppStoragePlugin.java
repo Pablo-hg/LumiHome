@@ -47,7 +47,22 @@ public class AppStoragePlugin extends Plugin {
         }
 
         try {
-            long updatedAt = database.writeStorage(key, value);
+            Long updatedAt;
+            if (call.getData().has("expectedUpdatedAt")) {
+                Long expected = call.getData().isNull("expectedUpdatedAt") ? null : call.getData().getLong("expectedUpdatedAt");
+                updatedAt = database.writeStorageIfUnchanged(key, value, expected);
+                if (updatedAt == null) {
+                    PabloTabletDatabase.StorageRecord current = database.readStorage(key);
+                    JSObject conflict = new JSObject();
+                    conflict.put("conflict", true);
+                    conflict.put("value", current.value == null ? JSObject.NULL : current.value);
+                    conflict.put("updatedAt", current.updatedAt == null ? JSObject.NULL : current.updatedAt);
+                    call.resolve(conflict);
+                    return;
+                }
+            } else {
+                updatedAt = database.writeStorage(key, value);
+            }
             MobileAdminManager.get(getContext()).broadcastStateChanged(updatedAt);
             JSObject result = new JSObject();
             result.put("updatedAt", updatedAt);

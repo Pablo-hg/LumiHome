@@ -42,6 +42,7 @@ describe('edición durante la recuperación del almacenamiento Android', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear una nota' }))
     fireEvent.click(screen.getByRole('button', { name: /^Texto/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Título de la nota' }), { target: { value: 'Nota nueva' } })
+    await act(async () => {})
     const lastWrite = storage.write.mock.calls.at(-1)!
     const saved = loadDashboardState(lastWrite[1])
     expect(saved.notes.map((note) => note.title)).toEqual(expect.arrayContaining(['Nota anterior', 'Nota nueva']))
@@ -55,7 +56,7 @@ describe('edición durante la recuperación del almacenamiento Android', () => {
     expect(storage.write).not.toHaveBeenCalled()
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
     expect(screen.getByRole('button', { name: 'Ir a Notas' })).toBeInTheDocument()
-    expect(storage.write).toHaveBeenCalledWith('dashboard-state', expect.any(String))
+    expect(storage.write).toHaveBeenCalledWith('dashboard-state', expect.any(String), { expectedUpdatedAt: null })
   })
 
   it('conserva las notas y la configuración nativa tras editar y volver a arrancar', async () => {

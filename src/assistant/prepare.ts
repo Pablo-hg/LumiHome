@@ -2,6 +2,7 @@ import type { DashboardState } from '../dashboardState'
 import { toLocalDateKey } from '../calendarRecurrence'
 import { txFor } from '../i18n'
 import type { AssistantCommand } from './contracts'
+import { taskReminderTime } from './taskReminder'
 
 export function prepareAssistantCommand(state: DashboardState, command: AssistantCommand, now = new Date()): AssistantCommand {
   const normalizeTitle = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ')
@@ -10,6 +11,17 @@ export function prepareAssistantCommand(state: DashboardState, command: Assistan
     if (matches.length !== 1) throw new Error(txFor(state.preferences.assistantLanguage, matches.length ? 'Hay varias notas activas con ese título. Cámbiales el nombre en Notas antes de continuar.' : 'No he encontrado una nota activa con ese título.'))
     const note = matches[0]
     return { type: 'rename_local_note', args: { id: note.id, expected: JSON.stringify(note), title: note.title, newTitle: command.args.newTitle } }
+  }
+  if (command.type === 'create_task_reminder') {
+    // La antelación habitual puede haber pasado ya: se acorta antes de pedir la confirmación.
+    const isFuture = (minutes: number) => {
+      const reminder = taskReminderTime(command.args.date, command.args.time, minutes)
+      return new Date(`${reminder.date}T${reminder.time}:00`).getTime() > now.getTime()
+    }
+    const requested = command.args.reminderMinutesBefore ?? 60
+    const lead = isFuture(requested) ? requested : [30, 15, 10, 5, 1].find((minutes) => minutes < requested && isFuture(minutes))
+    if (lead === undefined) throw new Error(txFor(state.preferences.assistantLanguage, 'La hora del aviso ya ha pasado. Elige una hora posterior.'))
+    return lead === requested ? command : { ...command, args: { ...command.args, reminderMinutesBefore: lead } }
   }
   if (command.type !== 'request_task_change' && command.type !== 'request_event_change') return command
   const eventChange = command.type === 'request_event_change'

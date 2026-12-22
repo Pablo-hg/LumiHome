@@ -7,6 +7,7 @@ export interface MobileCalendarEventTimingInput {
   startTime?: string
   endTime?: string
   allDay?: boolean
+  timeZone?: string
 }
 
 export interface MobileCalendarEventTiming {

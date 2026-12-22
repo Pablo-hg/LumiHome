@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import { DASHBOARD_STORAGE_KEY, readAppStorageRecord, usesNativeAppStorage, writeAppStorage } from '../appStorage'
+import { mergeDashboardState, sameData } from '../dashboardMerge'
 import { loadDashboardState, saveDashboardState, type DashboardState } from '../dashboardState'
 
 interface DashboardPersistenceOptions {
@@ -9,67 +11,103 @@ interface DashboardPersistenceOptions {
 }
 
 export function useDashboardPersistence({ state, stateRef, setState }: DashboardPersistenceOptions) {
-  const persistenceReady = useRef(!usesNativeAppStorage())
   const [ready, setReady] = useState(!usesNativeAppStorage())
-  const lastStoredUpdatedAt = useRef<number | null>(null)
-  const applyingRemoteState = useRef(false)
+  const persistenceReady = useRef(!usesNativeAppStorage())
+  // Last state known to be in native storage, with its revision. Phones write to the same record.
+  const syncedState = useRef<DashboardState | null>(null)
+  const syncedRevision = useRef<number | null>(null)
+  const unsaved = useRef(false)
+  const synchronize = useRef<() => void>(() => {})
 
   useEffect(() => {
     if (!usesNativeAppStorage()) return
     let cancelled = false
-    let reading = false
-    const refreshStorage = async () => {
-      if (reading) return
-      reading = true
-      try {
-        const stored = await readAppStorageRecord(DASHBOARD_STORAGE_KEY)
+    let busy = false
+
+    const start = async () => {
+      const stored = await readAppStorageRecord(DASHBOARD_STORAGE_KEY)
+      if (cancelled) return
+      let nextState = stored.value ? loadDashboardState(stored.value) : stateRef.current
+      let revision = stored.updatedAt
+      if (!stored.value) {
+        const result = await writeAppStorage(DASHBOARD_STORAGE_KEY, JSON.stringify(nextState), { expectedUpdatedAt: stored.updatedAt })
         if (cancelled) return
-        if (!persistenceReady.current) {
-          const nextState = stored.value ? loadDashboardState(stored.value) : stateRef.current
-          const updatedAt = stored.value
-            ? stored.updatedAt
-            : (await writeAppStorage(DASHBOARD_STORAGE_KEY, JSON.stringify(nextState))).updatedAt
-          if (cancelled) return
-          lastStoredUpdatedAt.current = updatedAt
-          applyingRemoteState.current = Boolean(stored.value)
-          persistenceReady.current = true
-          stateRef.current = nextState
-          setState(nextState)
-          setReady(true)
-          return
+        if (result.conflict && result.value) nextState = loadDashboardState(result.value)
+        revision = result.updatedAt
+      }
+      syncedState.current = nextState
+      syncedRevision.current = revision
+      persistenceReady.current = true
+      stateRef.current = nextState
+      setState(nextState)
+      setReady(true)
+    }
+
+    const applyRemote = (value: string, revision: number | null) => {
+      const base = syncedState.current ?? stateRef.current
+      const remote = loadDashboardState(value)
+      // Flushed synchronously so no edit can be saved with the new revision before being merged.
+      flushSync(() => setState((current) => mergeDashboardState(base, current, remote)))
+      syncedState.current = remote
+      syncedRevision.current = revision
+      unsaved.current = !sameData(stateRef.current, remote)
+    }
+
+    const save = async () => {
+      const snapshot = stateRef.current
+      unsaved.current = false
+      try {
+        const result = await writeAppStorage(DASHBOARD_STORAGE_KEY, JSON.stringify(snapshot), { expectedUpdatedAt: syncedRevision.current })
+        if (!result.conflict) {
+          syncedState.current = snapshot
+          syncedRevision.current = result.updatedAt
+        } else if (!cancelled) {
+          if (result.value) applyRemote(result.value, result.updatedAt)
+          else {
+            syncedRevision.current = result.updatedAt
+            unsaved.current = true
+          }
         }
-        if (!stored.value || stored.updatedAt === null || stored.updatedAt === lastStoredUpdatedAt.current) return
-        lastStoredUpdatedAt.current = stored.updatedAt
-        if (JSON.stringify(stateRef.current) === stored.value) return
-        const nextState = loadDashboardState(stored.value)
-        applyingRemoteState.current = true
-        stateRef.current = nextState
-        setState(nextState)
+      } catch (error) {
+        unsaved.current = true
+        throw error
+      }
+    }
+
+    const run = async (poll: boolean) => {
+      if (busy) return
+      busy = true
+      try {
+        if (!persistenceReady.current) await start()
+        else if (poll && !unsaved.current) {
+          const stored = await readAppStorageRecord(DASHBOARD_STORAGE_KEY)
+          if (!cancelled && stored.value && stored.updatedAt !== null && stored.updatedAt !== syncedRevision.current) applyRemote(stored.value, stored.updatedAt)
+        }
+        while (persistenceReady.current && unsaved.current) await save()
       } catch (error) {
         console.warn('No se pudo recuperar o sincronizar el almacenamiento privado de Pablo Tablet.', error)
       } finally {
-        reading = false
+        busy = false
       }
     }
-    void refreshStorage()
-    const interval = window.setInterval(() => void refreshStorage(), 1_000)
+
+    synchronize.current = () => void run(false)
+    void run(true)
+    // Also retries a failed save.
+    const interval = window.setInterval(() => void run(true), 1_000)
     return () => { cancelled = true; window.clearInterval(interval) }
   }, [setState, stateRef])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     stateRef.current = state
     if (!persistenceReady.current) return
-    if (applyingRemoteState.current) {
-      applyingRemoteState.current = false
+    if (!usesNativeAppStorage()) {
+      saveDashboardState(state)
       return
     }
-    if (usesNativeAppStorage()) {
-      void writeAppStorage(DASHBOARD_STORAGE_KEY, JSON.stringify(state))
-        .then(({ updatedAt }) => { lastStoredUpdatedAt.current = updatedAt })
-        .catch((error) => console.warn('No se pudieron guardar los datos privados de Pablo Tablet.', error))
-    } else {
-      saveDashboardState(state)
-    }
+    if (state === syncedState.current) return
+    unsaved.current = true
+    synchronize.current()
   }, [state, stateRef])
 
   return ready

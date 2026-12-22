@@ -136,9 +136,17 @@ export async function getAssistantVoices(selectedLanguage?: SupportedLanguage) {
 }
 
 let speechGeneration = 0
+// The Android plugin never settles speak() after stop(), so interruptions must release the caller here.
+let releaseSpeech: (() => void) | null = null
+
+function interruptSpeech() {
+  releaseSpeech?.()
+  releaseSpeech = null
+}
 
 export async function speakAssistantText(text: string, voiceId = '', language?: SupportedLanguage) {
   const generation = ++speechGeneration
+  interruptSpeech()
   await TextToSpeech.stop()
   let voice: number | undefined
   if (voiceId) {
@@ -149,10 +157,15 @@ export async function speakAssistantText(text: string, voiceId = '', language?: 
     } catch { /* The system default remains available if voice enumeration fails. */ }
   }
   if (generation !== speechGeneration) return
-  await TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(voice === undefined ? {} : { voice }) })
+  const interrupted = new Promise<void>((resolve) => { releaseSpeech = resolve })
+  await Promise.race([
+    TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(voice === undefined ? {} : { voice }) }),
+    interrupted,
+  ])
 }
 
 export async function stopAssistantSpeech() {
   speechGeneration += 1
+  interruptSpeech()
   await TextToSpeech.stop()
 }

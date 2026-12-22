@@ -84,7 +84,7 @@ async function measure(page, label) {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.textContent.trim()) continue
       const el = node.parentElement
-      if (!el || el.closest('script,style,svg,.gallery-thumbnail,.gallery-viewer,:disabled,[aria-disabled="true"],.is-disabled')) continue
+      if (!el || el.closest('script,style,svg,.sr-only,.gallery-thumbnail,.gallery-viewer,:disabled,[aria-disabled="true"],.is-disabled')) continue
       const style = getComputedStyle(el), range = document.createRange()
       range.selectNodeContents(node)
       const bounds = range.getBoundingClientRect()
@@ -166,7 +166,13 @@ async function capture(page, label) {
 
 try {
   for (const language of languages) {
-    const sizes = process.env.PABLO_VISUAL_LARGE === '1' ? [{ name: 'large-landscape', width: 1920, height: 1200 }, { name: 'large-portrait', width: 1200, height: 1920 }] : compact ? [{ name: 'compact-landscape', width: 1024, height: 640 }, { name: 'compact-portrait', width: 600, height: 960 }] : [{ name: 'landscape', width: 1280, height: 800 }, { name: 'portrait', width: 800, height: 1280 }]
+    const sizes = process.env.PABLO_VISUAL_T65 === '1'
+      ? [{ name: 'landscape', width: 1097, height: 685 }, { name: 'portrait', width: 685, height: 1097 }]
+      : process.env.PABLO_VISUAL_LARGE === '1'
+        ? [{ name: 'large-landscape', width: 1920, height: 1200 }, { name: 'large-portrait', width: 1200, height: 1920 }]
+        : compact
+          ? [{ name: 'compact-landscape', width: 1024, height: 640 }, { name: 'compact-portrait', width: 600, height: 960 }]
+          : [{ name: 'landscape', width: 1280, height: 800 }, { name: 'portrait', width: 800, height: 1280 }]
     for (const size of sizes) {
       const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1, hasTouch: process.env.PABLO_VISUAL_CALENDAR_FEEDBACK === '1', locale: language === 'es' ? 'es-ES' : 'en-GB', timezoneId: 'Europe/Madrid' })
       const state = fixture(language)

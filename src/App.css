@@ -438,7 +438,6 @@
 .dashboard-empty-state > span {
   color: #cad6eb;
   font-size: clamp(1rem, 1.8vw, 1.3rem);
-  text-transform: capitalize;
 }
 .dashboard-empty-state small {
   color: #9eacc5;
@@ -492,7 +491,6 @@
   font-size: clamp(1rem, 1.5vw, 1.25rem);
   font-weight: 500;
   margin: 20px 0 0;
-  text-transform: capitalize;
 }
 .morning-line {
   align-items: center;
@@ -1474,7 +1472,6 @@
   color: #cbd6ec;
   font-size: clamp(1.15rem, 2vw, 1.65rem);
   margin: 0;
-  text-transform: capitalize;
 }
 .clock-page .focus-clock {
   flex: 0 1 auto;
@@ -2692,7 +2689,6 @@
 .clock-details > strong {
   color: #b5c4df;
   font-size: 0.68rem;
-  text-transform: capitalize;
 }
 .clock-day-progress {
   background: rgba(255, 255, 255, 0.09);
@@ -3597,7 +3593,6 @@
 .calendar-upcoming-panel h2 {
   font-size: clamp(1.15rem, 2vw, 1.45rem);
   margin: 0;
-  text-transform: capitalize;
 }
 .calendar-toolbar > div:last-child {
   display: flex;
@@ -4120,7 +4115,6 @@
   margin: 1px 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-transform: capitalize;
   white-space: nowrap;
 }
 .calendar-three-day-actions {
@@ -4478,7 +4472,6 @@
   gap: 8px;
   letter-spacing: 0.07em;
   margin: 5px 2px 1px;
-  text-transform: capitalize;
 }
 .calendar-upcoming-month::before,
 .calendar-upcoming-month::after {
@@ -6869,7 +6862,8 @@
   background: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.08) 42%,
-    rgba(0, 0, 0, 0.72) 100%
+    rgba(0, 0, 0, 0.65) 76%,
+    rgba(0, 0, 0, 0.78) 100%
   );
   inset: 0;
   position: absolute;
@@ -6891,7 +6885,6 @@
 .gallery-screensaver-clock span {
   font-size: clamp(1rem, 2vw, 1.45rem);
   margin-top: 12px;
-  text-transform: capitalize;
 }
 .gallery-screensaver-clock small {
   color: rgba(255, 255, 255, 0.72);
@@ -6900,8 +6893,10 @@
 }
 .gallery-screensaver.is-empty {
   align-items: center;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  gap: clamp(20px, 4vw, 48px);
+  grid-template-columns: minmax(0, 1fr) min(31vw, 410px);
+  padding: clamp(24px, 5vw, 70px);
 }
 .gallery-screensaver.is-empty .gallery-screensaver-shade {
   background: radial-gradient(
@@ -6919,7 +6914,7 @@
   text-align: center;
 }
 .gallery-screensaver.is-empty .gallery-screensaver-clock time {
-  font-size: clamp(7rem, 18vw, 14rem);
+  font-size: clamp(4rem, 15vw, 14rem);
 }
 .gallery-screensaver.is-empty .gallery-screensaver-clock span {
   color: #b6c1d3;
@@ -7006,8 +7001,20 @@
 .gallery-screensaver-agenda p {
   padding: 12px 3px 5px;
 }
+.gallery-screensaver.is-empty .gallery-screensaver-agenda {
+  align-self: start;
+  position: relative;
+  inset: auto;
+  width: 100%;
+}
 
 @media (orientation: portrait) {
+  .gallery-screensaver.is-empty {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .gallery-screensaver.is-empty .gallery-screensaver-agenda { grid-row: 1; }
+  .gallery-screensaver.is-empty .gallery-screensaver-clock { grid-row: 2; }
   .gallery-screensaver-agenda {
     left: 32px;
     max-width: none;
@@ -7840,7 +7847,7 @@
   background: var(--ui-action);
   border: 1px solid var(--ui-border);
   border-radius: 50%;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(12px + var(--assistant-nav-offset, 0px) + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--ui-shadow);
   color: var(--ui-action-text, #fff);
   cursor: pointer;
@@ -7886,13 +7893,13 @@
     var(--ui-canvas);
   border: 1px solid var(--ui-border);
   border-radius: 24px;
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(76px + var(--assistant-nav-offset, 0px) + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--ui-shadow);
   box-sizing: border-box;
   height: min(
     600px,
     calc(
-      100svh - 100px - env(safe-area-inset-top, 0px) -
+      100svh - 100px - var(--assistant-nav-offset, 0px) - env(safe-area-inset-top, 0px) -
         env(safe-area-inset-bottom, 0px)
     )
   );
@@ -9662,3 +9669,24 @@
 .calendar-upcoming-category .calendar-upcoming-list { margin-top: 6px; }
 .calendar-widget-agenda > section + section { border-top: 1px solid var(--ui-border, rgba(255,255,255,.1)); padding-top: 8px; }
 .calendar-widget-body:not(:has(.calendar-widget-agenda)) { grid-template-columns: minmax(0, 1fr); }
+
+/* Dates start with a capital, but Spanish keeps «de» and the month in lower case. */
+.dashboard-empty-state > span::first-letter,
+.date::first-letter,
+.focus-clock p::first-letter,
+.clock-details > strong::first-letter,
+.calendar-toolbar h1::first-letter,
+.calendar-day-panel h2::first-letter,
+.calendar-upcoming-panel h2::first-letter,
+.calendar-three-day-title h1::first-letter,
+.calendar-upcoming-month span::first-letter,
+.gallery-screensaver-clock span::first-letter {
+  text-transform: uppercase;
+}
+
+/* Keeps the page title clear of the Android status bar when it is visible. */
+@media (max-height: 760px) and (orientation: landscape) {
+  .tablet-shell:not(.page-nav-position-top) .tablet-content {
+    padding-top: max(18px, calc(env(safe-area-inset-top, 0px) + 8px));
+  }
+}

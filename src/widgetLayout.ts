@@ -110,10 +110,13 @@ export function readWidgets(value: unknown): DashboardWidget[] {
     })
   }
 
-  return DEFAULT_WIDGETS.map((fallback) => fromStorage.get(fallback.id) ?? {
+  let widgets = DEFAULT_WIDGETS.map((fallback) => fromStorage.get(fallback.id) ?? {
     ...fallback,
     layouts: { landscape: { ...fallback.layouts.landscape }, portrait: { ...fallback.layouts.portrait } },
   })
+  const preferred = [...fromStorage.values()].find(widget => widget.visible && widget.id !== 'assistant')?.id
+  for (const orientation of ['landscape', 'portrait'] as const) widgets = fitWidgetsToGrid(widgets, orientation, preferred)
+  return widgets
 }
 
 function overlaps(a: WidgetPosition, b: WidgetPosition) {
@@ -183,14 +186,25 @@ export function resizeWidgets(widgets: DashboardWidget[], orientation: Dashboard
   return arrangeWidgets(widgets, orientation, preferredId, preferredPosition)
 }
 
-function findFirstSpace(candidate: WidgetPosition, occupied: WidgetPosition[], orientation: DashboardOrientation) {
-  for (let y = 0; y < 100; y += 1) {
-    for (let x = 0; x <= DASHBOARD_COLUMNS[orientation] - candidate.width; x += 1) {
-      const position = { ...candidate, x, y }
-      if (!occupied.some((placed) => overlaps(position, placed))) return position
-    }
-  }
-  return { ...candidate, x: 0, y: occupied.reduce((bottom, item) => Math.max(bottom, item.y + item.height), 0) }
+/** Recover a layout after an older record or the mobile editor enables widgets. */
+export function fitWidgetsToGrid(widgets: DashboardWidget[], orientation: DashboardOrientation, preferredId?: DashboardWidgetId): DashboardWidget[] {
+  const visible = widgets.filter(widget => widget.visible && widget.id !== 'assistant')
+  const layouts = visible.map(widget => normalisePosition(widget.id, widget.layouts[orientation], orientation))
+  const hasCollision = layouts.some((layout, index) => layouts.slice(0, index).some(other => overlaps(layout, other)))
+  if (!hasCollision) return widgets
+
+  const preferred = visible.find(widget => widget.id === preferredId) ?? visible[0]
+  const arranged = arrangeWidgets(widgets, orientation, preferred.id, preferred.layouts[orientation])
+  if (arranged) return arranged
+
+  // The chosen sizes cannot fit together. Use the same safe layout as when
+  // reactivating a widget from Settings, preserving each widget's visibility.
+  return widgets.map(widget => {
+    if (!widget.visible || widget.id === 'assistant') return widget
+    const fallback = DEFAULT_WIDGETS.find(candidate => candidate.id === widget.id)!.layouts[orientation]
+    const layout = orientation === 'portrait' && widget.id === 'agenda' ? { ...fallback, height: 2 } : { ...fallback }
+    return { ...widget, layouts: { ...widget.layouts, [orientation]: layout } }
+  })
 }
 
 /**
@@ -198,14 +212,8 @@ function findFirstSpace(candidate: WidgetPosition, occupied: WidgetPosition[], o
  * any order; the tablet never renders overlapping or out-of-bounds cards.
  */
 export function placeWidgets(widgets: DashboardWidget[], orientation: DashboardOrientation): PlacedWidget[] {
-  const occupied: WidgetPosition[] = []
-  return widgets
+  return fitWidgetsToGrid(widgets, orientation)
     .filter((widget) => widget.visible && widget.id !== 'assistant')
-    .map((widget) => ({ widget, requested: normalisePosition(widget.id, widget.layouts[orientation], orientation) }))
-    .sort((a, b) => a.requested.y - b.requested.y || a.requested.x - b.requested.x || a.widget.id.localeCompare(b.widget.id))
-    .map(({ widget, requested }) => {
-      const layout = occupied.some((placed) => overlaps(requested, placed)) ? findFirstSpace(requested, occupied, orientation) : requested
-      occupied.push(layout)
-      return { ...widget, layout }
-    })
+    .map((widget) => ({ ...widget, layout: normalisePosition(widget.id, widget.layouts[orientation], orientation) }))
+    .sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x || a.id.localeCompare(b.id))
 }

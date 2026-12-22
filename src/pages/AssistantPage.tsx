@@ -1,10 +1,11 @@
 import { reminderLeadTimeMinutes } from '../assistant/taskReminder'
+import { isSpokenCancellation, isSpokenConfirmation, isSpokenEdit } from '../assistant/spokenText'
 import { useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import type { TOptions } from 'i18next'
 import { Bot, Check, Edit3, Mic, MicOff, MessageSquarePlus, Send, Volume2, X } from 'lucide-react'
 import { AssistantTimeRequired, type AssistantTimeContext, validateAssistantCommand, type AssistantCommand, type ValidatedAssistantPlan } from '../assistant/contracts'
 import { addDaysToDateKey, dateKeyToDayNumber } from '../calendarRecurrence'
-import { assistantCommandSummary, type AssistantExecutionResult } from '../assistant/executor'
+import { assistantCommandSummary, formatTimerDuration, type AssistantExecutionResult } from '../assistant/executor'
 import { assistantDateText, assistantSpokenDateText } from '../assistant/dateText'
 import { LocalAssistantProvider } from '../assistant/localProvider'
 import { executeAssistantPlan, planAssistantRequest } from '../assistant/prototype'
@@ -126,14 +127,26 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const addAssistantResponse = async (result: AssistantExecutionResult, voiceRequest = false) => {
     setMessages((current) => [...current, newMessage('assistant', result.response, result.openPage)])
     if (voiceRequest) onVoiceResponseReady?.()
-    if (readAloud || voiceRequest) await speakResponse(result.spokenResponse ?? result.response)
+    const speech = result.spokenResponse ?? result.response
+    if (voiceRequest) await speakResponse(speech)
+    // Reading a written answer aloud must not block the next written request.
+    else if (readAloud) void speakResponse(speech)
   }
 
+  const silenceSpeech = () => {
+    if (!speaking) return
+    speechSequenceRef.current += 1
+    setSpeaking(false)
+    void stopAssistantSpeech().catch(() => undefined)
+  }
+
+  /** Returns false when another action interrupted the speech, so the caller must not start listening. */
   const speakResponse = async (text: string) => {
     const sequence = ++speechSequenceRef.current
     setSpeaking(true)
     try { await speakAssistantText(text, speechVoice, assistantLanguage) } catch { /* Voice output can be unavailable on the device. */ }
     finally { if (speechSequenceRef.current === sequence) setSpeaking(false) }
+    return speechSequenceRef.current === sequence
   }
 
   const spokenProposal = (command: AssistantCommand) => {
@@ -150,7 +163,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       const date = assistantDateText(command.args.date, now, command.args.timeZone, assistantLanguage)
       if (command.type === 'create_birthday') return tx('Voy a apuntar {{title}} para {{date}} y se repetirá cada año. ¿Te parece bien o lo modificamos?', { title: command.args.title, date })
       if (command.type === 'create_event') return tx('Voy a apuntar {{title}} para {{date}}, de {{start}} a {{end}}. ¿Te parece bien o lo modificamos?', { title: command.args.title, date, start: command.args.startTime, end: command.args.endTime })
-      if (command.type === 'create_task_reminder') return tx('Voy a apuntar {{title}} para {{date}} a las {{time}}. ¿Te parece bien o lo modificamos?', { title: command.args.title, date, time: command.args.time })
+      if (command.type === 'create_task_reminder') return tx('Voy a apuntar {{title}} para {{date}} a las {{time}} y te avisaré {{duration}} antes. ¿Te parece bien o lo modificamos?', { title: command.args.title, date, time: command.args.time, duration: formatTimerDuration((command.args.reminderMinutesBefore ?? 60) * 60, assistantLanguage) })
       return tx('Voy a apuntar {{title}} para {{date}}. ¿Te parece bien o lo modificamos?', { title: command.args.title, date })
     }
     const review = assistantCommandSummary(command, assistantLanguage, now)
@@ -160,12 +173,13 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const submit = async (text: string, voiceRequest = false) => {
     const trimmed = text.trim()
     if (!trimmed || processingRef.current || pendingRef.current) return
+    silenceSpeech()
     if (!enabled) {
       setMessages((current) => [...current, newMessage('assistant', tx('El Asistente está desactivado. Actívalo en Ajustes para utilizarlo.'))])
       if (voiceRequest) onVoiceResponseReady?.()
       return
     }
-    if (timeContextRef.current && /^(cancelar|cancela|cancel|no)$/i.test(trimmed)) {
+    if (timeContextRef.current && isSpokenCancellation(trimmed)) {
       timeContextRef.current = null
       timeSourceRef.current = ''
       setAwaitingTime(false)
@@ -173,7 +187,8 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       const message = tx('Acción cancelada. No se ha modificado ningún dato.')
       setMessages(current => [...current, newMessage('assistant', message)])
       if (voiceRequest) onVoiceResponseReady?.()
-      if (voiceRequest || readAloud) await speakResponse(message)
+      if (voiceRequest) await speakResponse(message)
+      else if (readAloud) void speakResponse(message)
       return
     }
     if (requestCount >= SESSION_LIMIT) {
@@ -245,8 +260,8 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         setProcessing(false)
         if (voiceRequest || readAloud) {
           if (voiceRequest) onVoiceResponseReady?.()
-          await speakResponse(spokenProposal(prepared.command))
-          if (voiceRequest && !controller.signal.aborted && pendingRef.current === proposal) await listenForPendingDecision(proposal)
+          const finished = await speakResponse(spokenProposal(prepared.command))
+          if (finished && voiceRequest && !controller.signal.aborted && pendingRef.current === proposal) await listenForPendingDecision(proposal)
         }
       } else {
         const result = await executeAssistantPlan(plan, { execute: onExecute }) as AssistantExecutionResult
@@ -274,11 +289,12 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         }
         const message = error instanceof Error ? error.message : tx('No se ha podido procesar la petición.')
         setMessages((current) => [...current, newMessage('assistant', message)])
-        if (voiceRequest || readAloud) {
-          if (voiceRequest) onVoiceResponseReady?.()
-          await speakResponse(message)
-        }
-        if (error instanceof AssistantTimeRequired && voiceRequest && !controller.signal.aborted) {
+        let finished = true
+        if (voiceRequest) {
+          onVoiceResponseReady?.()
+          finished = await speakResponse(message)
+        } else if (readAloud) void speakResponse(message)
+        if (finished && error instanceof AssistantTimeRequired && voiceRequest && !controller.signal.aborted) {
           processingRef.current = false
           setProcessing(false)
           await toggleListening()
@@ -319,6 +335,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
 
   const cancelPending = () => {
     abortRef.current?.abort()
+    silenceSpeech()
     pendingRef.current = null
     setPending(null)
     setMessages((current) => [...current, newMessage('assistant', tx('Acción cancelada. No se ha modificado ningún dato.'))])
@@ -328,6 +345,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     const proposal = pendingRef.current
     if (!proposal) return
     abortRef.current?.abort()
+    silenceSpeech()
     pendingRef.current = null
     setInput(proposal.sourceText)
     setPending(null)
@@ -350,24 +368,22 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         pendingRef.current = updated
         setPending(updated)
         setMessages(current => [...current, newMessage('assistant', tx('Aviso actualizado. Revisa la propuesta y confirma cuando esté correcta.'))])
-        await speakResponse(spokenProposal(command))
-        if (!controller.signal.aborted && pendingRef.current === updated) await listenForPendingDecision(updated)
+        const finished = await speakResponse(spokenProposal(command))
+        if (finished && !controller.signal.aborted && pendingRef.current === updated) await listenForPendingDecision(updated)
         return
       }
-      const normalized = answer.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, '').trim().replace(/\s+/g, ' ')
-      if (/^(si|si confirmo|confirmo|confirmar|confirma|me parece bien|esta bien|de acuerdo|confirm|yes|yes confirm|sounds good)$/.test(normalized)) {
+      if (isSpokenConfirmation(answer)) {
         await confirmPending(proposal, true)
-      } else if (/^(cancelo|cancelar|cancela|cancel|no|no gracias)$/.test(normalized)) {
+      } else if (isSpokenCancellation(answer)) {
         cancelPending()
         await speakResponse(tx('Acción cancelada. No se ha modificado ningún dato.'))
-      } else if (/^(edito|editar|edita|edit|modificar|modifico|modificamos|lo modificamos|quiero modificarlo|cambiar|cambialo)$/.test(normalized)) {
+      } else if (isSpokenEdit(answer)) {
         pendingRef.current = null
         setPending(null)
         setInput(proposal.sourceText)
         const prompt = tx('Dime la petición completa de nuevo.')
         setMessages((current) => [...current, newMessage('assistant', prompt)])
-        await speakResponse(prompt)
-        if (controller.signal.aborted) return
+        if (!await speakResponse(prompt) || controller.signal.aborted) return
         listeningControllerRef.current = controller
         setListening(true)
         const revised = await recognizeAssistantSpeech(controller.signal, assistantLanguage)
@@ -477,6 +493,8 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     setMessages([newMessage('assistant', tx('Hola, Pablo. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.'))])
   }
 
+  // Without voice, the floating window needs the written controls.
+  const written = !compact || !voiceEnabled
   const summary = pending ? assistantCommandSummary(pending.plan.command, assistantLanguage, now) : null
 
   return <div hidden={!visible} className={`assistant-page fullscreen-page page-enter ${pending ? 'has-pending' : ''}`}>
@@ -501,7 +519,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       {pending && summary ? <section ref={confirmationRef} className="assistant-confirmation" aria-label={tx('Acción pendiente de confirmación')}>
         <header><span><Check size={18} /></span><div><small>{tx('Revisa antes de ejecutar')}</small><h2>{summary.title}</h2></div></header>
         <ul>{summary.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
-        {!compact && pending.plan.command.type === 'create_task_reminder' ? <label className="settings-select-row">
+        {written && pending.plan.command.type === 'create_task_reminder' ? <label className="settings-select-row">
           <span>{tx('Antelación del aviso')}</span>
           <select aria-label={tx('Antelación del aviso')} value={pending.plan.command.args.reminderMinutesBefore ?? 60} onChange={event => {
             const current = pendingRef.current
@@ -520,7 +538,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
           </select>
         </label> : null}
         <p>{pending.plan.explanation}</p>
-        {!compact ? <div className="assistant-confirmation-actions">
+        {written ? <div className="assistant-confirmation-actions">
           <button type="button" className="assistant-confirm" onClick={() => void confirmPending()}><Check size={17} />{tx('Confirmar')}</button>
           <button type="button" onClick={editPending}><Edit3 size={17} />{tx('Editar petición')}</button>
           <button type="button" onClick={cancelPending}><X size={17} />{tx('Cancelar')}</button>
@@ -532,7 +550,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void submit(tx(suggestion))}>{tx(suggestion)}</button>)}
     </div> : null}
 
-    {!compact ? <form className="assistant-composer" data-swipe-block onSubmit={onSubmit}>
+    {written ? <form className="assistant-composer" data-swipe-block onSubmit={onSubmit}>
       <div>
         <textarea id={inputId} aria-label={tx('Escribe o dicta una petición')} value={input} onChange={(event) => setInput(event.target.value)} placeholder={tx('Escribe o dicta una petición')} rows={2} disabled={!enabled || processing || pending !== null} />
         {voiceEnabled ? <button type="button" className={listening ? 'is-listening' : ''} onClick={() => void toggleListening()} disabled={!enabled || (processing && pending === null && !listening && !speaking)} aria-label={listening ? tx('Detener dictado') : tx('Iniciar dictado')}>{listening ? <MicOff size={21} /> : <Mic size={21} />}</button> : null}

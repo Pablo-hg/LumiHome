@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -35,7 +34,11 @@ final class MobileAdminServer extends NanoWSD {
     private final Object socketAuthorizationLock = new Object();
 
     MobileAdminServer(Context context, PabloTabletDatabase database, MobileAdminRepository repository, MobilePairingRateLimiter pairingRateLimiter, String bindAddress) {
-        super(bindAddress, PORT);
+        this(context, database, repository, pairingRateLimiter, bindAddress, PORT);
+    }
+
+    MobileAdminServer(Context context, PabloTabletDatabase database, MobileAdminRepository repository, MobilePairingRateLimiter pairingRateLimiter, String bindAddress, int port) {
+        super(bindAddress, port);
         this.context = context.getApplicationContext();
         this.database = database;
         this.repository = repository;
@@ -152,6 +155,7 @@ final class MobileAdminServer extends NanoWSD {
         JSONObject result = new JSONObject();
         result.put("state", record.value == null ? JSONObject.NULL : new JSONObject(record.value));
         result.put("updatedAt", record.updatedAt == null ? JSONObject.NULL : record.updatedAt);
+        result.put("timeZone", java.util.TimeZone.getDefault().getID());
         result.put("device", new JSONObject().put("id", device.id).put("name", device.name));
         return json(Response.Status.OK, result);
     }
@@ -162,9 +166,35 @@ final class MobileAdminServer extends NanoWSD {
         if (state == null) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_mobile_state_invalid));
         String serialized = state.toString();
         if (serialized.getBytes(StandardCharsets.UTF_8).length > MAX_JSON_BYTES) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_mobile_data_too_large));
-        long updatedAt = database.writeStorage(PabloTabletDatabase.DASHBOARD_KEY, serialized);
+        if (!body.has("expectedUpdatedAt")) return error(Response.Status.CONFLICT, AppLocale.text(context, R.string.error_mobile_state_conflict));
+        Long expected = body.isNull("expectedUpdatedAt") ? null : body.getLong("expectedUpdatedAt");
+        PabloTabletDatabase.StorageRecord current = database.readStorage(PabloTabletDatabase.DASHBOARD_KEY);
+        if (!java.util.Objects.equals(current.updatedAt, expected)) return error(Response.Status.CONFLICT, AppLocale.text(context, R.string.error_mobile_state_conflict));
+        JSONObject previous = current.value == null ? new JSONObject() : new JSONObject(current.value);
+        if (!externalCalendarsUnchanged(previous, state)) return error(Response.Status.FORBIDDEN, AppLocale.text(context, R.string.error_mobile_external_calendar_readonly));
+        Long updatedAt = database.writeStorageIfUnchanged(PabloTabletDatabase.DASHBOARD_KEY, serialized, expected);
+        if (updatedAt == null) return error(Response.Status.CONFLICT, AppLocale.text(context, R.string.error_mobile_state_conflict));
         broadcastStateChanged(updatedAt);
         return json(Response.Status.OK, new JSONObject().put("updatedAt", updatedAt).put("changedBy", device.id));
+    }
+
+    static boolean externalCalendarsUnchanged(JSONObject previous, JSONObject next) throws Exception {
+        for (String key : new String[] { "calendarAccounts", "externalCalendars", "calendarOutbox" }) {
+            if (!previous.optString(key, "").equals(next.optString(key, ""))) return false;
+        }
+        return externalEvents(previous).toString().equals(externalEvents(next).toString());
+    }
+
+    private static JSONArray externalEvents(JSONObject state) throws Exception {
+        JSONArray external = new JSONArray();
+        JSONArray events = state.optJSONArray("calendarEvents");
+        if (events != null) {
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject event = events.optJSONObject(i);
+                if (event != null && !"local".equals(event.optString("source", "local"))) external.put(event);
+            }
+        }
+        return external;
     }
 
     private Response readFeedback(MobileAdminRepository.Device device) throws Exception {
@@ -298,11 +328,24 @@ final class MobileAdminServer extends NanoWSD {
     private JSONObject readJsonBody(IHTTPSession session) throws Exception {
         int length = contentLength(session);
         if (length > MAX_JSON_BYTES) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_mobile_data_too_large));
-        Map<String, String> files = new java.util.HashMap<>();
-        session.parseBody(files);
-        String raw = files.get("postData");
-        if (raw == null || raw.trim().isEmpty()) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_request_body_missing));
-        return new JSONObject(raw);
+        if (length <= 0) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_request_body_missing));
+        // NanoHTTPD guarda PUT como fichero temporal y POST como postData.
+        // Leer directamente el flujo permite tratar ambos métodos de la misma forma.
+        byte[] body = new byte[length];
+        InputStream input = session.getInputStream();
+        int offset = 0;
+        while (offset < length) {
+            int read = input.read(body, offset, length - offset);
+            if (read < 0) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_request_body_missing));
+            offset += read;
+        }
+        String raw = new String(body, StandardCharsets.UTF_8);
+        if (raw.trim().isEmpty()) throw new IllegalArgumentException(AppLocale.text(context, R.string.error_request_body_missing));
+        try {
+            return new JSONObject(raw);
+        } catch (org.json.JSONException error) {
+            throw new IllegalArgumentException(AppLocale.text(context, R.string.error_mobile_state_invalid), error);
+        }
     }
 
     private static int contentLength(IHTTPSession session) {

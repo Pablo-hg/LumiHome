@@ -12,7 +12,7 @@ describe('navegación y flujos principales', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Páginas del dashboard' }).querySelectorAll('svg')).toHaveLength(8)
     await user.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
     expect(document.querySelector('.tablet-content')).toHaveClass('is-calendar')
@@ -25,7 +25,7 @@ describe('navegación y flujos principales', () => {
     expect(screen.getByText('Añade tu primera ubicación')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ir a Inicio' }))
     expect(document.querySelector('.tablet-content')).not.toHaveClass('is-weather')
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('permite deslizar desde la caja de cuentas sincronizadas del calendario', async () => {
@@ -75,6 +75,24 @@ describe('navegación y flujos principales', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nuevo' }))
     expect(document.querySelector('.calendar-color.event-sun')).toHaveClass('is-selected')
+  })
+
+  it('crea el evento únicamente al guardarlo y descarta el borrador al cerrar', async () => {
+    window.localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify({ calendarEvents: [] }))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Ir a Calendario' }))
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Editar evento' })
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(loadDashboardState().calendarEvents).toHaveLength(0)
+    await user.type(within(dialog).getByRole('textbox', { name: 'Título' }), 'Borrador')
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    expect(loadDashboardState().calendarEvents).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    await user.type(screen.getByRole('textbox', { name: 'Título' }), 'Reunión de prueba')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(loadDashboardState().calendarEvents).toMatchObject([{ title: 'Reunión de prueba', source: 'local', startTime: '09:00', endTime: '10:00' }])
   })
 
   it('abre el día seleccionado en una agenda horaria con el día anterior y posterior', () => {
@@ -234,7 +252,7 @@ describe('navegación y flujos principales', () => {
     expect(document.querySelector('.tablet-shell')).toHaveAttribute('data-theme', 'amoled')
 
     await user.click(screen.getByRole('button', { name: 'Volver al inicio' }))
-    expect(screen.getByText('Buenos días, Pablo')).toBeInTheDocument()
+    expect(screen.getByText(/^Buen[oa]s (días|tardes|noches), Pablo$/)).toBeInTheDocument()
   })
 
   it('cambia el idioma desde Ajustes y conserva la selección', async () => {

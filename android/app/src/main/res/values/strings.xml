@@ -142,4 +142,6 @@
     <string name="error_pairing_too_many_attempts">Demasiados intentos de vinculación. Inténtalo de nuevo en %1$d segundos.</string>
     <string name="error_mobile_credential_short">Credencial no válida</string>
     <string name="error_mobile_access_revoked">Acceso revocado desde la tablet</string>
+    <string name="error_mobile_state_conflict">Los datos han cambiado. Actualiza el panel y vuelve a intentarlo.</string>
+    <string name="error_mobile_external_calendar_readonly">Edita los calendarios externos en su aplicación de origen.</string>
 </resources>

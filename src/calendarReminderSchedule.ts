@@ -1,17 +1,20 @@
+import { calendarDateInZone, calendarDateTimeInZone } from './calendarTimeZone'
 import type { CalendarEvent } from './dashboardState'
-import { calendarOccurrenceForDate, calendarOccurrenceIndexNear, calendarOccurrenceStart, eventForOccurrence, toLocalDateKey } from './calendarRecurrence'
+import { addDaysToDateKey, calendarOccurrenceForDate, calendarOccurrenceIndexNear, calendarOccurrenceStart, dateKeyToDayNumber, eventForOccurrence } from './calendarRecurrence'
 
 export function calendarReminderOccurrences(event: CalendarEvent, reminder: CalendarEvent['reminders'][number], now: number, countLimit?: number) {
   const count = event.recurrence === 'daily' || event.recurrence === 'weekly' ? 40 : event.recurrence === 'monthly' ? 24 : event.recurrence === 'yearly' ? 10 : 1
-  const eventStart = new Date(`${event.date}T${event.startTime}:00`).getTime()
-  const reminderOffset = new Date(`${reminder.date}T${reminder.time}:00`).getTime() - eventStart
+  // Los recordatorios tienen fecha y hora civil, por lo que conservan la hora
+  // elegida cuando una serie cruza el cambio de horario de verano.
+  const timeZone = event.source === 'local' || event.source === 'native' ? Intl.DateTimeFormat().resolvedOptions().timeZone : event.timeZone
+  const reminderDayOffset = dateKeyToDayNumber(reminder.date) - dateKeyToDayNumber(event.date)
   const occurrence = (index: number) => {
     const occurrenceDate = calendarOccurrenceStart(event, index)
-    const occurrenceStart = new Date(`${occurrenceDate}T${event.startTime}:00`)
-    return { index, occurrenceDate, at: new Date(occurrenceStart.getTime() + reminderOffset) }
+    const reminderDate = addDaysToDateKey(occurrenceDate, reminderDayOffset)
+    return { index, occurrenceDate, at: calendarDateTimeInZone(reminderDate, reminder.time, timeZone) }
   }
   // Keep the original recurrence index in notification IDs as the window moves.
-  let firstIndex = calendarOccurrenceIndexNear(event, toLocalDateKey(new Date(now - reminderOffset)))
+  let firstIndex = calendarOccurrenceIndexNear(event, addDaysToDateKey(calendarDateInZone(new Date(now), timeZone), -reminderDayOffset))
   if (event.recurrence !== 'none') {
     while (occurrence(firstIndex).at.getTime() <= now) firstIndex += 1
   }

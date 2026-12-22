@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrangeWidgets, DEFAULT_WIDGETS, placeWidgets, readWidgets, type WidgetPosition } from '../widgetLayout'
+import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, DEFAULT_WIDGETS, placeWidgets, readWidgets, type WidgetPosition } from '../widgetLayout'
 
 function overlaps(first: WidgetPosition, second: WidgetPosition) {
   return first.x < second.x + second.width && first.x + first.width > second.x && first.y < second.y + second.height && first.y + first.height > second.y
@@ -37,5 +37,25 @@ describe('layouts de widgets', () => {
       layouts: { ...widget.layouts, landscape: { x: 0, y: 0, width: 4, height: 3 } },
     }))
     expect(arrangeWidgets(oversized, 'landscape', 'clock', oversized[0].layouts.landscape)).toBeNull()
+  })
+
+  it.each(['landscape', 'portrait'] as const)('recupera un widget reactivado desde el móvil sin crear filas fuera del grid %s', orientation => {
+    const widgets = DEFAULT_WIDGETS.map(widget => ({
+      ...widget,
+      visible: widget.id === 'agenda' || widget.id === 'clock',
+      layouts: {
+        ...widget.layouts,
+        [orientation]: widget.id === 'agenda' ? { x: 0, y: 0, width: DASHBOARD_COLUMNS[orientation], height: DASHBOARD_ROWS[orientation] } : widget.layouts[orientation],
+      },
+    }))
+    const restored = readWidgets(widgets)
+    const placed = placeWidgets(restored, orientation)
+    expect(placed.map(widget => widget.id)).toEqual(expect.arrayContaining(['agenda', 'clock']))
+    for (const { layout } of placed) {
+      expect(layout.x + layout.width).toBeLessThanOrEqual(DASHBOARD_COLUMNS[orientation])
+      expect(layout.y + layout.height).toBeLessThanOrEqual(DASHBOARD_ROWS[orientation])
+    }
+    expect(overlaps(placed[0].layout, placed[1].layout)).toBe(false)
+    expect(restored.find(widget => widget.id === 'clock')?.layouts[orientation]).toEqual(placed.find(widget => widget.id === 'clock')?.layout)
   })
 })

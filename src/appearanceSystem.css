@@ -60,6 +60,10 @@
 .tablet-shell[data-theme] .dashboard-widget-shell.is-editing > .widget-card { border-color: var(--ui-focus); outline: 2px solid var(--ui-focus); outline-offset: -4px; }
 .tablet-shell[data-theme] .dashboard-widget-shell.is-holding { outline-color: var(--ui-focus); }
 .tablet-shell[data-theme] :is(.widget-size-indicator, .widget-hold-hint) { background: var(--ui-panel-solid); border-color: var(--ui-focus); color: var(--ui-text); }
+.tablet-shell[data-theme] .widget-editor-banner { background: var(--ui-panel-solid); border-color: var(--ui-border-strong); border-radius: var(--ui-radius-control); box-shadow: var(--ui-shadow); }
+.tablet-shell[data-theme] .widget-editor-banner span { color: var(--ui-text); }
+.tablet-shell[data-theme] .widget-editor-banner button { background: var(--ui-action); border-radius: var(--ui-radius-control); color: var(--ui-action-text); }
+.tablet-shell[data-theme] .gallery-screensaver:focus-visible { outline: 3px solid #ffffff; outline-offset: -6px; }
 .tablet-shell[data-theme] .widget-resize-handle { background: var(--ui-action); border-color: var(--ui-focus); color: var(--ui-action-text); }
 .tablet-shell[data-theme] .widget-resize-handle.shrink-only { background: var(--ui-control); color: var(--ui-text-muted); opacity: 1; }
 
@@ -72,6 +76,9 @@
 .tablet-shell[data-theme] .calendar-widget-month-grid > button.is-today { border-color: var(--ui-focus); }
 .tablet-shell[data-theme] :is(.calendar-day-event, .calendar-upcoming-event) { background: var(--ui-control); border-color: var(--ui-border); border-radius: var(--ui-radius-control); }
 .tablet-shell[data-theme] .calendar-event-time { color: var(--ui-action-label); }
+.tablet-shell[data-theme] .calendar-upcoming-month { color: var(--ui-text-muted); }
+.tablet-shell[data-theme] .calendar-upcoming-month::before,
+.tablet-shell[data-theme] .calendar-upcoming-month::after { background: var(--ui-border); }
 
 /* Message contrast also works with lime, yellow and lavender action fills. */
 .tablet-shell[data-theme] .assistant-message > div { background: var(--ui-panel); border-color: var(--ui-border); box-shadow: none; }
@@ -145,6 +152,12 @@
 .tablet-shell[data-theme] .weather-card .weather-stats > span { grid-template-columns: auto minmax(0, 1fr); }
 .tablet-shell[data-theme] .weather-card .weather-stats small { font-size: .6875rem; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 .tablet-shell[data-theme] .weather-card .weather-stats strong { font-size: .75rem; line-height: 1.2; }
+@container weather-widget-stats (max-width: 190px) {
+  .tablet-shell[data-theme] .weather-card .weather-stats > span { gap: 2px 3px; }
+  .tablet-shell[data-theme] .weather-card .weather-stats small { grid-column: 1 / -1; grid-row: 1; }
+  .tablet-shell[data-theme] .weather-card .weather-stats svg { grid-column: 1; grid-row: 2; justify-self: end; }
+  .tablet-shell[data-theme] .weather-card .weather-stats strong { grid-column: 2; grid-row: 2; justify-self: start; }
+}
 .tablet-shell[data-theme] .weather-card .weather-hours > p { font-size: .6875rem; }
 .tablet-shell[data-theme] .weather-location-search input::placeholder { color: var(--ui-text-muted); opacity: 1; }
 .tablet-shell[data-theme="warm"] .calendar-type-mark { color: #224690; }

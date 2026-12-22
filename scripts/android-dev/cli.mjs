@@ -16,7 +16,8 @@ import {
 const root = resolve(fileURLToPath(import.meta.url), '../../..')
 const apkPath = join(root, 'android/app/build/outputs/apk/debug/app-debug.apk')
 const buildReceiptPath = join(root, 'android/app/build/outputs/apk/debug/.pablo-dev-build.json')
-const sdk = process.env.ANDROID_HOME || join(process.env.HOME || '', 'Android/Sdk')
+const isWindows = process.platform === 'win32'
+const sdk = process.env.ANDROID_HOME || (isWindows ? join(process.env.LOCALAPPDATA || '', 'Android/Sdk') : join(process.env.HOME || '', 'Android/Sdk'))
 
 function fail(message) {
   console.error(`\n[android:dev] ${message}`)
@@ -24,8 +25,10 @@ function fail(message) {
 }
 
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options })
-  return result
+  // En Windows npm, npx y gradlew son archivos .cmd/.bat y solo arrancan a través del shell.
+  const isScript = isWindows && ['npm', 'npx', './gradlew'].includes(command)
+  const executable = isScript && command === './gradlew' ? '.\\gradlew.bat' : command
+  return spawnSync(executable, args, { cwd: root, encoding: 'utf8', shell: isScript, ...options })
 }
 
 function adb(args, options = {}) {

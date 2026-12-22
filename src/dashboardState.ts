@@ -631,9 +631,12 @@ export function loadDashboardState(serializedState?: string): DashboardState {
     const pageIdsWithGallery = storedState?.key !== STORAGE_KEY && !pageIdsWithCalendar.includes('gallery')
       ? [...pageIdsWithCalendar, 'gallery' as const]
       : pageIdsWithCalendar
-    const enabledPageIds = pageIdsWithGallery.includes('assistant')
-      ? pageIdsWithGallery
-      : [...pageIdsWithGallery, 'assistant' as const]
+    // Lumi se incorporó sin cambiar la clave v17. Su ajuste identifica los
+    // estados que ya han podido desactivar explícitamente la página.
+    const shouldAddAssistant = typeof parsedPreferences.assistantEnabled !== 'boolean'
+    const enabledPageIds = shouldAddAssistant && !pageIdsWithGallery.includes('assistant')
+      ? [...pageIdsWithGallery, 'assistant' as const]
+      : pageIdsWithGallery
 
     return {
       notes: notes.length > 0

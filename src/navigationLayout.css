@@ -35,6 +35,17 @@
   margin-bottom: 0;
 }
 
+/* Los paginadores de ancho completo y el asistente tienen zonas táctiles propias. */
+.tablet-shell.page-nav-position-bottom:not(.page-nav-style-dock) {
+  --assistant-nav-offset: calc(var(--page-nav-height, var(--page-nav-edge-size)) + 8px);
+}
+
+@media (max-width: 600px) {
+  .tablet-shell.page-nav-style-dock.page-nav-position-bottom {
+    --assistant-nav-offset: calc(var(--page-nav-height, 56px) + var(--page-nav-gap));
+  }
+}
+
 /* La vista de escritura conserva una salida accesible aunque oculte el dock. */
 .note-editor-done {
   display: none;
@@ -87,4 +98,30 @@
   justify-content: center;
   min-height: 44px;
   white-space: nowrap;
+}
+
+/* El QR y las solicitudes quedan accesibles durante toda la vinculación. */
+.tablet-shell:has(.pairing-panel) .page-indicators {
+  visibility: hidden;
+}
+
+.pairing-panel {
+  scroll-margin-block: 16px;
+}
+
+.pairing-panel .pairing-qr,
+.pairing-panel .pairing-qr-placeholder {
+  width: min(260px, 72vw, 48svh);
+  max-width: 100%;
+}
+
+.calendar-event-editor > .calendar-editor-hint,
+.calendar-event-editor > p {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event-editor .alarm-done:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }

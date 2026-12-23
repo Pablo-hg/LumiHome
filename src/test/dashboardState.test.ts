@@ -151,5 +151,6 @@ describe('migraciones del estado', () => {
     expect(state.preferences.assistantEnabled).toBe(true)
     expect(state.preferences.assistantVoiceEnabled).toBe(true)
     expect(state.preferences.assistantReadAloud).toBe(false)
+    expect(state.preferences.assistantWakeWordEnabled).toBe(false)
   })
 })

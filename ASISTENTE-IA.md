@@ -21,7 +21,7 @@ Principios de producto:
 
 ## 2. Nombre y puntos de entrada
 
-El nombre de producto inicial es **Asistente**. No se utilizará una personalidad humana ni una palabra de activación en el MVP.
+El nombre de producto inicial es **Asistente**. No se utilizará una personalidad humana ni una palabra de activación en el MVP. Después del MVP se añade «Hey Lumi» como ajuste opcional, desactivado por defecto: ver [docs/90-hey-lumi.md](docs/90-hey-lumi.md).
 
 Puntos de entrada:
 

@@ -45,6 +45,7 @@ public class AssistantVoicePlugin extends Plugin implements RecognitionListener 
 
         getActivity().runOnUiThread(() -> {
             cancelActiveCall(AppLocale.text(getContext(), R.string.error_voice_replaced));
+            WakeWordListener.get(getContext()).suspend();
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(this);
             activeCall = call;
@@ -109,6 +110,7 @@ public class AssistantVoicePlugin extends Plugin implements RecognitionListener 
         if (recognizer == null) return;
         recognizer.destroy();
         recognizer = null;
+        WakeWordListener.get(getContext()).resume();
     }
 
     private String recognitionError(int error) {

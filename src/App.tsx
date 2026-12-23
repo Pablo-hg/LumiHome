@@ -95,6 +95,7 @@ import { usesNativeAppStorage } from './appStorage'
 import type { AssistantCommand } from './assistant/contracts'
 import { prepareAssistantCommand } from './assistant/prepare'
 import { executeAssistantCommand } from './assistant/executor'
+import { useWakeWord } from './hooks/useWakeWord'
 import { DEFAULT_ALARM_SOUND, getDeviceAlarmSounds, previewAlarmSound, stopAlarmSoundPreview, type DeviceAlarmSound } from './alarmSounds'
 import { notificationId, snoozeAlarmNotification, snoozeCalendarEventNotification } from './reminderNotifications'
 import { arrangeWidgets, DASHBOARD_COLUMNS, DASHBOARD_ROWS, fitWidgetsToGrid, placeWidgets, resizeWidgets, type DashboardOrientation, type DashboardWidgetId, type PlacedWidget, type WidgetPosition } from './widgetLayout'
@@ -143,6 +144,8 @@ import './appearanceSystem.css'
 import './calendarEvents.css'
 
 type SimulatedAlert = { id: string; title: string; body: string }
+const HANDS_FREE_CLOSE_DELAY_MS = 15_000
+
 type RingingAlert = { kind: 'alarm' | 'timer' | 'calendar'; sourceId: string; title: string; subtitle: string; soundUri: string | null; notificationId?: number }
 type TimerPatch = Partial<Pick<Timer, 'label' | 'durationSeconds' | 'remainingSeconds' | 'endsAt' | 'soundName' | 'soundUri'>>
 type CalendarEventPatch = Partial<Pick<CalendarEvent, 'type' | 'recurrence' | 'completed' | 'title' | 'date' | 'endDate' | 'startTime' | 'endTime' | 'allDay' | 'location' | 'notes' | 'color' | 'reminders'>>
@@ -167,6 +170,9 @@ function App() {
   const [assistantPopupInitialized, setAssistantPopupInitialized] = useState(false)
   const [assistantVoiceMode, setAssistantVoiceMode] = useState(false)
   const assistantPageRef = useRef<AssistantPageHandle>(null)
+  const assistantFullPageRef = useRef<AssistantPageHandle>(null)
+  const [assistantActive, setAssistantActive] = useState(false)
+  const [assistantHandsFree, setAssistantHandsFree] = useState(false)
   const [simulatedAlerts, setSimulatedAlerts] = useState<SimulatedAlert[]>([])
   const simulatedAlert = simulatedAlerts[0] ?? null
   const [ringingAlert, setRingingAlert] = useState<RingingAlert | null>(null)
@@ -976,6 +982,37 @@ function App() {
     })
   }
 
+  const talkToLumi = () => {
+    if (!assistantPopupInitialized) flushSync(() => setAssistantPopupInitialized(true))
+    setAssistantPopupOpen(true)
+    if (!dashboardState.preferences.assistantVoiceEnabled) return
+    assistantPageRef.current?.startListening()
+  }
+
+  const wakeWordActive = dashboardReady && dashboardState.preferences.assistantEnabled && dashboardState.preferences.assistantVoiceEnabled
+    && dashboardState.preferences.assistantWakeWordEnabled && !ringingAlert
+  useWakeWord(wakeWordActive, () => {
+    setScreensaverVisible(false)
+    registerInteraction()
+    if (screen === 'home' && activePage?.id === 'assistant') {
+      assistantFullPageRef.current?.startListening()
+      return
+    }
+    setAssistantHandsFree(true)
+    talkToLumi()
+  })
+
+  // Quien llama a Lumi de lejos no puede cerrar la ventana: se retira sola al terminar.
+  useEffect(() => {
+    if (!assistantHandsFree || !assistantPopupOpen || assistantActive) return
+    const timeout = window.setTimeout(() => {
+      setAssistantVoiceMode(false)
+      setAssistantPopupOpen(false)
+      setAssistantHandsFree(false)
+    }, HANDS_FREE_CLOSE_DELAY_MS)
+    return () => window.clearTimeout(timeout)
+  }, [assistantActive, assistantHandsFree, assistantPopupOpen, interactionVersion])
+
   const prepareAssistant = (command: AssistantCommand) => prepareAssistantCommand(dashboardStateRef.current, command, now)
 
   const executeAssistant = async (command: AssistantCommand) => {
@@ -1166,6 +1203,7 @@ function App() {
     >
       <section className={`tablet-content ${screen === 'settings' ? 'is-settings' : ''} ${screen === 'home' && activePage?.id === 'calendar' ? 'is-calendar' : ''} ${screen === 'home' && activePage?.id === 'weather' ? 'is-weather' : ''} ${screen === 'home' && activePage?.id === 'clock' ? 'is-clock' : ''}`} aria-label="Pablo Tablet">
         <AssistantPage
+          ref={assistantFullPageRef}
           enabled={dashboardState.preferences.assistantEnabled}
           voiceEnabled={dashboardState.preferences.assistantVoiceEnabled}
           readAloud={dashboardState.preferences.assistantReadAloud}
@@ -1257,12 +1295,7 @@ function App() {
       </section>
 
       {dashboardState.preferences.assistantEnabled && dashboardState.widgets.some((widget) => widget.id === 'assistant' && widget.visible) && !(screen === 'home' && activePage?.id === 'assistant') ? (
-        <button type="button" className={`assistant-floating-button ${assistantVoiceMode ? 'is-listening' : ''}`} aria-label={tx(dashboardState.preferences.assistantVoiceEnabled ? 'Hablar con Lumi' : 'Abrir asistente')} aria-expanded={assistantPopupOpen} onClick={() => {
-          if (!assistantPopupInitialized) flushSync(() => setAssistantPopupInitialized(true))
-          setAssistantPopupOpen(true)
-          if (!dashboardState.preferences.assistantVoiceEnabled) return
-          assistantPageRef.current?.startListening()
-        }} data-swipe-block>
+        <button type="button" className={`assistant-floating-button ${assistantVoiceMode ? 'is-listening' : ''}`} aria-label={tx(dashboardState.preferences.assistantVoiceEnabled ? 'Hablar con Lumi' : 'Abrir asistente')} aria-expanded={assistantPopupOpen} onClick={() => { setAssistantHandsFree(false); talkToLumi() }} data-swipe-block>
           <Sparkles size={24} aria-hidden="true" />
         </button>
       ) : null}
@@ -1282,6 +1315,7 @@ function App() {
             voiceMode={assistantVoiceMode}
             onVoiceModeStart={() => { setAssistantVoiceMode(true); setAssistantPopupOpen(true) }}
             onVoiceResponseReady={() => setAssistantPopupOpen(true)}
+            onActivityChange={setAssistantActive}
             now={now}
             onPrepare={prepareAssistant}
             onExecute={executeAssistant}

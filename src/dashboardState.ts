@@ -56,6 +56,7 @@ export interface DashboardPreferences {
   nightMediaVolume: number
   assistantEnabled: boolean
   assistantVoiceEnabled: boolean
+  assistantWakeWordEnabled: boolean
   assistantReadAloud: boolean
   assistantSpeechVoice: string
   assistantVoiceProfile: AssistantVoiceProfile
@@ -254,6 +255,7 @@ export const DEFAULT_DASHBOARD_STATE: DashboardState = {
     nightMediaVolume: 12,
     assistantEnabled: true,
     assistantVoiceEnabled: true,
+    assistantWakeWordEnabled: false,
     assistantReadAloud: false,
     assistantSpeechVoice: '',
     assistantVoiceProfile: 'es_female',
@@ -748,6 +750,7 @@ export function loadDashboardState(serializedState?: string): DashboardState {
         assistantVoiceEnabled: typeof parsedPreferences.assistantVoiceEnabled === 'boolean'
           ? parsedPreferences.assistantVoiceEnabled
           : DEFAULT_DASHBOARD_STATE.preferences.assistantVoiceEnabled,
+        assistantWakeWordEnabled: parsedPreferences.assistantWakeWordEnabled === true,
         assistantReadAloud: typeof parsedPreferences.assistantReadAloud === 'boolean'
           ? parsedPreferences.assistantReadAloud
           : DEFAULT_DASHBOARD_STATE.preferences.assistantReadAloud,

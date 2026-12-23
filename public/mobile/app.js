@@ -373,8 +373,10 @@ function stopHeartbeat() {
 
 function scheduleHeartbeat(activeSocket) {
   stopHeartbeat()
+  // El servidor corta a los 10 s sin noticias del móvil: recibir cambios no debe aplazar el siguiente aviso.
   heartbeatTimer = window.setTimeout(() => {
     if (socket !== activeSocket || activeSocket.readyState !== WebSocket.OPEN) return
+    scheduleHeartbeat(activeSocket)
     activeSocket.send('ping')
     heartbeatTimeout = window.setTimeout(() => {
       if (socket === activeSocket && activeSocket.readyState === WebSocket.OPEN) activeSocket.close()
@@ -400,7 +402,8 @@ function connectSocket() {
     if (socket !== activeSocket) return
     try {
       const message = JSON.parse(event.data)
-      scheduleHeartbeat(activeSocket)
+      window.clearTimeout(heartbeatTimeout)
+      heartbeatTimeout = null
       if (message.type === 'state-changed') {
         window.clearTimeout(reloadTimer)
         reloadTimer = window.setTimeout(() => void loadState(true).catch(() => {}), 180)
@@ -1025,7 +1028,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=19').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=20').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))

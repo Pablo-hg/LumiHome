@@ -2516,12 +2516,14 @@ function CalendarEventEditor({ event, existing, conflict, providers, onUpdate, o
     </div>
   }
 
+  const showPublishTargets = providers.length > 0 && canPublishCalendarEvent(event)
+
   if (remindersOpen) return <CalendarRemindersEditor event={event} onUpdate={onUpdate} onClose={() => setRemindersOpen(false)} />
 
   return <div className="alarm-editor-backdrop calendar-editor-backdrop" role="dialog" aria-modal="true" aria-label={tx('Editar evento')}>
     <section className="alarm-editor calendar-event-editor">
       <header className="alarm-editor-header"><div><p className="eyebrow">{tx('Calendario local')}</p><h2>{tx('Configurar evento')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
-      <p className="calendar-editor-hint">{tx('Zona horaria: {{value}}', { value: event.timeZone })}</p>
+      <p className="calendar-editor-hint">{showPublishTargets ? null : <>{tx('Se guarda solo en esta tablet.')} </>}{tx('Zona horaria: {{value}}', { value: event.timeZone })}</p>
       <label className="calendar-title-field"><span>{tx('Título')}</span><input value={event.title} required maxLength={80} onChange={(change) => onUpdate(event.id, { title: change.target.value })} /></label>
       <div className="calendar-type-field"><span>{tx('Tipo')}</span><div className="calendar-type-options">{CALENDAR_EVENT_TYPES.map((option) => <button key={option.value} type="button" className={`calendar-type-option kind-${option.value} ${event.type === option.value ? 'is-selected' : ''}`} aria-pressed={event.type === option.value} onClick={() => onUpdate(event.id, { type: option.value, completed: option.value === 'task' ? event.completed : false, recurrence: option.value === 'birthday' && event.recurrence === 'none' ? 'yearly' : event.recurrence })}><CalendarEventTypeMark type={option.value} size={17} />{tx(option.label as import('./i18n/translations').TranslationKey)}</button>)}</div></div>
       <div className="calendar-recurrence-field"><span>{tx('Repetición')}</span><div className="calendar-recurrence-options">{CALENDAR_RECURRENCES.map((option) => <button key={option.value} type="button" className={event.recurrence === option.value ? 'is-selected' : ''} aria-pressed={event.recurrence === option.value} onClick={() => onUpdate(event.id, { recurrence: option.value })}>{option.value !== 'none' ? <RotateCw size={14} /> : null}{tx(option.label as import('./i18n/translations').TranslationKey)}</button>)}</div></div>
@@ -2537,7 +2539,7 @@ function CalendarEventEditor({ event, existing, conflict, providers, onUpdate, o
       </div>
       <div className="calendar-event-boundaries">
         {dateFields('start')}{dateFields('end')}
-        {providers.length > 0 && canPublishCalendarEvent(event) ? <CalendarPublishTargets providers={providers} value={event.sendTo ?? []} error={event.sendError} tx={tx} onChange={(sendTo) => onUpdate(event.id, { sendTo })} /> : null}
+        {showPublishTargets ? <CalendarPublishTargets providers={providers} value={event.sendTo ?? []} error={event.sendError} tx={tx} onChange={(sendTo) => onUpdate(event.id, { sendTo })} /> : null}
       </div>
       <div className="calendar-event-details">
         <label className="calendar-location-field"><span>{tx('Lugar')}</span><input value={event.location} maxLength={100} placeholder={tx('Añadir ubicación')} onChange={(change) => onUpdate(event.id, { location: change.target.value })} /></label>

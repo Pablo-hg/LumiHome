@@ -37,6 +37,7 @@ describe('casillas de Google y Outlook al crear un evento', () => {
   it('sin marcar nada guarda el evento en la tablet y no envía nada', async () => {
     const editor = await openEditor(['google', 'outlook'])
     expect(editor.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false'])
+    expect(editor.getAllByText(/Se guarda solo en esta tablet/)).toHaveLength(1)
     fireEvent.click(editor.getByRole('button', { name: 'Guardar' }))
     await advance(3000)
     expect(relay.synchronize).not.toHaveBeenCalled()
@@ -67,5 +68,6 @@ describe('casillas de Google y Outlook al crear un evento', () => {
     const editor = await openEditor(['google'])
     fireEvent.click(editor.getByRole('button', { name: /Tarea/ }))
     expect(editor.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(editor.getByText(/Se guarda solo en esta tablet/)).toBeInTheDocument()
   })
 })

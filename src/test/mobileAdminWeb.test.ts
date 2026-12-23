@@ -127,6 +127,7 @@ describe('administración móvil', () => {
     fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
     const form = () => document.querySelector('#calendar-form') as HTMLFormElement
     expect([...form().querySelectorAll<HTMLInputElement>('[name="sendTo"]')].map((box) => box.checked)).toEqual([false, false])
+    expect(form().querySelector<HTMLElement>('.calendar-local-only')!.hidden).toBe(true)
     fireEvent.input(form().querySelector('[name="title"]')!, { target: { value: 'Dentista' } })
     fireEvent.click(view.getByLabelText('Outlook'))
     fireEvent.submit(form())
@@ -138,6 +139,7 @@ describe('administración móvil', () => {
     fireEvent.click(view.getByLabelText('Google'))
     fireEvent.change(form().querySelector('[name="type"]')!, { target: { value: 'task' } })
     expect(form().querySelector<HTMLElement>('.calendar-publish')!.hidden).toBe(true)
+    expect(form().querySelector<HTMLElement>('.calendar-local-only')!.hidden).toBe(false)
     fireEvent.submit(form())
     await waitFor(() => expect(tablet.state.calendarEvents).toHaveLength(2))
     expect(tablet.state.calendarEvents[1]).not.toHaveProperty('sendTo')

@@ -94,7 +94,7 @@ const mobileEnglish = {
   'Título': 'Title', 'Contenido': 'Content', 'Añadir nota': 'Add note', 'Sin título': 'Untitled', 'Dibujo local': 'Local drawing',
   'Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.': 'This drawing can be viewed and kept here, but it must be edited on the tablet.',
   'Editar': 'Edit', 'Desfijar': 'Unpin', 'Fijar': 'Pin', 'Archivar': 'Archive', 'Eliminar': 'Delete', 'No hay notas activas.': 'There are no active notes.',
-  'Eventos y tareas locales': 'Local events and tasks', 'Guardar también en': 'Also save to', 'Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.': 'If unticked, it stays on the tablet only. The tablet sends it; after that, change or delete it there.', 'Pendiente de enviar a {{name}}': 'Waiting to be sent to {{name}}', 'No se ha podido enviar a {{name}}': 'Could not send it to {{name}}', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
+  'Eventos y tareas locales': 'Local events and tasks', 'Se guarda solo en la tablet.': 'Saved on the tablet only.', 'Guardar también en': 'Also save to', 'Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.': 'If unticked, it stays on the tablet only. The tablet sends it; after that, change or delete it there.', 'Pendiente de enviar a {{name}}': 'Waiting to be sent to {{name}}', 'No se ha podido enviar a {{name}}': 'Could not send it to {{name}}', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
   'Reabrir': 'Reopen', 'Completar': 'Complete', 'Cambiar título': 'Change title', 'No hay eventos todavía.': 'There are no events yet.',
   'Alarmas y temporizadores': 'Alarms and timers', 'Nombre': 'Name', 'Alarma': 'Alarm', 'Crear alarma diaria': 'Create daily alarm', 'Activa': 'Enabled', 'Desactivada': 'Disabled', 'Desactivar': 'Disable', 'Activar': 'Enable', 'No hay alarmas.': 'There are no alarms.',
   'Temporizador': 'Timer', 'Minutos': 'Minutes', 'Añadir temporizador': 'Add timer', 'se inicia desde la tablet': 'started from the tablet', 'No hay temporizadores.': 'There are no timers.',
@@ -543,7 +543,7 @@ function renderCalendar() {
       <label>${tr('Fecha de fin')}<input name="endDate" type="date" value="${escapeHtml(item.endDate || item.date)}" required /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de inicio')}<input name="startTime" type="time" value="${escapeHtml(item.startTime || '09:00')}" ${item.allDay ? '' : 'required'} /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de fin')}<input name="endTime" type="time" value="${escapeHtml(item.endTime || '10:00')}" ${item.allDay ? '' : 'required'} /></label>
-      <small class="full muted">${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
+      <small class="full muted"><span class="calendar-local-only" ${providers.length && item.type === 'event' ? 'hidden' : ''}>${tr('Se guarda solo en la tablet.')} </span>${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
       <label class="full">${tr('Lugar')}<input name="location" maxlength="100" value="${escapeHtml(item.location || '')}" /></label>
       <label class="full">${tr('Notas')}<textarea name="notes" maxlength="500">${escapeHtml(item.notes || '')}</textarea></label>
       <fieldset class="full calendar-reminders"><legend>${tr('Recordatorios')}</legend><div id="calendar-reminder-list">${(item.reminders || []).map(reminderFields).join('')}</div><button type="button" class="secondary-button" data-action="add-calendar-reminder">+ ${tr('Añadir aviso')}</button></fieldset>
@@ -1047,7 +1047,11 @@ editorContent.addEventListener('change', (event) => {
     })
     if (event.target.name === 'date' || event.target.name === 'startTime') shiftCalendarReminders(form, event.target)
     if (event.target.name === 'date' && form.elements.endDate.value < event.target.value) form.elements.endDate.value = event.target.value
-    if (event.target.name === 'type' && form.querySelector('.calendar-publish')) form.querySelector('.calendar-publish').hidden = event.target.value !== 'event'
+    if (event.target.name === 'type' && form.querySelector('.calendar-publish')) {
+      const canPublish = event.target.value === 'event'
+      form.querySelector('.calendar-publish').hidden = !canPublish
+      form.querySelector('.calendar-local-only').hidden = canPublish
+    }
     if (event.target.name === 'type' && event.target.value === 'birthday' && form.elements.recurrence.value === 'none') form.elements.recurrence.value = 'yearly'
   }
   if (event.target.name !== 'nightModeEnabled') return

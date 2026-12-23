@@ -9,6 +9,7 @@ import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -26,6 +27,7 @@ import java.util.Set;
 public class AlarmSoundsPlugin extends Plugin {
     private Ringtone previewRingtone;
     private Vibrator vibrator;
+    private PowerManager.WakeLock screenWakeLock;
 
     @PluginMethod
     public void listAlarmSounds(PluginCall call) {
@@ -73,6 +75,8 @@ public class AlarmSoundsPlugin extends Plugin {
             previewRingtone.setLooping(call.getBoolean("loop", false));
         }
         previewRingtone.play();
+        // Solo los avisos que suenan en bucle: al probar un sonido la pantalla ya está encendida.
+        if (Boolean.TRUE.equals(call.getBoolean("loop", false))) screenWakeLock = wakeScreen(getContext());
         if (call.getBoolean("vibrate", false)) {
             vibrator = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
             long[] pattern = new long[] { 0, 450, 220, 450, 500 };
@@ -143,6 +147,22 @@ public class AlarmSoundsPlugin extends Plugin {
         previewRingtone = null;
         if (vibrator != null) vibrator.cancel();
         vibrator = null;
+        if (screenWakeLock != null && screenWakeLock.isHeld()) screenWakeLock.release();
+        screenWakeLock = null;
+    }
+
+    /** Enciende la pantalla para poder ver y detener el aviso. Se suelta sola al minuto. */
+    @SuppressWarnings("deprecation")
+    static PowerManager.WakeLock wakeScreen(Context context) {
+        try {
+            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            PowerManager.WakeLock lock = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "pablotablet:alarm");
+            lock.acquire(60_000L);
+            return lock;
+        } catch (RuntimeException error) {
+            // La alarma debe sonar aunque el dispositivo no permita encender la pantalla.
+            return null;
+        }
     }
 
     @Override

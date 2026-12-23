@@ -45,13 +45,13 @@ export function NotesWidget({ notes, onOpenNote, renderDrawing }: {
   return <article className="note-card responsive-note-widget adaptive-note-widget widget-card">
     <button type="button" className="notes-widget-open" onClick={() => onOpenNote()}>
       <span className="heading-icon coral"><FileText size={18} /></span>
-      <span><strong>{tx('Notas')}</strong><small>{tx(candidates.some(note => note.pinned) ? 'Notas fijadas: {{count}}' : 'Notas guardadas: {{count}}', { count: candidates.length })}</small></span>
+      <span><strong>{tx('Notas')}</strong><small>{tx(candidates.some(note => note.pinned) ? 'Fijadas: {{count}}' : 'Guardadas: {{count}}', { count: candidates.length })}</small></span>
       <ChevronRight size={16} />
     </button>
     {visible.length ? <div ref={gridRef} className="notes-widget-grid" style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
       {visible.map(note => <article key={note.id} className={`notes-widget-preview note-${note.color}`} data-note-id={note.id}>
         <button type="button" className="notes-widget-note-title" aria-label={tx('Abrir {{name}}', { name: note.title || tx('Sin título') })} onClick={() => onOpenNote(note.id)}><strong>{note.title || tx('Sin título')}</strong>{note.pinned ? <Pin size={12} /> : null}</button>
-        <div className={`notes-widget-note-body ${note.type === 'drawing' ? 'is-drawing' : ''}`} tabIndex={0} aria-label={tx('Contenido de la nota')} data-swipe-block>
+        <div className={`notes-widget-note-body ${note.type === 'drawing' ? 'is-drawing' : ''}`} tabIndex={0} aria-label={tx('Contenido de la nota')} data-hold-block>
           {note.type === 'drawing' ? renderDrawing(note.drawing) : note.type === 'list' ? <ul className="notes-widget-checklist">{parseNoteList(note.content).map((item, index) => <li key={index} className={item.checked ? 'is-checked' : ''}><span className="notes-widget-check" role="img" aria-label={tx(item.checked ? 'Marcado' : 'Pendiente')}>{item.checked ? <Check size={11} aria-hidden="true" /> : null}</span><span>{item.text}</span></li>)}</ul> : note.content || tx('Sin contenido')}
         </div>
       </article>)}

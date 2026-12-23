@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MobileAdminPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(AssistantVoicePlugin.class);
+        registerPlugin(WakeWordPlugin.class);
         registerPlugin(CalendarSecretsPlugin.class);
         registerPlugin(AppLocalePlugin.class);
         super.onCreate(savedInstanceState);

@@ -5,6 +5,7 @@ const SOCKET_RECONNECT_DELAY_MS = 1800
 const SOCKET_OFFLINE_GRACE_MS = 6000
 const SOCKET_HEARTBEAT_INTERVAL_MS = 8000
 const SOCKET_HEARTBEAT_TIMEOUT_MS = 5000
+const PAIRING_POLL_LIMIT_MS = 6 * 60_000
 const connectionLabel = document.querySelector('#connection-label')
 const refreshButton = document.querySelector('#refresh-button')
 const pairScreen = document.querySelector('#pair-screen')
@@ -24,6 +25,7 @@ let dashboardRevision = null
 let tabletTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid'
 let calendarEditing = null
 let calendarFormDirty = false
+let noteEditing = null
 let savingState = false
 let activeTab = 'overview'
 let socket = null
@@ -36,6 +38,9 @@ let online = false
 let photoUrls = []
 let feedbackReports = []
 let sendingFeedback = false
+let uploadingPhotos = false
+let uploadedPhotos = new WeakSet()
+let renderedLanguage = null
 const feedbackCheckedAt = new Map()
 const FEEDBACK_FINAL_STATUSES = new Set(['implemented', 'closed'])
 
@@ -50,6 +55,11 @@ const mobileEnglish = {
   'Solo lectura · edita en el calendario de origen': 'Read-only · edit in the original calendar',
   'Guarda o cancela el editor primero.': 'Save or cancel the editor first.',
   '¿Descartar los cambios del evento?': 'Discard the event changes?',
+  '¿Descartar los cambios de la nota?': 'Discard the note changes?',
+  'Editar nota': 'Edit note', 'Guardar nota': 'Save note', 'Nota guardada': 'Note saved',
+  'La nota ha cambiado en la tablet. Pulsa «Guardar nota» otra vez para usar tu texto.': 'The note changed on the tablet. Tap “Save note” again to use your text.',
+  'La nota ya no está en la tablet. Copia tu texto si quieres conservarlo.': 'The note is no longer on the tablet. Copy your text if you want to keep it.',
+  'Sin conexión con la tablet. Reintentando…': 'No connection to the tablet. Retrying…',
   'Eventos y tareas': 'Events and tasks', 'Calendario local': 'Local calendar', 'Sincronización pendiente o con error': 'Sync pending or failed',
   'Los datos han cambiado. Revisa la versión actual y vuelve a guardar.': 'Data has changed. Review the current version and save again.',
 
@@ -84,7 +94,7 @@ const mobileEnglish = {
   'Título': 'Title', 'Contenido': 'Content', 'Añadir nota': 'Add note', 'Sin título': 'Untitled', 'Dibujo local': 'Local drawing',
   'Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.': 'This drawing can be viewed and kept here, but it must be edited on the tablet.',
   'Editar': 'Edit', 'Desfijar': 'Unpin', 'Fijar': 'Pin', 'Archivar': 'Archive', 'Eliminar': 'Delete', 'No hay notas activas.': 'There are no active notes.',
-  'Eventos y tareas locales': 'Local events and tasks', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
+  'Eventos y tareas locales': 'Local events and tasks', 'Se guarda solo en la tablet.': 'Saved on the tablet only.', 'Guardar también en': 'Also save to', 'Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.': 'If unticked, it stays on the tablet only. The tablet sends it; after that, change or delete it there.', 'Pendiente de enviar a {{name}}': 'Waiting to be sent to {{name}}', 'No se ha podido enviar a {{name}}': 'Could not send it to {{name}}', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
   'Reabrir': 'Reopen', 'Completar': 'Complete', 'Cambiar título': 'Change title', 'No hay eventos todavía.': 'There are no events yet.',
   'Alarmas y temporizadores': 'Alarms and timers', 'Nombre': 'Name', 'Alarma': 'Alarm', 'Crear alarma diaria': 'Create daily alarm', 'Activa': 'Enabled', 'Desactivada': 'Disabled', 'Desactivar': 'Disable', 'Activar': 'Enable', 'No hay alarmas.': 'There are no alarms.',
   'Temporizador': 'Timer', 'Minutos': 'Minutes', 'Añadir temporizador': 'Add timer', 'se inicia desde la tablet': 'started from the tablet', 'No hay temporizadores.': 'There are no timers.',
@@ -109,12 +119,12 @@ const mobileEnglish = {
   'El acceso de este móvil se ha revocado desde la tablet. Escanea un QR nuevo para volver a vincularlo.': 'Access for this phone was revoked from the tablet. Scan a new QR code to link it again.',
   'Escribe un nombre para reconocer este móvil.': 'Enter a name to identify this phone.', 'Solicitud enviada. Acéptala físicamente en la tablet.': 'Request sent. Accept it physically on the tablet.', 'Móvil vinculado correctamente': 'Phone linked successfully',
   'No se pudo completar la operación.': 'The operation could not be completed.', 'No se pudo buscar la ciudad.': 'The city could not be searched.', 'No se encontró esa ciudad.': 'That city could not be found.', 'Esa ciudad ya está añadida.': 'That city has already been added.', 'El horario nocturno no es válido.': 'The night-mode schedule is invalid.',
-  '¿Eliminar esta nota?': 'Delete this note?', 'Título de la nota': 'Note title', '¿Eliminar este elemento del calendario?': 'Delete this calendar item?', '¿Eliminar esta alarma?': 'Delete this alarm?',
+  '¿Eliminar esta nota?': 'Delete this note?', '¿Eliminar este elemento del calendario?': 'Delete this calendar item?', '¿Eliminar esta alarma?': 'Delete this alarm?',
   'Dibujo': 'Drawing', 'Guardado, pero el envío ha fallado': 'Saved, but submission failed',
   'Finalizado': 'Finished', 'Vencida': 'Overdue', 'Se repite': 'Repeats', 'Próximo': 'Upcoming', 'En curso': 'In progress',
   'Datos actualizados': 'Data refreshed', 'Nota creada': 'Note created', 'Calendario actualizado': 'Calendar updated', 'Alarma creada': 'Alarm created', 'Temporizador añadido': 'Timer added', 'Ubicación añadida': 'Location added',
   'Buscando {{name}}…': 'Searching for {{name}}…', 'Subiendo {{name}}…': 'Uploading {{name}}…', 'Foto guardada en la tablet': 'Photo saved on the tablet', '{{count}} fotos guardadas en la tablet': '{{count}} photos saved on the tablet', 'Modo nocturno actualizado en la tablet': 'Night mode updated on the tablet',
-  'Contenido de la nota': 'Note content', 'Los eventos finalizados son de solo lectura.': 'Finished events are read-only.',
+  'Los eventos finalizados son de solo lectura.': 'Finished events are read-only.',
   'Enviando solicitud a la tablet…': 'Sending request to the tablet…', 'La solicitud se ha rechazado.': 'The request was rejected.', 'La solicitud ha caducado. Genera otro QR.': 'The request has expired. Generate another QR code.',
 }
 
@@ -214,6 +224,7 @@ function revokeLocalAuthorization(message = tr('Este móvil ya no está autoriza
   dashboardRevision = null
   calendarEditing = null
   calendarFormDirty = false
+  noteEditing = null
   editorContent.replaceChildren()
   photoUrls.forEach((url) => URL.revokeObjectURL(url))
   photoUrls = []
@@ -362,8 +373,10 @@ function stopHeartbeat() {
 
 function scheduleHeartbeat(activeSocket) {
   stopHeartbeat()
+  // El servidor corta a los 10 s sin noticias del móvil: recibir cambios no debe aplazar el siguiente aviso.
   heartbeatTimer = window.setTimeout(() => {
     if (socket !== activeSocket || activeSocket.readyState !== WebSocket.OPEN) return
+    scheduleHeartbeat(activeSocket)
     activeSocket.send('ping')
     heartbeatTimeout = window.setTimeout(() => {
       if (socket === activeSocket && activeSocket.readyState === WebSocket.OPEN) activeSocket.close()
@@ -389,7 +402,8 @@ function connectSocket() {
     if (socket !== activeSocket) return
     try {
       const message = JSON.parse(event.data)
-      scheduleHeartbeat(activeSocket)
+      window.clearTimeout(heartbeatTimeout)
+      heartbeatTimeout = null
       if (message.type === 'state-changed') {
         window.clearTimeout(reloadTimer)
         reloadTimer = window.setTimeout(() => void loadState(true).catch(() => {}), 180)
@@ -428,6 +442,15 @@ function renderOverview() {
     <div class="card"><h2>${tr('Funcionamiento local')}</h2><p>${tr('Este editor habla directamente con la tablet por la Wi‑Fi. No utiliza una nube ni una base de datos externa. Si se pierde la conexión, conserva la vista actual pero bloquea la edición hasta reconectar.')}</p></div>`
 }
 
+function renderNoteEditor() {
+  return `<form id="note-edit-form" class="card form-grid">
+      <h2 class="full">${tr('Editar nota')}</h2>
+      <label class="full">${tr('Título')}<input name="title" maxlength="80" value="${escapeHtml(noteEditing.title)}" /></label>
+      <label class="full">${tr('Contenido')}<textarea name="content" maxlength="2000" rows="8">\n${escapeHtml(noteEditing.content)}</textarea></label>
+      <div class="full actions"><button class="primary-button" type="submit">${tr('Guardar nota')}</button><button type="button" data-action="cancel-note-edit">${tr('Cancelar')}</button></div>
+    </form>`
+}
+
 function renderNotes() {
   const notes = dashboard.notes.filter((note) => !note.archived).sort((a, b) => Number(b.pinned) - Number(a.pinned))
   return `${title('Notas', 'Crear, fijar, editar y archivar')}
@@ -436,11 +459,46 @@ function renderNotes() {
       <label class="full">${tr('Contenido')}<textarea name="content" maxlength="2000" required></textarea></label>
       <button class="primary-button full" type="submit">${tr('Añadir nota')}</button>
     </form>
+    ${noteEditing ? renderNoteEditor() : ''}
     <div class="item-list">${notes.length ? notes.map((note) => `<article class="item"><div class="item-row"><div><strong>${note.pinned ? '📌 ' : ''}${escapeHtml(note.title || tr('Sin título'))}</strong><br><small>${note.type === 'drawing' ? tr('Dibujo local') : new Date(note.updatedAt ?? note.createdAt).toLocaleString(locale())}</small></div></div><p>${note.type === 'drawing' ? tr('Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.') : escapeHtml(note.content).replace(/\n/g, '<br>')}</p><div class="actions"><button data-action="edit-note" data-id="${note.id}">${tr('Editar')}</button><button data-action="pin-note" data-id="${note.id}">${tr(note.pinned ? 'Desfijar' : 'Fijar')}</button><button data-action="archive-note" data-id="${note.id}">${tr('Archivar')}</button><button class="danger" data-action="delete-note" data-id="${note.id}">${tr('Eliminar')}</button></div></article>`).join('') : `<div class="empty card">${tr('No hay notas activas.')}</div>`}</div>`
+}
+
+// La tablet reordena y completa los campos al guardar, así que no sirve comparar el evento entero.
+function sameRevision(left, right) {
+  return left.updatedAt === right.updatedAt
 }
 
 function isLocalEvent(event) {
   return !event.source || event.source === 'local'
+}
+
+const calendarProviderNames = { google: 'Google', outlook: 'Outlook' }
+
+function connectedCalendarProviders() {
+  const accounts = Array.isArray(dashboard.calendarAccounts) ? dashboard.calendarAccounts : []
+  return Object.keys(calendarProviderNames).filter((provider) => accounts.some((account) => account.provider === provider && account.enabled !== false))
+}
+
+// La tablet guarda una copia por cuenta; en la lista basta con una fila si son iguales.
+function joinCalendarCopies(events) {
+  const instant = (date, time, timeZone) => {
+    const utc = Date.parse(`${date}T${time}:00Z`)
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || tabletTimeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(utc))
+      const value = (type) => parts.find((part) => part.type === type).value
+      return utc * 2 - Date.parse(`${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}:00Z`)
+    } catch { return `${date}T${time} ${timeZone}` }
+  }
+  const key = (event) => JSON.stringify([event.title, event.allDay, event.allDay ? [event.date, event.endDate] : [instant(event.date, event.startTime, event.timeZone), instant(event.endDate || event.date, event.endTime, event.timeZone)]])
+  const outlook = new Map()
+  for (const event of events) if (event.source === 'outlook') outlook.set(key(event), [...(outlook.get(key(event)) ?? []), event])
+  const hidden = new Set()
+  const both = new Set()
+  if (outlook.size) for (const event of events) {
+    const twin = event.source === 'google' ? outlook.get(key(event))?.shift() : null
+    if (twin) { hidden.add(twin.id); both.add(event.id) }
+  }
+  return events.filter((event) => !hidden.has(event.id)).map((event) => both.has(event.id) ? { ...event, inBothCalendars: true } : event)
 }
 
 function calendarToday() {
@@ -449,12 +507,31 @@ function calendarToday() {
   return `${value('year')}-${value('month')}-${value('day')}`
 }
 
+// Los avisos se mueven lo mismo que el inicio del evento.
+function shiftCalendarReminders(form, field) {
+  const previous = field.dataset.previous ?? field.defaultValue
+  if (!field.value || !field.validity.valid) return
+  field.dataset.previous = field.value
+  if (!previous || previous === field.value) return
+  const instant = (date, time) => Date.parse(`${date}T${time}:00Z`)
+  const offset = field.name === 'date' ? instant(field.value, '00:00') - instant(previous, '00:00') : instant('2000-01-01', field.value) - instant('2000-01-01', previous)
+  form.querySelectorAll('[data-reminder-id]').forEach((row) => {
+    const date = row.querySelector('[name="reminderDate"]')
+    const time = row.querySelector('[name="reminderTime"]')
+    const moved = new Date(instant(date.value, time.value) + offset)
+    if (Number.isNaN(moved.getTime())) return
+    date.value = moved.toISOString().slice(0, 10)
+    time.value = moved.toISOString().slice(11, 16)
+  })
+}
+
 function reminderFields(reminder) {
   return `<div class="calendar-reminder-fields" data-reminder-id="${escapeHtml(reminder.id)}"><label>${tr('Fecha del aviso')}<input name="reminderDate" type="date" value="${escapeHtml(reminder.date)}" required /></label><label>${tr('Hora del aviso')}<input name="reminderTime" type="time" value="${escapeHtml(reminder.time)}" required /></label><button type="button" class="danger" data-action="remove-calendar-reminder" aria-label="${tr('Quitar aviso')}">×</button></div>`
 }
 
 function renderCalendar() {
-  const events = [...dashboard.calendarEvents].sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
+  const providers = connectedCalendarProviders()
+  const events = joinCalendarCopies(dashboard.calendarEvents).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
   const today = calendarToday()
   const item = calendarEditing ?? { type: 'event', title: '', date: today, endDate: today, startTime: '09:00', endTime: '10:00', recurrence: 'none', allDay: false, location: '', notes: '', reminders: [], timeZone: tabletTimeZone }
   const options = (values, selected) => values.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}>${tr(label)}</option>`).join('')
@@ -469,10 +546,11 @@ function renderCalendar() {
       <label>${tr('Fecha de fin')}<input name="endDate" type="date" value="${escapeHtml(item.endDate || item.date)}" required /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de inicio')}<input name="startTime" type="time" value="${escapeHtml(item.startTime || '09:00')}" ${item.allDay ? '' : 'required'} /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de fin')}<input name="endTime" type="time" value="${escapeHtml(item.endTime || '10:00')}" ${item.allDay ? '' : 'required'} /></label>
-      <small class="full muted">${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
+      <small class="full muted"><span class="calendar-local-only" ${providers.length && item.type === 'event' ? 'hidden' : ''}>${tr('Se guarda solo en la tablet.')} </span>${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
       <label class="full">${tr('Lugar')}<input name="location" maxlength="100" value="${escapeHtml(item.location || '')}" /></label>
       <label class="full">${tr('Notas')}<textarea name="notes" maxlength="500">${escapeHtml(item.notes || '')}</textarea></label>
       <fieldset class="full calendar-reminders"><legend>${tr('Recordatorios')}</legend><div id="calendar-reminder-list">${(item.reminders || []).map(reminderFields).join('')}</div><button type="button" class="secondary-button" data-action="add-calendar-reminder">+ ${tr('Añadir aviso')}</button></fieldset>
+      ${providers.length ? `<fieldset class="full calendar-publish" ${item.type === 'event' ? '' : 'hidden'}><legend>${tr('Guardar también en')}</legend><div>${providers.map((provider) => `<label class="toggle"><input name="sendTo" type="checkbox" value="${provider}" ${(item.sendTo ?? []).includes(provider) ? 'checked' : ''} />${calendarProviderNames[provider]}</label>`).join('')}</div><small class="muted">${tr('Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.')}</small></fieldset>` : ''}
       <div class="full actions"><button class="primary-button" type="submit">${tr(calendarEditing ? 'Guardar evento' : 'Añadir al calendario')}</button><button type="button" data-action="cancel-calendar-edit">${tr('Cancelar')}</button></div>
     </form>
     <div class="item-list">${events.length ? events.map((event) => {
@@ -481,7 +559,7 @@ function renderCalendar() {
       const dateRange = endDate === event.date ? event.date : `${event.date} → ${endDate}`
       const id = escapeHtml(event.id)
       const local = isLocalEvent(event)
-      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : `${escapeHtml(event.startTime)}–${escapeHtml(event.endTime)}`} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}${!event.allDay && event.timeZone && event.timeZone !== tabletTimeZone ? ` · ${escapeHtml(event.timeZone)}` : ''}</small><br><small>${local ? tr('Calendario local') : `${event.source === 'google' ? 'Google Calendar' : 'Outlook'} · ${tr('Solo lectura · edita en el calendario de origen')}`}${!local && event.syncStatus !== 'synced' ? ` · ${tr('Sincronización pendiente o con error')}` : ''}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div>${local ? `<div class="actions">${event.type === 'task' && (!event.recurrence || event.recurrence === 'none' || event.completed) ? `<button data-action="toggle-event" data-id="${id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}<button data-action="edit-event" data-id="${id}">${tr('Editar evento')}</button><button class="danger" data-action="delete-event" data-id="${id}">${tr('Eliminar')}</button></div>` : ''}</article>`
+      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : `${escapeHtml(event.startTime)}–${escapeHtml(event.endTime)}`} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}${!event.allDay && event.timeZone && event.timeZone !== tabletTimeZone ? ` · ${escapeHtml(event.timeZone)}` : ''}</small><br><small>${local ? event.sendTo?.length ? tr(event.sendError ? 'No se ha podido enviar a {{name}}' : 'Pendiente de enviar a {{name}}', { name: event.sendTo.map((provider) => calendarProviderNames[provider] ?? '').join(', ') }) : tr('Calendario local') : `${event.inBothCalendars ? 'Google Calendar · Outlook' : event.source === 'google' ? 'Google Calendar' : 'Outlook'} · ${tr('Solo lectura · edita en el calendario de origen')}`}${!local && event.syncStatus !== 'synced' ? ` · ${tr('Sincronización pendiente o con error')}` : ''}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div>${local ? `<div class="actions">${event.type === 'task' && (!event.recurrence || event.recurrence === 'none' || event.completed) ? `<button data-action="toggle-event" data-id="${id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}<button data-action="edit-event" data-id="${id}">${tr('Editar evento')}</button><button class="danger" data-action="delete-event" data-id="${id}">${tr('Eliminar')}</button></div>` : ''}</article>`
     }).join('') : `<div class="empty card">${tr('No hay eventos todavía.')}</div>`}</div>`
 }
 
@@ -597,11 +675,11 @@ function renderPhotos() {
   return html
 }
 
-// Formularios para añadir algo: si la tablet cambia mientras se rellenan, se conservan tal cual.
-function findDraftForm() {
-  return ['note-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form']
+// Si la tablet cambia mientras se rellenan estos formularios, se conservan tal cual.
+function findDraftForms() {
+  return ['note-form', 'note-edit-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form', 'night-settings-form']
     .map((id) => document.getElementById(id))
-    .find((form) => form && [...form.elements].some((field) => 'defaultValue' in field && field.value !== field.defaultValue))
+    .filter((form) => form && [...form.elements].some((field) => field.type === 'checkbox' ? field.checked !== field.defaultChecked : 'defaultValue' in field && field.value !== field.defaultValue))
 }
 
 function render() {
@@ -616,14 +694,14 @@ function render() {
   photoUrls.forEach((url) => URL.revokeObjectURL(url))
   photoUrls = []
   const views = { overview: renderOverview, notes: renderNotes, calendar: renderCalendar, clock: renderClock, weather: renderWeather, photos: renderPhotos, layout: renderLayout, settings: renderSettings, feedback: renderFeedback }
-  const draft = findDraftForm()
-  const focused = draft?.contains(document.activeElement) ? document.activeElement : null
+  const drafts = renderedLanguage === language() ? findDraftForms() : []
+  const focused = document.activeElement
+  renderedLanguage = language()
   editorContent.innerHTML = (views[activeTab] ?? views.overview)()
-  const fresh = draft && document.getElementById(draft.id)
-  if (fresh && fresh.textContent === draft.textContent) {
-    fresh.replaceWith(draft)
-    focused?.focus({ preventScroll: true })
-  }
+  drafts.forEach((draft) => {
+    document.getElementById(draft.id)?.replaceWith(draft)
+    if (draft.isConnected && draft.contains(focused)) focused.focus({ preventScroll: true })
+  })
   setConnection(online, tr(online ? 'Sincronización activa' : 'Sin conexión'))
 }
 
@@ -636,6 +714,20 @@ async function handleSubmit(event) {
     const now = new Date().toISOString()
     dashboard.notes.push({ id: localId(), type: 'text', title: data.get('title'), content: data.get('content'), drawing: [], drawingPosition: 'below', drawingVisible: true, color: 'violet', pinned: false, reminderAt: null, archived: false, createdAt: now, updatedAt: now })
     await saveState(tr('Nota creada'), dashboard, form)
+  } else if (form.id === 'note-edit-form') {
+    const note = dashboard.notes.find((item) => item.id === noteEditing?.id && !item.archived)
+    if (!note) { toast(tr('La nota ya no está en la tablet. Copia tu texto si quieres conservarlo.')); return }
+    if (note.title !== noteEditing.title || note.content !== noteEditing.content) {
+      noteEditing = structuredClone(note)
+      render()
+      toast(tr('La nota ha cambiado en la tablet. Pulsa «Guardar nota» otra vez para usar tu texto.'))
+      return
+    }
+    const edited = { ...note, title: data.get('title'), content: String(data.get('content')).replaceAll('\r\n', '\n'), updatedAt: new Date().toISOString() }
+    if (await saveState(tr('Nota guardada'), { ...dashboard, notes: dashboard.notes.map((item) => item.id === note.id ? edited : item) }, form)) {
+      noteEditing = null
+      render()
+    }
   } else if (form.id === 'calendar-form') {
     if (savingState) return
     const title = String(data.get('title') ?? '').trim()
@@ -650,7 +742,7 @@ async function handleSubmit(event) {
       return
     }
     const previous = calendarEditing && dashboard.calendarEvents.find((item) => item.id === calendarEditing.id)
-    if (calendarEditing && (!previous || !isLocalEvent(previous) || JSON.stringify(previous) !== JSON.stringify(calendarEditing))) {
+    if (calendarEditing && (!previous || !isLocalEvent(previous) || !sameRevision(previous, calendarEditing))) {
       toast(tr('El evento ha cambiado en la tablet. Cancela y vuelve a abrirlo.'))
       return
     }
@@ -658,6 +750,10 @@ async function handleSubmit(event) {
     const reminders = [...form.querySelectorAll('[data-reminder-id]')].map((row) => ({ id: row.dataset.reminderId, date: row.querySelector('[name="reminderDate"]').value, time: row.querySelector('[name="reminderTime"]').value }))
     if (reminders.some((reminder) => !reminder.date || !validTime(reminder.time))) return
     const item = { ...(previous || { id: localId(), createdAt: now, color: 'sun' }), source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local', type, recurrence: data.get('recurrence'), completed: type === 'task' && Boolean(previous?.completed), title, date, endDate, startTime, endTime, allDay, timeZone: previous?.timeZone || tabletTimeZone, location: data.get('location'), notes: data.get('notes'), reminders, updatedAt: now }
+    const sendTo = type === 'event' ? data.getAll('sendTo') : []
+    delete item.sendError
+    if (sendTo.length) item.sendTo = sendTo
+    else delete item.sendTo
     const calendarEvents = previous ? dashboard.calendarEvents.map((event) => event.id === previous.id ? item : event) : [...dashboard.calendarEvents, item]
     if (await saveState(tr('Calendario actualizado'), { ...dashboard, calendarEvents })) {
       calendarEditing = null
@@ -691,11 +787,23 @@ async function handleSubmit(event) {
     if (!dashboard.selectedWeatherLocationId) dashboard.selectedWeatherLocationId = location.id
     await saveState(tr('Ubicación añadida'), dashboard, form)
   } else if (form.id === 'photo-form') {
+    if (uploadingPhotos) return
     const files = [...form.querySelector('[name="photos"]').files]
-    for (const file of files) {
-      toast(tr('Subiendo {{name}}…', { name: file.name }))
-      await api('/api/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
+    const submit = form.querySelector('[type=submit]')
+    uploadingPhotos = true
+    submit.disabled = true
+    try {
+      for (const file of files) {
+        if (uploadedPhotos.has(file)) continue // Ya se subió antes de que fallara otra.
+        toast(tr('Subiendo {{name}}…', { name: file.name }))
+        await api('/api/photos', { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
+        uploadedPhotos.add(file)
+      }
+    } finally {
+      uploadingPhotos = false
+      submit.disabled = false
     }
+    uploadedPhotos = new WeakSet()
     form.reset()
     await loadState(true)
     toast(files.length === 1 ? tr('Foto guardada en la tablet') : tr('{{count}} fotos guardadas en la tablet', { count: files.length }))
@@ -711,7 +819,7 @@ async function handleSubmit(event) {
       nightAlarmVolume: clampNumber(form.elements.nightAlarmVolume.value, 0, 100, 30),
       nightMediaVolume: clampNumber(form.elements.nightMediaVolume.value, 0, 100, 12),
     })
-    await saveState(tr('Modo nocturno actualizado en la tablet'))
+    await saveState(tr('Modo nocturno actualizado en la tablet'), dashboard, form)
   } else if (form.id === 'feedback-form') {
     if (sendingFeedback) return
     const payload = {
@@ -742,6 +850,16 @@ async function handleSubmit(event) {
   }
 }
 
+function discardNoteEdit() {
+  const form = document.querySelector('#note-edit-form')
+  if (!form) { noteEditing = null; return true }
+  const changed = [...form.querySelectorAll('input, textarea')].some((field) => field.value !== field.defaultValue)
+  if (changed && !confirm(tr('¿Descartar los cambios de la nota?'))) return false
+  form.remove()
+  noteEditing = null
+  return true
+}
+
 async function handleAction(event) {
   const control = event.target.closest('[data-action]')
   if (!control || !online || !dashboard || savingState) return
@@ -761,11 +879,16 @@ async function handleAction(event) {
   } else if (action === 'edit-note') {
     const note = dashboard.notes.find((item) => item.id === id)
     if (!note || note.type === 'drawing') return
-    const title = prompt(tr('Título de la nota'), note.title)
-    if (title === null) return
-    const content = prompt(tr('Contenido de la nota'), note.content)
-    if (content === null) return
-    Object.assign(note, { title: title.slice(0,80), content: content.slice(0,2000), updatedAt: new Date().toISOString() })
+    if (!discardNoteEdit()) return
+    noteEditing = structuredClone(note)
+    render()
+    editorContent.querySelector('#note-edit-form').scrollIntoView?.({ block: 'start' })
+    return
+  } else if (action === 'cancel-note-edit') {
+    control.closest('form').remove()
+    noteEditing = null
+    render()
+    return
   } else if (action === 'pin-note') {
     const note = dashboard.notes.find((item) => item.id === id); if (note) { note.pinned = !note.pinned; note.updatedAt = new Date().toISOString() }
   } else if (action === 'archive-note') {
@@ -843,10 +966,23 @@ async function beginPairing() {
     const body = await result.json()
     if (!result.ok) throw new Error(body.error)
     message.textContent = tr('Solicitud enviada. Acéptala físicamente en la tablet.')
+    const pollUntil = Date.now() + PAIRING_POLL_LIMIT_MS
+    let polling = false
     const poll = window.setInterval(async () => {
+      if (polling) return
+      polling = true
       try {
-        const response = await fetch(`/api/pair/request/${encodeURIComponent(body.requestId)}?pairingToken=${encodeURIComponent(pairingToken)}`)
-        const status = await response.json()
+        let response
+        let status
+        try {
+          response = await fetch(`/api/pair/request/${encodeURIComponent(body.requestId)}?pairingToken=${encodeURIComponent(pairingToken)}`)
+          status = await response.json()
+        } catch {
+          // Un corte de red no anula la solicitud: la tablet puede aceptarla mientras tanto.
+          if (Date.now() >= pollUntil) throw new Error(tr('La solicitud ha caducado. Genera otro QR.'))
+          message.textContent = tr('Sin conexión con la tablet. Reintentando…')
+          return
+        }
         if (!response.ok) throw new Error(status.error)
         if (status.status === 'approved' && status.credential) {
           window.clearInterval(poll)
@@ -861,11 +997,15 @@ async function beginPairing() {
           window.clearInterval(poll)
           button.disabled = false
           message.textContent = tr(status.status === 'rejected' ? 'La solicitud se ha rechazado.' : 'La solicitud ha caducado. Genera otro QR.')
+        } else {
+          message.textContent = tr('Solicitud enviada. Acéptala físicamente en la tablet.')
         }
       } catch (error) {
         window.clearInterval(poll)
         button.disabled = false
         message.textContent = error.message
+      } finally {
+        polling = false
       }
     }, 1200)
   } catch (error) {
@@ -880,6 +1020,7 @@ tabs.forEach((tab) => tab.addEventListener('click', () => {
     if (calendarFormDirty && !confirm(tr('¿Descartar los cambios del evento?'))) return
     calendarEditing = null; calendarFormDirty = false
   }
+  if (activeTab === 'notes' && tab.dataset.tab !== 'notes' && !discardNoteEdit()) return
   activeTab = tab.dataset.tab
   tabs.forEach((candidate) => {
     candidate.classList.toggle('active', candidate === tab)
@@ -907,7 +1048,13 @@ editorContent.addEventListener('change', (event) => {
       label.hidden = event.target.checked
       label.querySelector('input').required = !event.target.checked
     })
+    if (event.target.name === 'date' || event.target.name === 'startTime') shiftCalendarReminders(form, event.target)
     if (event.target.name === 'date' && form.elements.endDate.value < event.target.value) form.elements.endDate.value = event.target.value
+    if (event.target.name === 'type' && form.querySelector('.calendar-publish')) {
+      const canPublish = event.target.value === 'event'
+      form.querySelector('.calendar-publish').hidden = !canPublish
+      form.querySelector('.calendar-local-only').hidden = canPublish
+    }
     if (event.target.name === 'type' && event.target.value === 'birthday' && form.elements.recurrence.value === 'none') form.elements.recurrence.value = 'yearly'
   }
   if (event.target.name !== 'nightModeEnabled') return
@@ -921,7 +1068,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=17').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=21').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))
@@ -935,7 +1082,14 @@ async function boot() {
   showOnly('app')
   try {
     await loadState(true)
+    if (pairingToken) history.replaceState({}, '', '/')
   } catch { }
+  if (!credential && pairingToken) {
+    // La credencial guardada estaba revocada: el QR recién escaneado permite volver a vincular.
+    showOnly('pair')
+    setConnection(false, tr('Pendiente de autorización'))
+    return
+  }
   if (credential) connectSocket()
 }
 

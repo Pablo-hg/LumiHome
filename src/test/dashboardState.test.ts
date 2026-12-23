@@ -107,6 +107,10 @@ describe('migraciones del estado', () => {
     expect(loadDashboardState(JSON.stringify({ preferences: { themeId: 'inexistente' } })).preferences.themeId).toBe('original')
   })
 
+  it('pasa a Ciruela a quien tenía elegido Mediterráneo', () => {
+    expect(loadDashboardState(JSON.stringify({ preferences: { themeId: 'mediterranean' } })).preferences.themeId).toBe('plum')
+  })
+
   it('conserva opciones válidas del paginador y descarta valores desconocidos', () => {
     const configured = loadDashboardState(JSON.stringify({ preferences: {
       pageNavigationStyle: 'labels',
@@ -147,5 +151,6 @@ describe('migraciones del estado', () => {
     expect(state.preferences.assistantEnabled).toBe(true)
     expect(state.preferences.assistantVoiceEnabled).toBe(true)
     expect(state.preferences.assistantReadAloud).toBe(false)
+    expect(state.preferences.assistantWakeWordEnabled).toBe(false)
   })
 })

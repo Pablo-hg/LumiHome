@@ -1,11 +1,18 @@
+import type { CalendarProviderId } from '../calendarSync/contracts'
+import { CALENDAR_PROVIDERS } from '../calendarSync/publish'
 import { tx } from '../i18n'
+import { isChangeType, validateChange, type AssistantChange, type AssistantChangeRequest } from './itemChanges'
 
 export type AssistantCommand =
+  | AssistantChangeRequest
+  | AssistantChange
+  | { type: 'read_list'; args: { list: string } }
   | { type: 'get_current_datetime'; args: { part: 'time' | 'date' } }
   | { type: 'get_daily_summary'; args: { date: string } }
   | { type: 'get_weather'; args: { period: 'now' | 'today' | 'tomorrow' | 'next_week' } }
   | { type: 'get_calendar'; args: { from: string; to: string; type?: 'task' | 'event' | 'birthday'; taskStatus?: 'completed' | 'pending' } }
   | { type: 'search_tasks'; args: { query: string } }
+  | { type: 'find_calendar'; args: { query: string } }
   | { type: 'get_notes'; args: { limit: number } }
   | { type: 'search_notes'; args: { query: string; limit: number } }
   | { type: 'read_note'; args: { query: string } }
@@ -13,7 +20,7 @@ export type AssistantCommand =
   | { type: 'get_clock_status'; args: { include: 'alarms' | 'timers' | 'both' } }
   | { type: 'create_task_reminder'; args: { title: string; date: string; timeZone: string; time: string; reminderMinutesBefore?: number } }
   | { type: 'create_birthday'; args: { title: string; date: string; timeZone: string } }
-  | { type: 'create_event'; args: { title: string; date: string; timeZone: string; startTime: string; endTime: string } }
+  | { type: 'create_event'; args: { title: string; date: string; timeZone: string; startTime: string; endTime: string; sendTo?: CalendarProviderId[] } }
   | { type: 'request_note_rename'; args: { title: string; newTitle: string } }
   | { type: 'rename_local_note'; args: { id: string; expected: string; title: string; newTitle: string } }
   | { type: 'request_event_change'; args: { title: string; action: 'rename'; newTitle: string; date?: string } }
@@ -42,6 +49,10 @@ export interface AssistantTimeContext {
   timeZone: string
   hour?: number
   minute?: number
+  /** Es una cita: al saber la hora se propone un evento de una hora, no una tarea. */
+  event?: boolean
+  /** No se dijo el día: si la hora de hoy ya ha pasado, es mañana. */
+  nextIfPast?: boolean
 }
 
 export class AssistantTimeRequired extends Error {
@@ -101,7 +112,7 @@ const isRepeatDays = (value: unknown): value is number[] =>
   new Set(value).size === value.length &&
   value.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)
 
-export const requiresAssistantConfirmation = (command: AssistantCommand): boolean => WRITE_COMMANDS.has(command.type)
+export const requiresAssistantConfirmation = (command: AssistantCommand): boolean => WRITE_COMMANDS.has(command.type) || isChangeType(command.type)
 
 export function validateAssistantCommand(value: unknown): AssistantCommand {
   if (!isRecord(value) || typeof value.type !== 'string' || !isRecord(value.args)) {
@@ -109,6 +120,10 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
   }
 
   const { type, args } = value
+  if (isChangeType(type)) {
+    const change = validateChange(type, args)
+    if (change) return change
+  }
   switch (type) {
     case 'get_current_datetime':
       if (!hasOnlyKeys(args, ['part']) || (args.part !== 'time' && args.part !== 'date')) break
@@ -125,9 +140,13 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
       if (Date.parse(args.from) > Date.parse(args.to)) break
       if (Date.parse(`${args.to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${args.from.slice(0, 10)}T00:00:00Z`) > 31 * 86_400_000) break
       return { type, args: { from: args.from, to: args.to, ...(args.type === 'task' || args.type === 'event' || args.type === 'birthday' ? { type: args.type } : {}), ...(args.taskStatus === 'completed' || args.taskStatus === 'pending' ? { taskStatus: args.taskStatus } : {}) } }
+    case 'find_calendar':
     case 'search_tasks':
       if (!hasOnlyKeys(args, ['query']) || !isNonEmptyText(args.query, 120)) break
       return { type, args: { query: args.query.trim() } }
+    case 'read_list':
+      if (!hasOnlyKeys(args, ['list']) || !isNonEmptyText(args.list, 60)) break
+      return { type, args: { list: args.list.trim() } }
     case 'get_notes':
       if (!hasOnlyKeys(args, ['limit']) || !Number.isInteger(args.limit) || (args.limit as number) < 1 || (args.limit as number) > 10) break
       return { type, args: { limit: args.limit as number } }
@@ -149,9 +168,9 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
       return { type, args: { title: args.title.trim(), date: args.date, timeZone: args.timeZone, time: args.time, reminderMinutesBefore: (args.reminderMinutesBefore as number | undefined) ?? 60 } }
     }
     case 'create_event': {
-      if (!hasOnlyKeys(args, ['title', 'date', 'timeZone', 'startTime', 'endTime']) || !isNonEmptyText(args.title, 120) || !isDateOnly(args.date) || !isNonEmptyText(args.timeZone, 100) || typeof args.startTime !== 'string' || typeof args.endTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.endTime) || args.endTime <= args.startTime) break
+      if (!hasOnlyKeys(args, ['title', 'date', 'timeZone', 'startTime', 'endTime', ...('sendTo' in args ? ['sendTo'] : [])]) || ('sendTo' in args && !(Array.isArray(args.sendTo) && args.sendTo.every((provider) => CALENDAR_PROVIDERS.includes(provider)))) || !isNonEmptyText(args.title, 120) || !isDateOnly(args.date) || !isNonEmptyText(args.timeZone, 100) || typeof args.startTime !== 'string' || typeof args.endTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.endTime) || args.endTime <= args.startTime) break
       try { new Intl.DateTimeFormat('en', { timeZone: args.timeZone }).format() } catch { break }
-      return { type, args: { title: args.title.trim(), date: args.date, timeZone: args.timeZone, startTime: args.startTime, endTime: args.endTime } }
+      return { type, args: { title: args.title.trim(), date: args.date, timeZone: args.timeZone, startTime: args.startTime, endTime: args.endTime, ...(Array.isArray(args.sendTo) ? { sendTo: CALENDAR_PROVIDERS.filter((provider) => (args.sendTo as unknown[]).includes(provider)) } : {}) } }
     }
     case 'request_note_rename':
       if (!hasOnlyKeys(args, ['title', 'newTitle']) || !isNonEmptyText(args.title, 120) || !isNonEmptyText(args.newTitle, 120)) break

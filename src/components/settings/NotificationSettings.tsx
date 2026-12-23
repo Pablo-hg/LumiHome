@@ -18,7 +18,8 @@ const INITIAL_STATE: ViewState = {
   error: false,
 }
 
-export function NotificationSettings() {
+/** Con `onlyProblems` solo aparece si un permiso impide avisar a tiempo. */
+export function NotificationSettings({ onlyProblems = false }: { onlyProblems?: boolean }) {
   const [status, setStatus] = useState<ViewState>(INITIAL_STATE)
 
   const refresh = useCallback(async () => {
@@ -40,6 +41,9 @@ export function NotificationSettings() {
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refresh])
+
+  const ready = status.display === 'granted' && (status.exactAlarm === 'granted' || status.exactAlarm === 'not-required')
+  if (onlyProblems && (status.loading || status.error || !status.supported || ready)) return null
 
   if (status.loading) {
     return <div className="settings-row notification-permission-row" aria-live="polite"><span className="settings-icon"><BellRing size={20} /></span><span className="settings-copy"><strong>{tx('Notificaciones')}</strong><small>{tx('Comprobando permisos de Android…')}</small></span></div>

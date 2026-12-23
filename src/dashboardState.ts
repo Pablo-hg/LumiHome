@@ -7,7 +7,7 @@ export type DashboardPageId = 'dashboard' | 'assistant' | 'calendar' | 'clock' |
 
 export type DashboardPageKind = 'grid' | 'fullscreen'
 
-export type DashboardThemeId = 'original' | 'warm' | 'amoled' | 'retro' | 'glass' | 'nordic' | 'swiss' | 'mediterranean' | 'monochrome' | 'brutalist'
+export type DashboardThemeId = 'original' | 'warm' | 'amoled' | 'retro' | 'glass' | 'nordic' | 'swiss' | 'plum' | 'monochrome' | 'brutalist'
 
 export type PageNavigationStyle = 'dock' | 'labels' | 'segmented' | 'minimal'
 
@@ -56,6 +56,7 @@ export interface DashboardPreferences {
   nightMediaVolume: number
   assistantEnabled: boolean
   assistantVoiceEnabled: boolean
+  assistantWakeWordEnabled: boolean
   assistantReadAloud: boolean
   assistantSpeechVoice: string
   assistantVoiceProfile: AssistantVoiceProfile
@@ -135,8 +136,20 @@ export interface CalendarEventReminder {
   time: string
 }
 
+export interface CalendarEventCopy {
+  provider: import('./calendarSync/contracts').CalendarProviderId
+  accountId: string | null
+  calendarId: string | null
+}
+
 export interface CalendarEvent {
   id: string
+  /** Cuentas a las que falta enviar un evento local. */
+  sendTo?: import('./calendarSync/contracts').CalendarProviderId[]
+  sendError?: string
+  /** Solo en pantalla, nunca se guardan: ver joinCalendarCopies. */
+  copies?: CalendarEventCopy[]
+  pendingCopy?: { eventId: string; providers: import('./calendarSync/contracts').CalendarProviderId[]; error: string | null }
   source: import('./calendarSync/contracts').CalendarSource
   nativeCategory?: NativeCalendarEventCategory
   isHoliday?: boolean
@@ -202,11 +215,11 @@ export const DASHBOARD_THEMES: DashboardThemeDefinition[] = [
   { id: 'warm', label: 'Cálido', detail: 'Papel y terracota' },
   { id: 'amoled', label: 'AMOLED', detail: 'Instrumentos nocturnos' },
   { id: 'retro', label: 'Retro', detail: 'Estudio de los setenta' },
-  { id: 'glass', label: 'Cristal', detail: 'Vidrio y luz' },
+  { id: 'glass', label: 'Cristal', detail: 'Vidrio claro y luz' },
   { id: 'original', label: 'Original', detail: 'Azul en calma' },
   { id: 'nordic', label: 'Nórdico', detail: 'Claro y botánico' },
   { id: 'swiss', label: 'Suizo', detail: 'Precisión azul' },
-  { id: 'mediterranean', label: 'Mediterráneo', detail: 'Cal y cerámica' },
+  { id: 'plum', label: 'Ciruela', detail: 'Noche cálida, coral y oro' },
   { id: 'monochrome', label: 'Monocromo', detail: 'Tinta y papel' },
   { id: 'brutalist', label: 'Brutalista', detail: 'Bloques expresivos' },
 ]
@@ -254,6 +267,7 @@ export const DEFAULT_DASHBOARD_STATE: DashboardState = {
     nightMediaVolume: 12,
     assistantEnabled: true,
     assistantVoiceEnabled: true,
+    assistantWakeWordEnabled: false,
     assistantReadAloud: false,
     assistantSpeechVoice: '',
     assistantVoiceProfile: 'es_female',
@@ -299,6 +313,12 @@ function isPageId(value: unknown): value is DashboardPageId {
 
 function isThemeId(value: unknown): value is DashboardThemeId {
   return DASHBOARD_THEMES.some((theme) => theme.id === value)
+}
+
+/** Ciruela sustituyó a Mediterráneo: quien lo tenía elegido conserva el octavo tema. */
+function readThemeId(value: unknown): DashboardThemeId {
+  if (value === 'mediterranean') return 'plum'
+  return isThemeId(value) ? value : DEFAULT_DASHBOARD_STATE.preferences.themeId
 }
 
 function readNoteColor(value: unknown): NoteColor {
@@ -449,8 +469,12 @@ function readCalendarEvents(value: unknown): CalendarEvent[] {
       if (typeof reminder.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminder.time)) return []
       return [{ id: reminder.id, date: reminder.date, time: reminder.time }]
     }) : []
+    const sendTo = source === 'local' && type === 'event' && Array.isArray(event.sendTo)
+      ? (['google', 'outlook'] as const).filter((provider) => event.sendTo?.includes(provider))
+      : []
     return [{
       id: event.id,
+      ...(sendTo.length > 0 ? { sendTo, ...(typeof event.sendError === 'string' ? { sendError: event.sendError.slice(0, 500) } : {}) } : {}),
       source,
       accountId: source !== 'local' && typeof event.accountId === 'string' ? event.accountId : null,
       calendarId: source !== 'local' && typeof event.calendarId === 'string' ? event.calendarId : null,
@@ -673,9 +697,7 @@ export function loadDashboardState(serializedState?: string): DashboardState {
       preferences: {
         language: parsedPreferences.language === 'en' ? 'en' : 'es',
         clockWidgetStyle: readClockWidgetStyle(parsedPreferences.clockWidgetStyle),
-        themeId: isThemeId(parsedPreferences.themeId)
-          ? parsedPreferences.themeId
-          : DEFAULT_DASHBOARD_STATE.preferences.themeId,
+        themeId: readThemeId(parsedPreferences.themeId),
         navigationSeconds: NAVIGATION_OPTIONS.has(parsedPreferences.navigationSeconds ?? 0)
           ? parsedPreferences.navigationSeconds as number
           : DEFAULT_DASHBOARD_STATE.preferences.navigationSeconds,
@@ -744,6 +766,7 @@ export function loadDashboardState(serializedState?: string): DashboardState {
         assistantVoiceEnabled: typeof parsedPreferences.assistantVoiceEnabled === 'boolean'
           ? parsedPreferences.assistantVoiceEnabled
           : DEFAULT_DASHBOARD_STATE.preferences.assistantVoiceEnabled,
+        assistantWakeWordEnabled: parsedPreferences.assistantWakeWordEnabled === true,
         assistantReadAloud: typeof parsedPreferences.assistantReadAloud === 'boolean'
           ? parsedPreferences.assistantReadAloud
           : DEFAULT_DASHBOARD_STATE.preferences.assistantReadAloud,

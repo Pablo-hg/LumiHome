@@ -1,0 +1,153 @@
+/* Reglas comunes a los diez temas: usan los colores y radios de cada tema en
+   controles que antes tenían valores fijos. Se importa el último. */
+
+/* Alarmas: una alarma apagada sigue siendo editable, así que se atenúa el
+   fondo y el color del texto, no toda la fila. */
+.tablet-shell[data-theme] .alarm-row.is-disabled { background: transparent; border-style: dashed; }
+.tablet-shell[data-theme] .alarm-row.is-disabled :is(.alarm-summary, .alarm-summary > strong, .alarm-summary b, .alarm-summary small) { color: var(--ui-text-muted); }
+.tablet-shell[data-theme] .alarm-toggle:not(.is-on) { box-shadow: inset 0 0 0 1px var(--ui-focus); }
+
+/* Deslizadores: la pista nativa cambia sola a oscura con acentos claros. */
+.tablet-shell[data-theme] .settings-range-content input[type="range"] { appearance: none; background: transparent; height: 32px; }
+.tablet-shell[data-theme] .settings-range-content input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--ui-action-label) var(--range-fill, 0%), color-mix(in srgb, var(--ui-text) 22%, var(--ui-panel-solid)) var(--range-fill, 0%));
+  border-radius: 99px;
+  height: 8px;
+}
+.tablet-shell[data-theme] .settings-range-content input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--ui-action);
+  border: 2px solid var(--ui-action-label);
+  border-radius: 50%;
+  box-sizing: border-box;
+  height: 24px;
+  margin-top: -8px;
+  width: 24px;
+}
+.tablet-shell[data-theme] .settings-range-content input[type="range"]:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 3px; }
+
+/* Casillas y opciones: las nativas sin marcar traen un relleno ajeno a la paleta. */
+.tablet-shell[data-theme] :is(.note-list-row > input[type="checkbox"], .clock-style-option input) {
+  appearance: none;
+  background: var(--ui-panel-solid) center / 78% no-repeat;
+  border: 2px solid var(--ui-text-muted);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.tablet-shell[data-theme] .note-list-row > input[type="checkbox"] { border-radius: min(6px, var(--ui-radius-control)); display: grid; place-items: center; }
+.tablet-shell[data-theme] .note-list-row > input[type="checkbox"]:checked { background-color: var(--ui-action); border-color: var(--ui-action-label); }
+.tablet-shell[data-theme] .note-list-row > input[type="checkbox"]:checked::before {
+  border: solid var(--ui-action-text);
+  border-width: 0 2.5px 2.5px 0;
+  content: "";
+  height: 10px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 5px;
+}
+.tablet-shell[data-theme] .clock-style-option input { border-radius: 50%; }
+.tablet-shell[data-theme] .clock-style-option input:checked { border: 6px solid var(--ui-action-label); }
+
+/* Visor de fotos. */
+.tablet-shell[data-theme] .gallery-viewer footer { background: var(--ui-panel-solid); border-color: var(--ui-border-strong); border-radius: var(--ui-radius-control); color: var(--ui-text); }
+.tablet-shell[data-theme] .gallery-viewer footer > div:first-child > span { color: var(--ui-text-muted); }
+.tablet-shell[data-theme] .gallery-viewer footer button { border-radius: var(--ui-radius-control); min-height: 44px; }
+.tablet-shell[data-theme] .gallery-viewer footer button.is-danger { border-color: var(--theme-danger); color: var(--theme-danger); font-weight: 750; }
+.tablet-shell[data-theme] .gallery-delete-confirm { border-radius: calc(var(--ui-radius-control) + 4px); }
+.tablet-shell[data-theme] .gallery-delete-confirm small { font-size: .8125rem; }
+
+/* Textos pequeños: 11 px solo en el mes, donde no cabe más; 12 px en el resto. */
+.tablet-shell[data-theme] .calendar-cell-events > span { font-size: .6875rem; }
+.tablet-shell[data-theme] :is(
+  .calendar-timeline-event small, .calendar-three-day-date-row > button small,
+  .calendar-timeline-all-day, .calendar-time-axis time,
+  .calendar-upcoming-month, .calendar-hide-completed span, .assistant-status small,
+  .calendar-recurrence-options button, .calendar-provider small, .calendar-provider em,
+  .app-update-demo-badge, .utility-tabs button, .weather-empty-state > button,
+  .weather-forecast-panel small, .lumi-voice-indicator small, .weekday-picker legend,
+  .alarm-name-field > span, .calendar-reminder-presets button,
+  .calendar-event-editor label > span, .calendar-color-field > span,
+  .calendar-type-field > span, .calendar-recurrence-field > span, .time-picker-label
+) { font-size: .75rem; }
+.tablet-shell[data-theme] .calendar-timeline-event strong { font-size: .8125rem; }
+
+.tablet-shell[data-theme] .calendar-cell-events > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* En una celda del mes el nombre importa más que la marca de repetición, que sigue en la agenda. */
+.calendar-cell-events .calendar-recurrence-mark { display: none; }
+
+/* Las cuentas muestran el correo y el motivo del error completos; los botones van debajo. */
+.tablet-shell[data-theme] .calendar-provider { align-items: start; grid-template-columns: 32px minmax(0, 1fr); }
+.tablet-shell[data-theme] .calendar-provider-actions { grid-column: 2; justify-content: flex-start; }
+.tablet-shell[data-theme] .calendar-provider-copy > :is(small, em) { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+
+/* Zonas táctiles de 44 px: crece el control si hay sitio; si no, solo el área que responde al dedo. */
+.tablet-shell[data-theme] :is(
+  .calendar-type-option, .calendar-recurrence-options button, .calendar-provider button,
+  .text-action, .alarm-done, .sound-preview, .weather-empty-state > button,
+  .utility-tabs button, .gallery-actions button, .gallery-empty button, .timer-summary,
+  .calendar-today-button, .calendar-hide-completed, .calendar-back-to-month,
+  .calendar-toolbar .primary-action, .calendar-three-day-actions button, .calendar-reminder-delete
+) { min-height: 44px; }
+.tablet-shell[data-theme] :is(.editor-close, .calendar-event-editor .editor-close) { height: 44px; width: 44px; }
+.tablet-shell[data-theme] .weather-location-chip .weather-chip-action { min-height: 44px; min-width: 44px; }
+.tablet-shell[data-theme] .note-list-row { grid-template-columns: 38px 22px minmax(0, 1fr) 44px; }
+.tablet-shell[data-theme] .note-list-remove { height: 44px; width: 44px; }
+.tablet-shell[data-theme] :is(.color-dot, .calendar-color) { height: 30px; position: relative; width: 30px; }
+.tablet-shell[data-theme] .calendar-color-field > div { gap: 14px; }
+.tablet-shell[data-theme] :is(.alarm-toggle, .weather-refresh) { position: relative; }
+.tablet-shell[data-theme] :is(.color-dot, .calendar-color, .alarm-toggle, .weather-refresh)::after { content: ""; inset: -9px -7px; position: absolute; }
+
+/* El botón de Lumi mide 52 px y flota en la esquina: el contenido deja libre
+   esa franja en lugar de quedar debajo. */
+.tablet-shell:not(.page-nav-style-dock.page-nav-position-bottom):has(.assistant-floating-button) .tablet-content {
+  padding-bottom: calc(76px + var(--assistant-nav-offset, 0px) + env(safe-area-inset-bottom, 0px));
+}
+.tablet-shell.page-nav-position-top:has(.assistant-floating-button) .tablet-content {
+  padding-top: calc(16px + var(--page-nav-edge-size) + env(safe-area-inset-top, 0px));
+}
+.tablet-shell:not(.page-nav-position-right):has(.assistant-floating-button) :is(.settings-page, .weather-page) {
+  padding-right: max(0px, calc(74px - clamp(26px, 4vw, 54px)));
+}
+
+/* Con la barra inferior ancha o el dock arriba, las horas del widget Tiempo no
+   caben enteras: mejor no mostrarlas que enseñar medio icono. */
+@container dashboard-widget (max-height: 320px) {
+  .widget-size-1x2 .weather-card .weather-hours { display: none; }
+}
+
+/* Esquinas rectas también en las superficies con radio propio. */
+.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) :is(
+  .assistant-popup, .pairing-panel, .app-update-progress, .app-update-notes, .gallery-screensaver-agenda,
+  .mobile-server-status, .authorized-device, .pairing-request
+) { border-radius: var(--ui-radius-panel); }
+.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) :is(
+  .assistant-confirmation header > span, .assistant-confirmation > ul,
+  .assistant-confirmation-actions button, .mobile-status-icon, .mobile-pair-button, .mobile-admin-message,
+  .pairing-address, .pairing-qr, .pairing-qr-placeholder, .pairing-request-actions button,
+  .authorized-device-copy input, .authorized-devices-heading span, .gallery-screensaver-agenda > div
+) { border-radius: var(--ui-radius-control); }
+
+.tablet-shell[data-theme="amoled"] .calendar-toolbar { gap: 6px; }
+.tablet-shell[data-theme="amoled"] .calendar-toolbar button { letter-spacing: -.05em; padding-inline: 8px; }
+
+/* La letra de ancho fijo de AMOLED ocupa más: se compacta donde se cortaban fechas y títulos. */
+.tablet-shell[data-theme="amoled"] :is(.calendar-event-copy, .calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span) { letter-spacing: -.05em; }
+
+/* Editor de eventos: Hora comparte rótulo con Día, Mes y Año, y el fin en el
+   mismo día no ocupa todo el ancho. */
+.calendar-boundary-fields .time-picker-label { letter-spacing: .08em; line-height: normal; text-transform: uppercase; }
+.calendar-boundary-fields .time-picker-field { gap: 6px; align-content: start; }
+.calendar-boundary-fields.is-time-only { max-width: 220px; }
+.calendar-boundary:has(.is-time-only) { align-items: center; display: flex; gap: 14px; }
+.calendar-boundary:has(.is-time-only) .calendar-boundary-label { margin: 0; }
+.calendar-boundary .is-time-only .time-picker-label { display: none; }
+.tablet-shell[data-theme] .calendar-boundary-fields .time-picker-trigger { border-width: 1px; }
+
+/* Guardar y Eliminar siguen a la vista aunque el editor necesite desplazarse. */
+.tablet-shell[data-theme] .calendar-event-editor .alarm-editor-footer { background: var(--ui-panel-solid); bottom: 0; position: sticky; z-index: 1; }
+@media (min-width: 900px) and (max-height: 760px) {
+  .tablet-shell[data-theme] .calendar-event-editor :is(.calendar-type-field, .calendar-recurrence-field) { align-items: center; display: grid; grid-template-columns: 100px minmax(0, 1fr); }
+  .tablet-shell[data-theme] .calendar-event-editor :is(.calendar-type-field, .calendar-recurrence-field) > span { margin: 0; }
+  .calendar-event-editor > .calendar-editor-hint { font-size: .75rem; margin: 0; }
+}

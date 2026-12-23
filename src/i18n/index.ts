@@ -43,6 +43,18 @@ export function activeLocale(language: SupportedLanguage = i18n.resolvedLanguage
   return languageLocales[isSupportedLanguage(language) ? language : 'es']
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Reuses formatters: creating one is slow and the clock re-renders every second. */
+export function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const locale = activeLocale()
+  // The offset renews them if the tablet changes time zone.
+  const key = `${locale}|${new Date().getTimezoneOffset()}|${JSON.stringify(options)}`
+  let formatter = dateFormatters.get(key)
+  if (!formatter) dateFormatters.set(key, formatter = new Intl.DateTimeFormat(locale, options))
+  return formatter
+}
+
 export async function setAppLanguage(language: SupportedLanguage): Promise<void> {
   if (i18n.resolvedLanguage !== language) await i18n.changeLanguage(language)
   document.documentElement.lang = language

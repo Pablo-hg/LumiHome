@@ -1,17 +1,19 @@
 import { reminderLeadTimeMinutes } from '../assistant/taskReminder'
-import { isSpokenCancellation, isSpokenConfirmation, isSpokenEdit } from '../assistant/spokenText'
+import { isSpokenCancellation, isSpokenConfirmation, isSpokenEdit, spokenCalendarTargets } from '../assistant/spokenText'
 import { useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import type { TOptions } from 'i18next'
 import { Bot, Check, Edit3, Mic, MicOff, MessageSquarePlus, Send, Volume2, X } from 'lucide-react'
 import { AssistantTimeRequired, type AssistantTimeContext, validateAssistantCommand, type AssistantCommand, type ValidatedAssistantPlan } from '../assistant/contracts'
 import { addDaysToDateKey, dateKeyToDayNumber } from '../calendarRecurrence'
-import { assistantCommandSummary, formatTimerDuration, type AssistantExecutionResult } from '../assistant/executor'
+import { assistantCommandSummary, formatTimerDuration, providerNames, type AssistantExecutionResult } from '../assistant/executor'
 import { assistantDateText, assistantSpokenDateText } from '../assistant/dateText'
 import { LocalAssistantProvider } from '../assistant/localProvider'
 import { executeAssistantPlan, planAssistantRequest } from '../assistant/prototype'
 import { recognizeAssistantSpeech, speakAssistantText, stopAssistantSpeech, stopAssistantSpeechRecognition } from '../assistant/voice'
 import type { DashboardPageId } from '../dashboardState'
+import { CalendarPublishTargets } from '../components/CalendarPublishTargets'
 import { PageHeader } from '../components/PageHeader'
+import type { CalendarProviderId } from '../calendarSync/contracts'
 import { activeLocale, txFor, type SupportedLanguage } from '../i18n'
 import type { TranslationKey } from '../i18n/translations'
 
@@ -25,6 +27,8 @@ export interface AssistantPageProps {
   speechVoice?: string
   assistantLanguage?: SupportedLanguage
   now: Date
+  /** Cuentas conectadas a las que se puede enviar un evento nuevo. */
+  calendarProviders?: CalendarProviderId[]
   onPrepare?: (command: AssistantCommand) => AssistantCommand
   onExecute: (command: AssistantCommand) => Promise<AssistantExecutionResult>
   onOpenPage: (pageId: DashboardPageId) => void
@@ -34,6 +38,7 @@ export interface AssistantPageProps {
   voiceMode?: boolean
   onVoiceModeStart?: () => void
   onVoiceResponseReady?: () => void
+  onActivityChange?: (active: boolean) => void
 }
 
 export interface AssistantPageHandle {
@@ -51,7 +56,7 @@ const newMessage = (role: AssistantMessage['role'], text: string, openPage?: Das
   openPage,
 })
 
-export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady }: AssistantPageProps) {
+export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
   const tx = (key: TranslationKey, options?: TOptions) => txFor(assistantLanguage, key, options)
   const inputId = useId()
   const [messages, setMessages] = useState<AssistantMessage[]>([
@@ -84,6 +89,10 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     onEditingChange(visible && (processing || listening || pending !== null || awaitingTime))
     return () => onEditingChange(false)
   }, [awaitingTime, listening, onEditingChange, pending, processing, visible])
+
+  useEffect(() => {
+    onActivityChange?.(processing || listening || speaking || pending !== null || awaitingTime)
+  }, [awaitingTime, listening, onActivityChange, pending, processing, speaking])
 
   useEffect(() => {
     if (!visible || !enabled) {
@@ -162,7 +171,12 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     if (command.type === 'create_birthday' || command.type === 'create_event' || command.type === 'create_task' || command.type === 'create_task_reminder') {
       const date = assistantDateText(command.args.date, now, command.args.timeZone, assistantLanguage)
       if (command.type === 'create_birthday') return tx('Voy a apuntar {{title}} para {{date}} y se repetirá cada año. ¿Te parece bien o lo modificamos?', { title: command.args.title, date })
-      if (command.type === 'create_event') return tx('Voy a apuntar {{title}} para {{date}}, de {{start}} a {{end}}. ¿Te parece bien o lo modificamos?', { title: command.args.title, date, start: command.args.startTime, end: command.args.endTime })
+      if (command.type === 'create_event') {
+        const details = { title: command.args.title, date, start: command.args.startTime, end: command.args.endTime }
+        if (calendarProviders.length > 0 && !command.args.sendTo) return `${tx('Voy a apuntar {{title}} para {{date}}, de {{start}} a {{end}}.', details)} ${calendarProviders.length === 2 ? tx('¿Lo guardo solo aquí, o también en Google, en Outlook o en los dos?') : tx('¿Lo guardo solo aquí, o también en {{name}}?', { name: providerNames(calendarProviders, assistantLanguage) })}`
+        if (command.args.sendTo?.length) return `${tx('Voy a apuntar {{title}} para {{date}}, de {{start}} a {{end}}.', details)} ${tx('También lo enviaré a {{name}}. ¿Lo confirmas?', { name: providerNames(command.args.sendTo, assistantLanguage) })}`
+        return tx('Voy a apuntar {{title}} para {{date}}, de {{start}} a {{end}}. ¿Te parece bien o lo modificamos?', details)
+      }
       if (command.type === 'create_task_reminder') return tx('Voy a apuntar {{title}} para {{date}} a las {{time}} y te avisaré {{duration}} antes. ¿Te parece bien o lo modificamos?', { title: command.args.title, date, time: command.args.time, duration: formatTimerDuration((command.args.reminderMinutesBefore ?? 60) * 60, assistantLanguage) })
       return tx('Voy a apuntar {{title}} para {{date}}. ¿Te parece bien o lo modificamos?', { title: command.args.title, date })
     }
@@ -207,7 +221,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     try {
       const normalized = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, '').trim().replace(/\s+/g, ' ')
       // Una petición nueva sustituye una aclaración pendiente de una petición anterior.
-      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
+      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|avisame|anota|tengo que|borra|elimina|quita|cancela |mueve|cambia|toma nota|pon|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
         timeContextRef.current = null
         timeSourceRef.current = ''
         setAwaitingTime(false)
@@ -248,7 +262,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         }, controller.signal)
       if (controller.signal.aborted) return
       if (plan.requiresConfirmation) {
-        if ((plan.command.type === 'request_task_change' || plan.command.type === 'request_event_change' || plan.command.type === 'request_note_rename') && !onPrepare) throw new Error(tx('Primero hay que identificar la tarea.'))
+        if (plan.command.type.startsWith('request_') && !onPrepare) throw new Error(tx('Primero hay que identificar la tarea.'))
         const prepared = onPrepare ? { ...plan, command: validateAssistantCommand(onPrepare(plan.command)) } : plan
         const proposal = { plan: prepared, sourceText: timeSourceRef.current || trimmed }
         timeContextRef.current = null
@@ -369,6 +383,20 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         setPending(updated)
         setMessages(current => [...current, newMessage('assistant', tx('Aviso actualizado. Revisa la propuesta y confirma cuando esté correcta.'))])
         const finished = await speakResponse(spokenProposal(command))
+        if (finished && !controller.signal.aborted && pendingRef.current === updated) await listenForPendingDecision(updated)
+        return
+      }
+      const targets = proposal.plan.command.type === 'create_event' && calendarProviders.length > 0 ? spokenCalendarTargets(answer) : null
+      if (proposal.plan.command.type === 'create_event' && targets) {
+        const available = targets.filter((provider) => calendarProviders.includes(provider))
+        const command = validateAssistantCommand({ ...proposal.plan.command, args: { ...proposal.plan.command.args, sendTo: available } })
+        const updated = { ...proposal, plan: { ...proposal.plan, command } }
+        pendingRef.current = updated
+        setPending(updated)
+        // Elegir «solo aquí» ya responde a la pregunta; enviar fuera exige una confirmación aparte.
+        if (targets.length === 0) { await confirmPending(updated, true); return }
+        const missing = targets.filter((provider) => !available.includes(provider))
+        const finished = await speakResponse(`${missing.length ? `${tx('{{name}} no está conectado.', { name: providerNames(missing, assistantLanguage) })} ` : ''}${spokenProposal(command)}`)
         if (finished && !controller.signal.aborted && pendingRef.current === updated) await listenForPendingDecision(updated)
         return
       }
@@ -495,10 +523,12 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
 
   // Without voice, the floating window needs the written controls.
   const written = !compact || !voiceEnabled
+  // El destino se elige con las casillas, así que no se repite en el resumen y «Confirmar» queda a la vista.
+  const choosesCalendar = written && calendarProviders.length > 0 && pending?.plan.command.type === 'create_event'
   const summary = pending ? assistantCommandSummary(pending.plan.command, assistantLanguage, now) : null
 
   return <div hidden={!visible} className={`assistant-page fullscreen-page page-enter ${pending ? 'has-pending' : ''}`}>
-    <div className="assistant-chat-header" data-swipe-block>
+    <div className="assistant-chat-header">
       {!compact ? <PageHeader pageLabel="¿En qué te ayudo?" /> : null}
       <button type="button" className="assistant-new-chat" onClick={startNewChat} disabled={processing} title={tx('Nuevo chat')}><MessageSquarePlus size={18} aria-hidden="true" />{tx('Nuevo chat')}</button>
     </div>
@@ -518,7 +548,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       </article>)}
       {pending && summary ? <section ref={confirmationRef} className="assistant-confirmation" aria-label={tx('Acción pendiente de confirmación')}>
         <header><span><Check size={18} /></span><div><small>{tx('Revisa antes de ejecutar')}</small><h2>{summary.title}</h2></div></header>
-        <ul>{summary.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
+        <ul>{(choosesCalendar ? summary.details.slice(0, -1) : summary.details).map((detail) => <li key={detail}>{detail}</li>)}</ul>
         {written && pending.plan.command.type === 'create_task_reminder' ? <label className="settings-select-row">
           <span>{tx('Antelación del aviso')}</span>
           <select aria-label={tx('Antelación del aviso')} value={pending.plan.command.args.reminderMinutesBefore ?? 60} onChange={event => {
@@ -537,7 +567,18 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
             {([15, 30, 60, 120, 1440] as const).map(minutes => <option key={minutes} value={minutes}>{tx(minutes === 15 ? '15 minutos antes' : minutes === 30 ? '30 minutos antes' : minutes === 60 ? '1 hora antes' : minutes === 120 ? '2 horas antes' : '1 día antes')}</option>)}
           </select>
         </label> : null}
-        <p>{pending.plan.explanation}</p>
+        {choosesCalendar && pending.plan.command.type === 'create_event' ? <CalendarPublishTargets providers={calendarProviders} value={pending.plan.command.args.sendTo ?? []} tx={tx} onChange={(sendTo) => {
+          const current = pendingRef.current
+          if (!current || current.plan.command.type !== 'create_event') return
+          abortRef.current?.abort()
+          listeningControllerRef.current?.abort()
+          listeningControllerRef.current = null
+          setListening(false)
+          const command = validateAssistantCommand({ ...current.plan.command, args: { ...current.plan.command.args, sendTo } })
+          const updated = { ...current, plan: { ...current.plan, command } }
+          pendingRef.current = updated
+          setPending(updated)
+        }} /> : <p>{pending.plan.explanation}</p>}
         {written ? <div className="assistant-confirmation-actions">
           <button type="button" className="assistant-confirm" onClick={() => void confirmPending()}><Check size={17} />{tx('Confirmar')}</button>
           <button type="button" onClick={editPending}><Edit3 size={17} />{tx('Editar petición')}</button>
@@ -546,11 +587,11 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       </section> : null}
     </div>
 
-    {!compact && messages.length <= 1 ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')} data-swipe-block>
+    {!compact && messages.length <= 1 ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')}>
       {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void submit(tx(suggestion))}>{tx(suggestion)}</button>)}
     </div> : null}
 
-    {written ? <form className="assistant-composer" data-swipe-block onSubmit={onSubmit}>
+    {written ? <form className="assistant-composer" onSubmit={onSubmit}>
       <div>
         <textarea id={inputId} aria-label={tx('Escribe o dicta una petición')} value={input} onChange={(event) => setInput(event.target.value)} placeholder={tx('Escribe o dicta una petición')} rows={2} disabled={!enabled || processing || pending !== null} />
         {voiceEnabled ? <button type="button" className={listening ? 'is-listening' : ''} onClick={() => void toggleListening()} disabled={!enabled || (processing && pending === null && !listening && !speaking)} aria-label={listening ? tx('Detener dictado') : tx('Iniciar dictado')}>{listening ? <MicOff size={21} /> : <Mic size={21} />}</button> : null}

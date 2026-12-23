@@ -9,7 +9,7 @@ const theme = process.env.PABLO_VISUAL_THEME || 'warm'
 const authorizedThemes = {
   warm: /^1\. (Cálido|Warm)/, amoled: /^2\. AMOLED/, retro: /^3\. Retro/,
   glass: /^4\. (Cristal|Glass)/, original: /^5\. Original/, nordic: /^6\. (Nórdico|Nordic)/,
-  swiss: /^7\. (Suizo|Swiss)/, mediterranean: /^8\. (Mediterráneo|Mediterranean)/,
+  swiss: /^7\. (Suizo|Swiss)/, plum: /^8\. (Ciruela|Plum)/,
   monochrome: /^9\. (Monocromo|Monochrome)/, brutalist: /^10\. (Brutalista|Brutalist)/,
 }
 if (!authorizedThemes[theme]) throw new Error(`Unknown theme: ${theme}`)

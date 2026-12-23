@@ -24,8 +24,11 @@
   .section-heading h2, .device-settings-heading h2,
   .calendar-month-panel h2, .calendar-day-panel h2, .calendar-upcoming-panel h2,
   .alarm-panel-heading h1, .clock-style-picker > h2,
+  .notes-sidebar-header h1, .gallery-toolbar h1, .calendar-connections h2, .alarm-editor h2,
   .notes-title h1, .notes-editor-placeholder h2, .note-title-input,
-  .gallery-empty h2, .assistant-confirmation h2
+  .gallery-empty h2, .assistant-confirmation h2,
+  .calendar-three-day-title h1, .weather-page .weather-page-heading > span,
+  .weather-page .forecast-heading > span, .weather-empty-state h2
 ) {
   color: var(--ui-text);
   font-family: var(--ui-heading-font);
@@ -54,7 +57,6 @@
 .tablet-shell[data-theme] :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline-color: var(--ui-focus); }
 .tablet-shell[data-theme] .clock-style-option:has(input:focus-visible) { outline-color: var(--ui-focus); }
 .tablet-shell[data-theme] .clock-style-option.is-selected { border-color: var(--ui-focus); }
-.tablet-shell[data-theme] .clock-style-option input { accent-color: var(--ui-focus); }
 .tablet-shell[data-theme] .theme-option.is-selected { border-color: var(--ui-focus); }
 
 .tablet-shell[data-theme] .dashboard-widget-shell.is-editing > .widget-card { border-color: var(--ui-focus); outline: 2px solid var(--ui-focus); outline-offset: -4px; }
@@ -63,14 +65,16 @@
 .tablet-shell[data-theme] .widget-editor-banner { background: var(--ui-panel-solid); border-color: var(--ui-border-strong); border-radius: var(--ui-radius-control); box-shadow: var(--ui-shadow); }
 .tablet-shell[data-theme] .widget-editor-banner span { color: var(--ui-text); }
 .tablet-shell[data-theme] .widget-editor-banner button { background: var(--ui-action); border-radius: var(--ui-radius-control); color: var(--ui-action-text); }
-.tablet-shell[data-theme] .gallery-screensaver:focus-visible { outline: 3px solid #ffffff; outline-offset: -6px; }
+/* Todo el salvapantallas es un único botón y recibe el foco solo: un marco no orienta a nadie. */
+.tablet-shell[data-theme] .gallery-screensaver:focus-visible { outline: none; }
 .tablet-shell[data-theme] .widget-resize-handle { background: var(--ui-action); border-color: var(--ui-focus); color: var(--ui-action-text); }
 .tablet-shell[data-theme] .widget-resize-handle.shrink-only { background: var(--ui-control); color: var(--ui-text-muted); opacity: 1; }
 
 /* One reading surface; event hues retain their categorical meaning. */
-.tablet-shell[data-theme] .calendar-month-grid > button { background: transparent; border-color: transparent; border-radius: min(var(--ui-radius-control), 8px); }
+.tablet-shell[data-theme] .calendar-month-grid > button { background: transparent; border-color: transparent; border-radius: 0; }
 .tablet-shell[data-theme] .calendar-month-grid > button:nth-child(n + 8) { border-top-color: var(--ui-border); }
 .tablet-shell[data-theme] .calendar-month-grid > button:is(:hover, :focus-visible, .is-selected) { background: var(--ui-action-soft); border-color: var(--ui-focus); }
+.tablet-shell[data-theme] .calendar-month-grid > button:is(:hover, :focus-visible, .is-selected, .is-today) { border-radius: min(var(--ui-radius-control), 8px); }
 .tablet-shell[data-theme] .calendar-month-grid > button.is-today { box-shadow: inset 0 0 0 1px var(--ui-focus); }
 .tablet-shell[data-theme] .calendar-month-grid > button.is-today strong { background: var(--ui-action); color: var(--ui-action-text); }
 .tablet-shell[data-theme] .calendar-widget-month-grid > button.is-today { border-color: var(--ui-focus); }
@@ -84,7 +88,7 @@
 .tablet-shell[data-theme] .assistant-message > div { background: var(--ui-panel); border-color: var(--ui-border); box-shadow: none; }
 .tablet-shell[data-theme] .assistant-message.is-user > div { background: var(--ui-action); border-color: transparent; color: var(--ui-action-text); }
 .tablet-shell[data-theme] .assistant-message.is-user :is(p, button) { color: var(--ui-action-text); }
-.tablet-shell[data-theme] .assistant-composer { background: var(--ui-control); border-color: var(--ui-border); }
+.tablet-shell[data-theme] .assistant-composer { background: transparent; border-color: var(--ui-border); }
 .tablet-shell[data-theme] .assistant-send { background: var(--ui-action); color: var(--ui-action-text); }
 
 /* Paper and ink. Four corners fit inside the same editing and widget bounds. */
@@ -97,13 +101,30 @@
 ) { border-radius: 30px 8px 30px 8px; }
 
 .tablet-shell[data-theme="swiss"] :is(.welcome, .temperature, .focus-clock time, .clock-card .time) { font-weight: 750; }
-.tablet-shell[data-theme="swiss"] :is(.widget-card, .settings-section, .notes-workspace, .calendar-month-panel, .calendar-day-panel, .calendar-upcoming-panel, .clock-workspace .focus-clock, .alarm-panel, .timer-panel, .clock-style-picker, .weather-current-panel, .weather-hours-panel, .weather-forecast-panel, .gallery-panel) { box-shadow: inset 3px 0 0 var(--ui-action); }
+.tablet-shell[data-theme="swiss"] :is(.widget-card, .settings-section, .notes-workspace, .calendar-month-panel, .calendar-day-panel, .calendar-upcoming-panel, .clock-workspace .focus-clock, .alarm-panel, .timer-panel, .clock-style-picker, .weather-current-panel, .weather-hours-panel, .weather-forecast-panel, .gallery-panel, .calendar-three-day-panel, .calendar-connections) { box-shadow: inset 3px 0 0 var(--ui-action); }
 
-.tablet-shell[data-theme="mediterranean"] :is(.widget-card, .settings-section, .calendar-month-panel, .calendar-day-panel, .calendar-upcoming-panel, .clock-workspace .focus-clock, .alarm-panel, .timer-panel, .clock-style-picker, .weather-current-panel, .weather-hours-panel, .weather-forecast-panel, .notes-workspace, .gallery-panel) {
-  background-color: var(--ui-panel-solid);
-  background-image: radial-gradient(ellipse 16px 10px at calc(100% - 28px) 14px, transparent 75%, #b9623d 80% 95%, transparent 100%);
-  background-repeat: no-repeat;
+/* Los arcos de Retro viven en el fondo; el dock no repite las franjas de los paneles. */
+.tablet-shell[data-theme="retro"] .page-indicators { box-shadow: none; }
+
+/* Cristal es translúcido: los diálogos necesitan una base opaca y bordes visibles sobre la capa oscura. */
+.tablet-shell.tablet-shell[data-theme="glass"] :is(.alarm-editor, .timer-editor, .calendar-event-editor, .assistant-confirmation) {
+  --theme-border: #8791bf;
+  --theme-surface-soft: #e7eafb;
+  --ui-border: #8791bf;
+  --ui-control: #e7eafb;
+  background: var(--ui-panel-solid);
 }
+
+/* La lista de ciudades flota sobre el tiempo actual: sin base opaca se mezclan los dos textos. */
+.tablet-shell.tablet-shell[data-theme="glass"] .weather-search-results { background: var(--ui-panel-solid); border-color: #8791bf; }
+
+/* Sobre las tarjetas claras de Ajustes, un borde blanco no separa el dock del contenido. */
+.tablet-shell.tablet-shell[data-theme="glass"] .page-indicators { border-color: #a3acd6; box-shadow: 0 6px 20px rgba(56,52,130,.28); }
+
+.tablet-shell[data-theme="plum"] :is(.welcome, .settings-header h1, .widget-title, .notes-widget-open strong) { color: var(--ui-highlight); }
+.tablet-shell:is([data-theme="plum"], [data-theme="monochrome"]) :is(.clock-card .time, .focus-clock time, .temperature, .weather-current-main strong) { font-family: var(--ui-heading-font); font-variant-numeric: tabular-nums lining-nums; }
+.tablet-shell[data-theme="plum"] :is(.clock-card .time, .focus-clock time, .temperature, .weather-current-main strong) { font-weight: 400; }
+.tablet-shell[data-theme="monochrome"] :is(.clock-card .time, .focus-clock time, .temperature, .weather-current-main strong) { font-weight: 700; letter-spacing: -.02em; }
 
 /* The Nordic clock is a deliberately dark information block. Reset both
    semantic and legacy roles locally so alarms and analog hands remain legible. */
@@ -133,6 +154,27 @@
 
 .tablet-shell[data-theme="brutalist"] :is(.welcome, .temperature, .focus-clock time, .clock-card .time) { font-weight: 800; }
 .tablet-shell[data-theme="brutalist"] .page-indicators { box-shadow: 3px 3px 0 var(--ui-text); }
+
+/* Temas planos: ninguna pieza conserva las curvas heredadas de los componentes.
+   Siguen redondos los interruptores de Suizo, las muestras de color y el número de hoy. */
+.tablet-shell.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) :is(
+  button:not(.widget-card, .calendar-widget-month-grid > button, .calendar-month-grid > button, .color-dot, .calendar-color, .alarm-toggle, .note-ink-colors button, .page-indicators button),
+  input:not([type="range"], [type="radio"], [type="checkbox"]), select, textarea,
+  .weather-stats > *, .weather-hours > *, .weather-hours > div > *, .weather-current-icon, .weather-trend-extreme, .weather-inline-error,
+  .weather-location-chip, .weather-location-chip small, .weather-location-search,
+  .assistant-composer, .assistant-composer > div, .note-format-badge, .notes-sidebar, .note-preview-drawing,
+  .note-drawing-canvas, .note-drawing-toolbar, .note-stroke-width, .calendar-widget-month-grid > button.is-today,
+  .calendar-boundary, .calendar-provider-logo, .app-update-card, .theme-option-check, .gallery-viewer > footer
+) { border-radius: var(--ui-radius-control); }
+.tablet-shell.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) :is(.notes-widget-check, .calendar-cell-events > span) { border-radius: min(var(--ui-radius-control), 3px); }
+.tablet-shell.tablet-shell:is([data-theme="monochrome"], [data-theme="brutalist"]) :is(.toggle, .toggle > span, .alarm-toggle, .alarm-toggle > span) { border-radius: var(--ui-radius-control); }
+.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) .page-indicators .page-indicator-glider { box-shadow: none; }
+.tablet-shell:is([data-theme="swiss"], [data-theme="monochrome"], [data-theme="brutalist"]) .clock-page .clock-workspace .focus-clock time { text-shadow: none; }
+.tablet-shell[data-theme="swiss"] .weather-current-main .weather-current-copy > strong { font-weight: 750; }
+.tablet-shell[data-theme="brutalist"] .weather-current-main .weather-current-copy > strong { font-weight: 800; }
+/* El amarillo no contrasta con el tirador blanco. */
+.tablet-shell[data-theme="brutalist"] :is(.toggle, .alarm-toggle).is-on { box-shadow: inset 0 0 0 2px var(--ui-text); }
+.tablet-shell[data-theme="brutalist"] :is(.toggle, .alarm-toggle).is-on > span { background: var(--ui-text); box-shadow: none; }
 
 .theme-option-preview > span { border-radius: min(var(--preview-radius, 4px), 4px); }
 [data-preview-theme="nordic"] > span:first-child { background: #182219; }
@@ -165,10 +207,11 @@
 .tablet-shell[data-theme="warm"] .calendar-type-mark.kind-birthday { color: #8b382d; }
 .tablet-shell[data-theme="warm"] .calendar-type-mark.kind-native { color: #235c42; }
 /* Event hues stay categorical; pale dark-theme icons need deeper ink on light surfaces. */
-.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="mediterranean"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark { color: #224690; }
-.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="mediterranean"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-task { color: #70521d; }
-.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="mediterranean"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-birthday { color: #8b382d; }
-.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="mediterranean"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-native { color: #235c42; }
+.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="glass"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark { color: #224690; }
+.tablet-shell[data-theme="glass"] .calendar-type-mark { color: #1d3c80; }
+.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="glass"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-task { color: #70521d; }
+.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="glass"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-birthday { color: #8b382d; }
+.tablet-shell:is([data-theme="retro"], [data-theme="nordic"], [data-theme="swiss"], [data-theme="glass"], [data-theme="monochrome"], [data-theme="brutalist"]) .calendar-type-mark.kind-native { color: #235c42; }
 .tablet-shell[data-theme] .calendar-upcoming-panel > header > svg { color: var(--ui-action-label); }
 .tablet-shell[data-theme] :is(.settings-header h1, .calendar-toolbar h1) { font-family: var(--ui-heading-font); font-weight: var(--theme-heading-weight); }
 .tablet-shell[data-theme] .note-format-badge { background: var(--ui-control); color: var(--ui-text); border: 1px solid var(--ui-border); }
@@ -197,8 +240,8 @@
 .tablet-shell[data-theme] .gallery-empty > span { background: color-mix(in srgb, var(--ui-info) 8%, var(--ui-panel-solid)); border-color: var(--ui-info); }
 .tablet-shell[data-theme] :is(.calendar-upcoming-empty, .notes-empty, .notes-editor-placeholder p, .note-create-menu small, .gallery-empty p) { color: var(--ui-text-muted); }
 .tablet-shell[data-theme] :is(.notes-empty button, .notes-editor-placeholder button) { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-action-text); }
-.tablet-shell[data-theme="warm"] .gallery-thumbnail.is-selected { border-color: var(--ui-info); box-shadow: inset 0 0 0 3px var(--ui-info); }
-.tablet-shell[data-theme="warm"] .gallery-thumbnail.is-selected .gallery-selection-mark { background: var(--ui-info); border-color: var(--ui-info); color: white; }
+.tablet-shell[data-theme] .gallery-thumbnail.is-selected { border-color: var(--ui-info); box-shadow: inset 0 0 0 3px var(--ui-info), 0 0 0 2px var(--ui-info); }
+.tablet-shell[data-theme] .gallery-thumbnail.is-selected .gallery-selection-mark { background: var(--ui-info); border-color: var(--ui-panel-solid); color: var(--ui-panel-solid); }
 .tablet-shell[data-theme] :is(.alarm-time-stepper button, .sound-preview) { background: var(--ui-control); border-color: var(--ui-info); color: var(--ui-info); }
 .tablet-shell[data-theme] .alarm-time-stepper > b { color: var(--ui-text); }
 .tablet-shell[data-theme] :is(.alarm-time-stepper small, .alarm-enabled, .custom-duration, .custom-duration > span, .alarm-sound-field label > span) { color: var(--ui-text-muted); }
@@ -374,7 +417,6 @@
 }
 .tablet-shell[data-theme] .note-list-row > input[type="text"] { background: transparent; color: var(--ui-text); }
 .tablet-shell[data-theme] .note-list-row > input[type="text"]::placeholder { color: var(--ui-text-muted); }
-.tablet-shell[data-theme] .note-list-row > input[type="checkbox"] { accent-color: var(--ui-action); }
 .tablet-shell[data-theme] :is(.note-list-reorder, .note-list-remove, .note-list-completed-toggle) { color: var(--ui-text-muted); border-radius: var(--ui-radius-control); }
 .tablet-shell[data-theme] :is(.note-list-row.is-completed, .note-list-row.is-completed > input[type="text"]) { color: var(--ui-text-muted); }
 .tablet-shell[data-theme] .note-list-completed { border-color: var(--ui-border); }
@@ -407,3 +449,59 @@
   padding: 9px 11px;
 }
 .tablet-shell[data-theme] .note-editor-footer > span { align-items: center; display: flex; min-height: 44px; }
+
+/* Repaso visual en la tablet (horizontal y vertical). */
+.tablet-shell[data-theme] .weather-location-search input { background: transparent; border: 0; box-shadow: none; }
+.tablet-shell[data-theme] .weekday-picker button { background: var(--ui-control); border-color: var(--ui-border); color: var(--ui-text-muted); }
+.tablet-shell[data-theme] .weekday-picker button.is-selected { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-action-text); }
+.tablet-shell[data-theme] .settings-select-row { gap: 16px; }
+.tablet-shell[data-theme] .settings-select-row .settings-copy { flex: 1 1 0; min-width: 0; }
+.tablet-shell[data-theme] .settings-select-row select { flex: 0 1 auto; max-width: 50%; min-width: 0; padding-right: 10px; text-overflow: ellipsis; }
+.tablet-shell[data-theme] .responsive-weather-widget .weather-stats :is(small, strong) { justify-self: start; text-align: left; }
+.tablet-shell[data-theme] .time-picker-trigger { white-space: nowrap; }
+.tablet-shell[data-theme] .calendar-event-editor .time-picker-trigger { gap: 6px; padding-inline: 8px; }
+.tablet-shell[data-theme] .confirm-delete.confirm-delete.is-armed { background: var(--theme-danger); border-color: var(--theme-danger); color: var(--ui-panel); white-space: nowrap; }
+.tablet-shell .weather-location-manager .confirm-delete.is-armed { font-size: .75rem; padding-inline: 10px; width: auto; }
+.tablet-shell[data-theme] .alarm-next { color: var(--ui-text-muted); font-size: .8125rem; margin: 2px 0 0; }
+.tablet-shell[data-theme] .alarm-panel > .notification-permission-row { flex: 0 0 auto; gap: 0; margin-top: 10px; min-height: 0; padding: 8px 12px; }
+.tablet-shell .alarm-panel > .notification-permission-row .settings-icon { display: none; }
+.clock-management .alarm-panel-heading > .text-action { white-space: nowrap; }
+.calendar-reminders-editor .alarm-done { margin-left: auto; }
+@media (orientation: landscape) {
+  .tablet-shell .clock-management .timer-summary { align-items: flex-start; flex-direction: column; gap: 0; }
+  .tablet-shell .clock-management .timer-summary > span { max-width: 100%; }
+  .tablet-shell .clock-management .timer-summary > strong { margin-left: 0; }
+}
+/* En los temas oscuros el color de peligro es claro y necesita texto oscuro. */
+.tablet-shell:is([data-theme="original"], [data-theme="plum"], [data-theme="amoled"]) .confirm-delete.confirm-delete.is-armed { color: #2a0f0c; }
+/* El panel de Cristal es un degradado y no sirve como color de texto. */
+.tablet-shell[data-theme="glass"] .confirm-delete.confirm-delete.is-armed { color: #ffffff; }
+.notes-empty > svg { flex: 0 0 auto; }
+/* Un campo con scroll propio no hereda el gesto de la página: sin esto, Android se queda el deslizamiento lateral. */
+.tablet-shell :is(textarea, input:not([type="range"])):not(:focus) { touch-action: pan-y; }
+.tablet-shell :is(.assistant-log, .note-list, .alarm-list, .timer-list, .gallery-grid) { touch-action: pan-y; }
+@media (orientation: portrait) {
+  .notes-page .notes-empty { padding-block: 16px; }
+}
+
+/* Visor de fotos: el fondo siempre es oscuro, también en los temas claros. */
+.gallery-viewer > img { touch-action: pan-y; }
+.gallery-viewer .gallery-viewer-close { background: rgba(8, 16, 34, 0.68); }
+.gallery-viewer-previous, .gallery-viewer-next { margin-top: -52px; top: 50%; }
+.gallery-viewer-previous { left: 25px; right: auto; }
+
+/* Una alarma se detiene medio dormido: botones grandes. */
+.tablet-shell[data-theme] :is(.stop-ringing, .snooze-action select, .snooze-action button) { font-size: 1.05rem; min-height: 60px; padding: 12px 22px; }
+.tablet-shell[data-theme] .stop-ringing { min-width: 150px; }
+
+@media (min-width: 600px) and (max-width: 1000px) {
+  .calendar-three-day-viewport { --calendar-time-gutter: 58px; }
+  .calendar-three-day-date-row, .calendar-three-day-all-day, .calendar-three-day-grid { grid-template-columns: var(--calendar-time-gutter) repeat(3, minmax(0, 1fr)); min-width: 0; }
+  .calendar-three-day-all-day .calendar-time-corner { text-align: center; }
+  .gallery-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* Textos largos: se recortan con puntos suspensivos y no a media letra. */
+.note-title-input:not(:focus) { text-overflow: ellipsis; }
+.calendar-event-line b > span:last-child { overflow-wrap: anywhere; }
+.calendar-toolbar .primary-action { font-size: 0.82rem; }

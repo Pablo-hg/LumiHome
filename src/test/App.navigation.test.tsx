@@ -474,6 +474,31 @@ describe('navegación y flujos principales', () => {
     })
   })
 
+  it('pasa de una foto a otra con las flechas y deslizando, sin entrar en la papelera', () => {
+    const state = loadDashboardState()
+    state.galleryPhotos = ['Primera', 'Segunda', 'Borrada'].map((name, index) => ({
+      id: name, name, uri: `file:///gallery/${name}.jpg`, createdAt: '2026-10-04T10:00:00.000Z', deletedAt: index === 2 ? new Date().toISOString() : null,
+    }))
+    window.localStorage.setItem('pablo-tablet.dashboard.v17', JSON.stringify(state))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Galería' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Primera' }))
+    expect(screen.queryByRole('button', { name: 'Foto anterior' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Foto siguiente' }))
+    const second = within(screen.getByRole('dialog', { name: 'Segunda' }))
+    expect(second.queryByRole('button', { name: 'Foto siguiente' })).not.toBeInTheDocument()
+
+    const swipe = (image: HTMLElement, deltaX: number, deltaY = 0) => {
+      fireEvent.touchStart(image, { touches: [{ clientX: 300, clientY: 300 }] })
+      fireEvent.touchEnd(image, { touches: [], changedTouches: [{ clientX: 300 + deltaX, clientY: 300 + deltaY }] })
+    }
+    swipe(second.getByRole('img', { name: 'Segunda' }), 80, 200)
+    expect(screen.getByRole('dialog', { name: 'Segunda' })).toBeInTheDocument()
+    swipe(second.getByRole('img', { name: 'Segunda' }), 150)
+    expect(screen.getByRole('dialog', { name: 'Primera' })).toBeInTheDocument()
+  })
+
   it('activa la selección múltiple al mantener pulsada una foto', async () => {
     vi.useFakeTimers()
     const state = loadDashboardState()

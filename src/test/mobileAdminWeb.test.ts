@@ -30,6 +30,158 @@ describe('administración móvil', () => {
     return view
   }
 
+  type Reply = { status?: number; body: unknown }
+
+  function startMobileWeb(respond: (path: string, init?: RequestInit) => Reply) {
+    document.open()
+    document.write(readFileSync(resolve(process.cwd(), 'public/mobile/index.html'), 'utf8'))
+    document.close()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { status = 200, body } = respond(String(input), init)
+      return { ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body }
+    })
+    Object.defineProperty(window, 'fetch', { configurable: true, value: fetchMock })
+    Object.defineProperty(window, 'WebSocket', { configurable: true, value: class { addEventListener() {} close() {} } })
+    Object.assign(window, { calendarEventTiming })
+    window.eval(readFileSync(resolve(process.cwd(), 'public/mobile/app.js'), 'utf8').replace("import { calendarEventTiming } from './calendarTiming.js'", ''))
+    return within(document.body)
+  }
+
+  // Tablet simulada: rechaza los guardados que no parten de la última revisión.
+  async function openWithTablet(state: Record<string, unknown>) {
+    window.localStorage.setItem('pablo-tablet.mobile-token.v1', 'credencial')
+    const tablet = { revision: 1, state: JSON.parse(JSON.stringify(state)) }
+    const view = startMobileWeb((_path, init) => {
+      if (init?.method !== 'PUT') return { body: { state: JSON.parse(JSON.stringify(tablet.state)), updatedAt: tablet.revision, timeZone: 'Europe/Madrid', device: { name: 'Móvil' } } }
+      const body = JSON.parse(String(init.body))
+      if (body.expectedUpdatedAt !== tablet.revision) return { status: 409, body: { error: 'conflicto' } }
+      tablet.state = body.state
+      tablet.revision += 1
+      return { body: { updatedAt: tablet.revision } }
+    })
+    await waitFor(() => expect(view.getByRole('heading', { name: 'Tu panel' })).toBeInTheDocument())
+    return { tablet, view }
+  }
+
+  it('permite vincular con un QR nuevo aunque el móvil guarde una credencial revocada', async () => {
+    window.localStorage.setItem('pablo-tablet.mobile-token.v1', 'credencial-revocada')
+    window.history.replaceState({}, '', '/?pair=qr-nuevo')
+    startMobileWeb(() => ({ status: 401, body: { error: 'revocada' } }))
+    await waitFor(() => expect(document.querySelector('#pair-screen')).not.toHaveClass('hidden'))
+    expect(document.querySelector('#locked-screen')).toHaveClass('hidden')
+    expect(window.localStorage.getItem('pablo-tablet.mobile-token.v1')).toBeNull()
+  })
+
+  it('completa la vinculación aunque la red falle mientras se espera la autorización', async () => {
+    window.history.replaceState({}, '', '/?pair=qr')
+    let polls = 0
+    const view = startMobileWeb((path) => {
+      if (path === '/api/pair/request') return { status: 201, body: { requestId: 'solicitud' } }
+      if (path.startsWith('/api/pair/request/')) {
+        polls += 1
+        if (polls === 1) throw new TypeError('Failed to fetch')
+        return { body: { status: 'approved', credential: 'credencial-nueva' } }
+      }
+      return { body: { state: { preferences: {} }, updatedAt: 1, device: { name: 'Móvil' } } }
+    })
+    vi.useFakeTimers()
+    fireEvent.change(view.getByLabelText('Nombre del dispositivo'), { target: { value: 'Móvil' } })
+    fireEvent.click(view.getByRole('button', { name: 'Solicitar autorización' }))
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(view.getByText('Sin conexión con la tablet. Reintentando…')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(1300)
+    expect(window.localStorage.getItem('pablo-tablet.mobile-token.v1')).toBe('credencial-nueva')
+    expect(document.querySelector('#app-screen')).not.toHaveClass('hidden')
+  })
+
+  it('guarda un evento aunque la tablet haya reordenado y completado sus campos, y avisa si lo ha editado', async () => {
+    const event = { id: 'cita', title: 'Cita', type: 'event', date: '2099-01-01', endDate: '2099-01-01', startTime: '09:00', endTime: '10:00', updatedAt: '2026-12-23T08:00:00.000Z' }
+    const { tablet, view } = await openWithTablet({ calendarEvents: [event] })
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    const edit = (title: string) => {
+      fireEvent.click(view.getByRole('button', { name: 'Editar evento' }))
+      fireEvent.input(document.querySelector('#calendar-form [name="title"]')!, { target: { value: title } })
+    }
+    const tabletSaves = async (changes: Record<string, unknown>) => {
+      tablet.state.calendarEvents = [{ isHoliday: false, ...Object.fromEntries(Object.entries(tablet.state.calendarEvents[0]).reverse()), ...changes }]
+      tablet.revision += 1
+      fireEvent.click(view.getByRole('button', { name: 'Actualizar' }))
+      await waitFor(() => expect(view.getByText('Datos actualizados')).toBeInTheDocument())
+    }
+    edit('Cita nueva')
+    await tabletSaves({})
+    fireEvent.submit(document.querySelector('#calendar-form')!)
+    await waitFor(() => expect(tablet.state.calendarEvents[0].title).toBe('Cita nueva'))
+    await waitFor(() => expect(view.getByRole('button', { name: 'Añadir al calendario' })).toBeInTheDocument())
+
+    edit('Otro título')
+    await tabletSaves({ title: 'Desde la tablet', updatedAt: '2099-01-01T00:00:00.000Z' })
+    fireEvent.submit(document.querySelector('#calendar-form')!)
+    expect(view.getByText('El evento ha cambiado en la tablet. Cancela y vuelve a abrirlo.')).toBeInTheDocument()
+    expect(tablet.state.calendarEvents[0].title).toBe('Desde la tablet')
+  })
+
+  it('marca un evento nuevo para Google u Outlook sin tocar las cuentas ni la cola', async () => {
+    const calendarAccounts = [{ id: 'g', provider: 'google', enabled: true }, { id: 'o', provider: 'outlook', enabled: true }]
+    const { tablet, view } = await openWithTablet({ calendarEvents: [], calendarAccounts, calendarOutbox: [] })
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    const form = () => document.querySelector('#calendar-form') as HTMLFormElement
+    expect([...form().querySelectorAll<HTMLInputElement>('[name="sendTo"]')].map((box) => box.checked)).toEqual([false, false])
+    expect(form().querySelector<HTMLElement>('.calendar-local-only')!.hidden).toBe(true)
+    fireEvent.input(form().querySelector('[name="title"]')!, { target: { value: 'Dentista' } })
+    fireEvent.click(view.getByLabelText('Outlook'))
+    fireEvent.submit(form())
+    await waitFor(() => expect(tablet.state.calendarEvents[0]).toMatchObject({ title: 'Dentista', source: 'local', sendTo: ['outlook'] }))
+    expect(tablet.state).toMatchObject({ calendarAccounts, calendarOutbox: [] })
+    await waitFor(() => expect(view.getByText(/Pendiente de enviar a Outlook/)).toBeInTheDocument())
+
+    fireEvent.input(form().querySelector('[name="title"]')!, { target: { value: 'Comprar pan' } })
+    fireEvent.click(view.getByLabelText('Google'))
+    fireEvent.change(form().querySelector('[name="type"]')!, { target: { value: 'task' } })
+    expect(form().querySelector<HTMLElement>('.calendar-publish')!.hidden).toBe(true)
+    expect(form().querySelector<HTMLElement>('.calendar-local-only')!.hidden).toBe(false)
+    fireEvent.submit(form())
+    await waitFor(() => expect(tablet.state.calendarEvents).toHaveLength(2))
+    expect(tablet.state.calendarEvents[1]).not.toHaveProperty('sendTo')
+  })
+
+  it('muestra una sola vez el evento que está igual en Google y en Outlook', async () => {
+    const event = { type: 'event', title: 'Dentista', date: '2099-01-01', endDate: '2099-01-01', syncStatus: 'synced' }
+    const { view } = await openWithTablet({ calendarEvents: [
+      { ...event, id: 'g', source: 'google', startTime: '10:00', endTime: '11:00', timeZone: 'Europe/Madrid' },
+      { ...event, id: 'o', source: 'outlook', startTime: '09:00', endTime: '10:00', timeZone: 'UTC' },
+    ] })
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    expect(view.getAllByText('Dentista')).toHaveLength(1)
+    expect(view.getByText(/Google Calendar · Outlook/)).toBeInTheDocument()
+  })
+
+  it('conserva el texto de una nota, con sus líneas, si la tablet guarda mientras se edita', async () => {
+    const { tablet, view } = await openWithTablet({ notes: [{ id: 'nota', type: 'text', title: 'Compra', content: 'pan\nleche', updatedAt: '2026-12-23T08:00:00.000Z' }] })
+    fireEvent.click(view.getByRole('button', { name: 'Notas' }))
+    fireEvent.click(view.getByRole('button', { name: 'Editar' }))
+    const content = () => document.querySelector<HTMLTextAreaElement>('#note-edit-form [name="content"]')!
+    expect(content().value).toBe('pan\nleche')
+    fireEvent.input(content(), { target: { value: 'pan\nleche\nhuevos' } })
+    const save = () => fireEvent.submit(document.querySelector('#note-edit-form')!)
+
+    tablet.revision += 1
+    save()
+    await waitFor(() => expect(view.getByText('Los datos han cambiado. Revisa la versión actual y vuelve a guardar.')).toBeInTheDocument())
+    expect(content().value).toBe('pan\nleche\nhuevos')
+
+    tablet.state.notes[0].content = 'cambio de la tablet'
+    tablet.revision += 1
+    fireEvent.click(view.getByRole('button', { name: 'Actualizar' }))
+    await waitFor(() => expect(view.getByText('cambio de la tablet')).toBeInTheDocument())
+    save()
+    expect(view.getByText(/Pulsa «Guardar nota» otra vez/)).toBeInTheDocument()
+    expect(tablet.state.notes[0].content).toBe('cambio de la tablet')
+    save()
+    await waitFor(() => expect(tablet.state.notes[0].content).toBe('pan\nleche\nhuevos'))
+    await waitFor(() => expect(document.querySelector('#note-edit-form')).toBeNull())
+  })
+
   it('ofrece instrucciones de acceso directo cuando el navegador no permite instalar automáticamente', async () => {
     const view = await openMobilePanel()
     fireEvent.click(view.getByRole('button', { name: 'Añadir a pantalla de inicio' }))
@@ -208,6 +360,14 @@ describe('administración móvil', () => {
     fireEvent.change(form.getByLabelText('Repetición'), { target: { value: 'weekly' } })
     fireEvent.click(form.getByRole('button', { name: /Añadir aviso/ }))
     fireEvent.change(form.getByLabelText('Hora del aviso'), { target: { value: '08:30' } })
+    const reminder = () => [form.getByLabelText('Fecha del aviso'), form.getByLabelText('Hora del aviso')].map((input) => (input as HTMLInputElement).value)
+    const move = (name: string, value: string) => fireEvent.change(document.querySelector(`#calendar-form [name="${name}"]`)!, { target: { value } })
+    move('startTime', '00:15')
+    expect(reminder()).toEqual(['2098-12-31', '23:45'])
+    move('date', '2098-12-30')
+    expect(reminder()).toEqual(['2098-12-29', '23:45'])
+    move('date', '2099-01-01')
+    move('startTime', '09:00')
     fireEvent.submit(document.querySelector('#calendar-form')!)
     await waitFor(() => expect(saved).toBeDefined())
     expect(revision).toBe(42)
@@ -340,6 +500,15 @@ describe('administración móvil', () => {
     vi.advanceTimersByTime(8000)
     expect(sockets[0].send).toHaveBeenCalledWith('ping')
     sockets[0].emit('message', { data: '{"type":"pong"}' })
+    // Los cambios de la tablet no aplazan el aviso: el servidor corta a los 10 s sin recibirlo.
+    vi.advanceTimersByTime(5000)
+    sockets[0].emit('message', { data: '{"type":"state-changed"}' })
+    vi.advanceTimersByTime(3000)
+    expect(sockets[0].send).toHaveBeenCalledTimes(2)
+    sockets[0].emit('message', { data: '{"type":"state-changed"}' })
+    vi.advanceTimersByTime(5000)
+    expect(sockets).toHaveLength(1)
+    expect(sockets[0].readyState).toBe(WebSocketStub.OPEN)
 
     sockets[0].close()
     vi.advanceTimersByTime(1800)

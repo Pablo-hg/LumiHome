@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, type WeatherForecast, type WeatherLocation } from '../weather'
+import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, weatherErrorMessage, withoutPastForecast, type WeatherForecast, type WeatherLocation } from '../weather'
 
 const madrid: WeatherLocation = {
   id: 'madrid',
@@ -36,6 +36,19 @@ describe('meteorología', () => {
       timezone: 'Europe/Madrid',
     }])
     expect(String(fetchMock.mock.calls[0][0])).toContain('language=es')
+  })
+
+  it('deja de mostrar los días y las horas pasados según la zona de la ubicación', () => {
+    const forecast = {
+      daily: ['2026-12-22', '2026-12-23', '2026-12-24'].map((date) => ({ date })),
+      hourly: ['2026-12-22T23:00', '2026-12-23T00:00', '2026-12-23T01:00'].map((time) => ({ time })),
+    } as WeatherForecast
+    const now = new Date('2026-12-22T23:10:00Z')
+    const inMadrid = withoutPastForecast(forecast, now, 'Europe/Madrid')
+    expect(inMadrid.daily.map((day) => day.date)).toEqual(['2026-12-23', '2026-12-24'])
+    expect(inMadrid.hourly.map((hour) => hour.time)).toEqual(['2026-12-23T00:00', '2026-12-23T01:00'])
+    expect(withoutPastForecast(forecast, now, 'Atlantic/Canary').daily).toHaveLength(3)
+    expect(withoutPastForecast(forecast, now, 'zona/inexistente').daily.length).toBeGreaterThan(0)
   })
 
   it('transforma la respuesta actual, horaria y diaria de Open-Meteo', async () => {
@@ -92,5 +105,10 @@ describe('meteorología', () => {
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ current: {}, hourly: {}, daily: {} })))
     await expect(fetchWeatherForecast(madrid)).rejects.toThrow('La previsión recibida está incompleta.')
+  })
+
+  it('no muestra el texto en inglés del navegador cuando falla la red', () => {
+    expect(weatherErrorMessage(new TypeError('Failed to fetch'), 'Sin previsión')).toBe('Sin previsión')
+    expect(weatherErrorMessage(new Error('La previsión recibida está incompleta.'), 'Sin previsión')).toBe('La previsión recibida está incompleta.')
   })
 })

@@ -16,7 +16,7 @@ export function TimePicker({ label, value, onChange, disabled = false }: TimePic
   const [host, setHost] = useState<HTMLElement | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const display = /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
-    ? `${String(Number(value.slice(0, 2)) % 12 || 12).padStart(2, '0')}:${value.slice(3)} ${Number(value.slice(0, 2)) >= 12 ? 'PM' : 'AM'}` : '––:––'
+    ? value : '--:--'
   const close = () => { setOpen(false); trigger.current?.focus() }
   return <div className="time-picker-field">
     <span className="time-picker-label">{label}</span>
@@ -27,24 +27,20 @@ export function TimePicker({ label, value, onChange, disabled = false }: TimePic
 
 function TimePickerDialog({ label, value, onCancel, onApply }: { label: string; value: string; onCancel: () => void; onApply: (value: string) => void }) {
   const validInitial = /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : '00:00'
-  const hour24 = Number(validInitial.slice(0, 2))
-  const [hour, setHour] = useState(String(hour24 % 12 || 12).padStart(2, '0'))
+  const [hour, setHour] = useState(validInitial.slice(0, 2))
   const [minute, setMinute] = useState(validInitial.slice(3))
-  const [period, setPeriod] = useState<'AM' | 'PM'>(hour24 >= 12 ? 'PM' : 'AM')
   const dialog = useRef<HTMLElement>(null)
   const hourInput = useRef<HTMLInputElement>(null)
   const titleId = useId()
   const hintId = useId()
-  const valid = /^\d{1,2}$/.test(hour) && Number(hour) >= 1 && Number(hour) <= 12 && /^\d{1,2}$/.test(minute) && Number(minute) >= 0 && Number(minute) <= 59
+  const valid = /^\d{1,2}$/.test(hour) && Number(hour) >= 0 && Number(hour) <= 23 && /^\d{1,2}$/.test(minute) && Number(minute) >= 0 && Number(minute) <= 59
   useEffect(() => { hourInput.current?.focus(); hourInput.current?.select() }, [])
   const step = (part: 'hour' | 'minute', delta: number) => {
     if (part === 'minute') { setMinute(String(((Number(minute) || 0) + delta + 60) % 60).padStart(2, '0')); return }
-    const next = ((Number(hour) || 12) % 12 + (period === 'PM' ? 12 : 0) + delta + 24) % 24
-    setHour(String(next % 12 || 12).padStart(2, '0'))
-    setPeriod(next >= 12 ? 'PM' : 'AM')
+    setHour(String(((Number(hour) || 0) + delta + 24) % 24).padStart(2, '0'))
   }
   const apply = () => {
-    if (valid) onApply(`${String(Number(hour) % 12 + (period === 'PM' ? 12 : 0)).padStart(2, '0')}:${minute.padStart(2, '0')}`)
+    if (valid) onApply(`${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation()
@@ -63,7 +59,7 @@ function TimePickerDialog({ label, value, onCancel, onApply }: { label: string; 
       <div className="time-picker-clock">
         <div className="time-picker-column">
           <button type="button" aria-label={tx('Subir hora')} onClick={() => step('hour', 1)}><Plus size={18} /></button>
-          <input ref={hourInput} type="number" inputMode="numeric" min={1} max={12} step={1} aria-label={tx('Horas')} value={hour} onChange={event => setHour(event.target.value)} />
+          <input ref={hourInput} type="number" inputMode="numeric" min={0} max={23} step={1} aria-label={tx('Horas')} value={hour} onChange={event => setHour(event.target.value)} />
           <button type="button" aria-label={tx('Bajar hora')} onClick={() => step('hour', -1)}><Minus size={18} /></button>
         </div>
         <span className="time-picker-colon" aria-hidden="true">:</span>
@@ -71,9 +67,6 @@ function TimePickerDialog({ label, value, onCancel, onApply }: { label: string; 
           <button type="button" aria-label={tx('Subir minutos')} onClick={() => step('minute', 1)}><Plus size={18} /></button>
           <input type="number" inputMode="numeric" min={0} max={59} step={1} aria-label={tx('Minutos')} value={minute} onChange={event => setMinute(event.target.value)} />
           <button type="button" aria-label={tx('Bajar minutos')} onClick={() => step('minute', -1)}><Minus size={18} /></button>
-        </div>
-        <div className="time-picker-period" role="group" aria-label={tx('Periodo del día')}>
-          {(['AM', 'PM'] as const).map(item => <button key={item} type="button" aria-pressed={period === item} onClick={() => setPeriod(item)}>{item}</button>)}
         </div>
       </div>
       <p id={hintId} className="time-picker-hint">{tx('Puedes escribir la hora y los minutos o usar los botones.')}</p>

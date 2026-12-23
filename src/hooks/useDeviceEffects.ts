@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { joinCalendarCopies } from '../calendarCopies'
 import type { DashboardState } from '../dashboardState'
 import { applyDeviceSettings } from '../deviceSettings'
 import { effectiveDeviceSettings } from '../nightMode'
@@ -25,7 +26,7 @@ export function useDeviceEffects(state: DashboardState, nightModeActive: boolean
 
   useEffect(() => {
     if (!ready) return
-    const timeout = window.setTimeout(() => void syncCalendarEventNotifications(state.calendarEvents), 600)
+    const timeout = window.setTimeout(() => void syncCalendarEventNotifications(joinCalendarCopies(state.calendarEvents)), 600)
     return () => window.clearTimeout(timeout)
   }, [state.calendarEvents, ready])
 
@@ -45,14 +46,14 @@ export function useDeviceEffects(state: DashboardState, nightModeActive: boolean
     if (!ready) return
     const syncAll = () => {
       void syncReminderNotifications(state.notes)
-      void syncCalendarEventNotifications(state.calendarEvents)
+      void syncCalendarEventNotifications(joinCalendarCopies(state.calendarEvents))
       void syncAlarmNotifications(state.alarms)
       void syncTimerNotifications(state.timers)
     }
     const onVisible = () => {
       if (document.visibilityState === 'visible') syncAll()
     }
-    const calendarRefresh = window.setInterval(() => void syncCalendarEventNotifications(state.calendarEvents), 60 * 60_000)
+    const calendarRefresh = window.setInterval(() => void syncCalendarEventNotifications(joinCalendarCopies(state.calendarEvents)), 60 * 60_000)
     window.addEventListener(NOTIFICATION_SETTINGS_CHANGED_EVENT, syncAll)
     document.addEventListener('visibilitychange', onVisible)
     return () => {

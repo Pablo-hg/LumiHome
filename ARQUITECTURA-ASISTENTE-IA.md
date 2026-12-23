@@ -105,7 +105,7 @@ Objetivos para medir en #28, no resultados ya demostrados: regla local menor de 
 
 ## 5. Voz en Android
 
-- Activación exclusiva mediante botón; no hay palabra de activación ni escucha permanente.
+- Activación mediante botón. La escucha de «Hey Lumi» es opcional, está desactivada por defecto y se analiza en la tablet: ver [docs/90-hey-lumi.md](docs/90-hey-lumi.md).
 - La pantalla muestra **Escuchando**, la transcripción parcial, **Cancelar** y el indicador de micrófono durante toda la captura.
 - STT: pequeño plugin Capacitor propio alrededor de `SpeechRecognizer`. En el mínimo Android 7 se usa el reconocedor disponible; desde API 31 se prefiere el reconocimiento local únicamente si `isOnDeviceRecognitionAvailable()` lo confirma.
 - TTS: evaluar primero `@capacitor-community/text-to-speech` compatible con Capacitor 8; como alternativa, un puente mínimo a Android `TextToSpeech`. Se prefiere una voz instalada que no requiera red.

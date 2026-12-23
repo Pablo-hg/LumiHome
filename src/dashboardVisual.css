@@ -109,8 +109,8 @@
 
 .dashboard-page .calendar-widget-more {
   bottom: 2px;
-  color: var(--ui-text-muted);
-  font-size: .625rem;
+  color: var(--ui-text);
+  font-size: .6875rem;
   left: 4px;
   line-height: 1.2;
   position: absolute;
@@ -443,6 +443,33 @@
   }
 }
 
+/* Con el dock a un lado en vertical, mes y agenda no caben en paralelo: siete
+   columnas quedarían por debajo del ancho de un número de dos cifras. */
+@container dashboard-widget (max-width: 400px) and (min-height: 420px) {
+  .dashboard-page .responsive-calendar-widget .calendar-widget-body:has(.calendar-widget-agenda) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(210px, 1.3fr) minmax(0, 1fr);
+  }
+
+  .dashboard-page .calendar-widget-month-grid .calendar-widget-dots {
+    margin-top: 2px;
+  }
+
+  .dashboard-page .responsive-calendar-widget .calendar-widget-agenda {
+    border-left: 0;
+    border-top: 1px solid var(--ui-border);
+    padding-left: 0;
+    padding-top: 10px;
+  }
+}
+
+/* El reloj de una columna se ajusta a su ancho para que los segundos no se corten. */
+@container dashboard-widget (max-width: 190px) {
+  .dashboard-page .responsive-clock-widget .clock-face--digital {
+    font-size: min(3.4rem, 27cqw);
+  }
+}
+
 /* Tiempo: letra legible a distancia. */
 .tablet-shell[data-theme] .dashboard-page .weather-card .weather-copy {
   font-size: .8125rem;
@@ -537,5 +564,18 @@
 @container dashboard-widget (max-height: 399px) {
   .dashboard-page .widget-size-2x2 .weather-forecast {
     display: none;
+  }
+
+  /* Con la letra de Android el contenido es más alto: se ajusta para que las
+     horas no toquen el borde inferior. */
+  .dashboard-page .widget-size-2x2 .responsive-weather-widget {
+    gap: 6px;
+    justify-content: space-between;
+    padding-block: 14px;
+  }
+
+  .dashboard-page .widget-size-2x2 .weather-hours > span {
+    gap: 2px;
+    padding-block: 5px;
   }
 }

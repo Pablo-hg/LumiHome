@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { activeLocale, tx, type SupportedLanguage } from '../i18n'
+import { localVoiceFor } from './voiceNames'
 
 type PermissionState = 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied'
 
@@ -149,17 +150,28 @@ export async function speakAssistantText(text: string, voiceId = '', language?: 
   interruptSpeech()
   await TextToSpeech.stop()
   let voice: number | undefined
+  let fallback: number | undefined
   if (voiceId) {
     try {
       const available = await TextToSpeech.getSupportedVoices()
       const index = available.voices.findIndex((item) => item.voiceURI === voiceId && item.lang.toLowerCase().split('-')[0] === activeLocale(language).split('-')[0].toLowerCase())
       if (index >= 0) voice = index
+      const local = localVoiceFor(voiceId, available.voices)
+      if (index >= 0 && local) {
+        fallback = available.voices.indexOf(local)
+        if (navigator.onLine === false) voice = fallback
+      }
     } catch { /* The system default remains available if voice enumeration fails. */ }
   }
   if (generation !== speechGeneration) return
   const interrupted = new Promise<void>((resolve) => { releaseSpeech = resolve })
+  const speak = (index?: number) => TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(index === undefined ? {} : { voice: index }) })
   await Promise.race([
-    TextToSpeech.speak({ text: text.slice(0, 2_000), lang: activeLocale(language), rate: 0.92, pitch: 1, volume: 1, queueStrategy: 0, ...(voice === undefined ? {} : { voice }) }),
+    speak(voice).catch((error) => {
+      if (generation !== speechGeneration) return
+      if (fallback === undefined || fallback === voice) throw error
+      return speak(fallback)
+    }),
     interrupted,
   ])
 }

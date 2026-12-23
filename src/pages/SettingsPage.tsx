@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BellRing, Bot, CalendarDays, Clock3, CloudSun, Ear, FileText, Home, Images, Languages, LogOut, Mic, Moon, Palette, RotateCw, Sparkles, SunMedium, Type, Volume2 } from 'lucide-react'
 import { getAssistantVoices, speakAssistantText } from '../assistant/voice'
+import { assistantVoiceOptions } from '../assistant/voiceNames'
 import { requestWakeWordPermission, wakeWordSupported } from '../assistant/wakeWord'
 import { type DashboardPageId, type DashboardPreferences, type PageNavigationPosition, type PageNavigationStyle } from '../dashboardState'
 import type { DashboardWidget, DashboardWidgetId } from '../widgetLayout'
@@ -263,7 +264,7 @@ export function AssistantVoiceSettings({ language, voiceId, onLanguageChange, on
     <SettingsTextSelect label={tx('Voz del asistente')} detail={tx('Elige y escucha una voz disponible para este idioma.')} value={voiceId} options={[
       { value: '', label: tx('Voz predeterminada') },
       ...(voiceId && !available ? [{ value: voiceId, label: tx('Voz guardada no disponible') }] : []),
-      ...voices.map((voice) => ({ value: voice.voiceURI, label: `${voice.name} (${voice.lang})${voice.voiceURI && voice.voiceURI !== voice.name ? ` · ${voice.voiceURI}` : ''}${voice.localService ? '' : ` · ${tx('requiere conexión')}`}` })),
+      ...assistantVoiceOptions(voices, voiceId),
     ]} onChange={onChange} />
     <button type="button" className="btn" onClick={() => { setPreviewError(false); void speakAssistantText(language === 'en' ? 'Hello, I am Lumi. This is how my voice sounds.' : 'Hola, soy Lumi. Así suena mi voz.', voiceId, language).catch(() => setPreviewError(true)) }}>{tx('Escuchar muestra')}</button>
     {previewError ? <p role="alert">{tx('No se ha podido reproducir la muestra de voz.')}</p> : null}

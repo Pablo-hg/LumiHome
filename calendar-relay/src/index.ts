@@ -230,33 +230,69 @@ export async function pullGoogle(token: string, accountId: string, cursors: Json
   return { calendars, events, cursors: nextCursors }
 }
 
+const OUTLOOK_SERIES_FIELDS = ['subject', 'bodyPreview', 'location', 'isAllDay', 'isReminderOn', 'reminderMinutesBeforeStart', 'lastModifiedDateTime']
+const OUTLOOK_BATCH_SIZE = 20
+
+async function fetchOutlookSeries(token: string, calendarId: string, ids: string[]) {
+  const found = new Map<string, Json>()
+  for (let index = 0; index < ids.length; index += OUTLOOK_BATCH_SIZE) {
+    const requests = ids.slice(index, index + OUTLOOK_BATCH_SIZE).map((id) => ({ id, method: 'GET', url: `/me/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(id)}?$select=${OUTLOOK_SERIES_FIELDS.join(',')}` }))
+    const payload = await (await providerFetch('https://graph.microsoft.com/v1.0/$batch', token, { method: 'POST', body: JSON.stringify({ requests }) })).json<Json>()
+    for (const response of (Array.isArray(payload.responses) ? payload.responses : []).map(object)) {
+      const status = Number(response.status)
+      if (status === 200) found.set(string(response.id), object(response.body))
+      // Una serie borrada no debe impedir la sincronización; otro fallo sí, para no avanzar el cursor con datos incompletos.
+      else if (status !== 404 && status !== 410) throw new ProviderError(status, `El proveedor de calendario respondió ${status}.`)
+    }
+  }
+  return found
+}
+
+/** Graph entrega la serie aparte y sus repeticiones solo con las fechas: cada repetición toma de la serie los datos que le faltan. */
+async function resolveOutlookSeries(token: string, calendarId: string, items: Json[]) {
+  const series = new Map(items.filter((item) => item.type === 'seriesMaster').map((item) => [string(item.id), item]))
+  const missing = new Set(items.map((item) => string(item.seriesMasterId)).filter((id) => id && !series.has(id)))
+  for (const [id, item] of await fetchOutlookSeries(token, calendarId, [...missing])) series.set(id, item)
+  return items.map((item) => {
+    // La serie no es una cita: se marca como borrada para retirarla también de las tablets que ya la guardaron.
+    if (item.type === 'seriesMaster') return { ...item, '@removed': { reason: 'changed' } }
+    const master = series.get(string(item.seriesMasterId))
+    if (!master) return item
+    const inherited = OUTLOOK_SERIES_FIELDS.filter((field) => item[field] === undefined || item[field] === null).map((field) => [field, master[field]])
+    return { ...item, ...Object.fromEntries(inherited) }
+  })
+}
+
 export async function pullOutlook(token: string, accountId: string, cursors: Json) {
   const calendarPayload = await (await providerFetch('https://graph.microsoft.com/v1.0/me/calendars?$select=id,name,canEdit,color', token)).json<Json>()
-  const items = Array.isArray(calendarPayload.value) ? calendarPayload.value.map(object) : []
-  const calendars = items.map((item) => ({ id: `outlook:${encodeURIComponent(accountId)}:${encodeURIComponent(string(item.id))}`, accountId, provider: 'outlook', remoteId: string(item.id), name: string(item.name, 'Calendario'), color: calendarColor('outlook', item.color), visible: true, readOnly: item.canEdit === false }))
+  const calendarItems = Array.isArray(calendarPayload.value) ? calendarPayload.value.map(object) : []
+  const calendars = calendarItems.map((item) => ({ id: `outlook:${encodeURIComponent(accountId)}:${encodeURIComponent(string(item.id))}`, accountId, provider: 'outlook', remoteId: string(item.id), name: string(item.name, 'Calendario'), color: calendarColor('outlook', item.color), visible: true, readOnly: item.canEdit === false }))
   const events: unknown[] = []; const nextCursors: Json = { ...cursors }
   for (const calendar of calendars) {
     const start = new Date(Date.now() - 366 * 86400000).toISOString(); const end = new Date(Date.now() + 732 * 86400000).toISOString()
     const fullPage = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendar.remoteId)}/calendarView/delta?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`
     let page = string(cursors[calendar.remoteId], fullPage)
     let recoveredInvalidCursor = false
+    let items: Json[] = []
     while (page) {
       let payload: Json
       try {
-        payload = await (await providerFetch(page, token)).json<Json>()
+        payload = await (await providerFetch(page, token, { headers: { Prefer: 'odata.maxpagesize=200' } })).json<Json>()
       } catch (error) {
         if (error instanceof ProviderError && error.status === 410 && !recoveredInvalidCursor) {
           recoveredInvalidCursor = true
           delete nextCursors[calendar.remoteId]
           page = fullPage
+          items = []
           continue
         }
         throw error
       }
-      for (const item of Array.isArray(payload.value) ? payload.value : []) events.push({ ...normalizedEvent('outlook', accountId, calendar.remoteId, item), color: calendar.color })
+      items.push(...(Array.isArray(payload.value) ? payload.value.map(object) : []))
       page = string(payload['@odata.nextLink'])
       if (typeof payload['@odata.deltaLink'] === 'string') nextCursors[calendar.remoteId] = payload['@odata.deltaLink']
     }
+    for (const item of await resolveOutlookSeries(token, calendar.remoteId, items)) events.push({ ...normalizedEvent('outlook', accountId, calendar.remoteId, item), color: calendar.color })
   }
   return { calendars, events, cursors: nextCursors }
 }

@@ -74,6 +74,60 @@ describe('calendar provider pagination', () => {
   })
 })
 
+describe('outlook recurring events', () => {
+  const at = (dateTime: string) => ({ dateTime, timeZone: 'UTC' })
+  const occurrence = (id: string, day: string) => ({ id, type: 'occurrence', seriesMasterId: 'series', start: at(`${day}T09:00:00`), end: at(`${day}T10:00:00`) })
+  const details = { subject: 'Reunión semanal', bodyPreview: 'Sala 2', location: { displayName: 'Oficina' }, isAllDay: false, isReminderOn: true, reminderMinutesBeforeStart: 15 }
+  const master = { id: 'series', type: 'seriesMaster', ...details, start: at('2026-12-02T09:00:00'), end: at('2026-12-02T10:00:00'), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'endDate', endDate: '2026-12-30' } } }
+  const stubOutlook = (value: unknown[], batch?: (requests: Array<{ id: string; url: string }>) => unknown[]) => {
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/me/calendars?')) return jsonResponse({ value: [{ id: 'calendar-1', name: 'Trabajo', canEdit: true }] })
+      if (url.endsWith('/$batch')) return jsonResponse({ responses: batch?.(JSON.parse(String(init?.body)).requests) ?? [] })
+      return jsonResponse({ value, '@odata.deltaLink': 'https://graph.microsoft.com/delta' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  const batchCalls = (fetchMock: ReturnType<typeof stubOutlook>) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/$batch'))
+
+  it('completes each occurrence from its series and retires the series itself', async () => {
+    const fetchMock = stubOutlook([occurrence('first', '2026-12-23'), master, occurrence('second', '2026-12-30')])
+    const { events } = await pullOutlook('token', 'account', {}) as { events: Array<Record<string, unknown>> }
+
+    expect(events.filter((event) => !event.deleted)).toMatchObject([
+      { externalId: 'first', title: 'Reunión semanal', date: '2026-12-23', startTime: '09:00', recurrence: 'none', location: 'Oficina', notes: 'Sala 2', reminders: [{ date: '2026-12-23', time: '08:45' }] },
+      { externalId: 'second', title: 'Reunión semanal', date: '2026-12-30', recurrence: 'none' },
+    ])
+    expect(events.filter((event) => event.deleted).map((event) => event.externalId)).toEqual(['series'])
+    expect(batchCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('keeps the details changed in a single occurrence', async () => {
+    stubOutlook([master, { ...occurrence('moved', '2026-12-24'), type: 'exception', subject: 'Reunión especial', isReminderOn: false }])
+    const { events } = await pullOutlook('token', 'account', {})
+
+    expect(events[1]).toMatchObject({ title: 'Reunión especial', location: 'Oficina', reminders: [] })
+  })
+
+  it('requests in batches the series that an incremental sync does not include', async () => {
+    const occurrences = Array.from({ length: 21 }, (_, index) => ({ ...occurrence(`event-${index}`, '2026-12-23'), seriesMasterId: `series-${index}` }))
+    const fetchMock = stubOutlook([...occurrences, { ...occurrences[0], id: 'repeated' }], (requests) => requests.map(({ id }) => ({ id, status: 200, body: { ...details, subject: id } })))
+    const { events } = await pullOutlook('token', 'account', { 'calendar-1': 'https://graph.microsoft.com/previous-delta' }) as { events: Array<Record<string, unknown>> }
+
+    expect(events.map((event) => event.title)).toEqual([...occurrences.map((item) => item.seriesMasterId), 'series-0'])
+    expect(batchCalls(fetchMock)).toHaveLength(2)
+  })
+
+  it('tolerates a deleted series but fails when Outlook is temporarily unavailable', async () => {
+    const respond = (status: number) => stubOutlook([occurrence('orphan', '2026-12-23')], (requests) => requests.map(({ id }) => ({ id, status, body: {} })))
+    respond(404)
+    expect((await pullOutlook('token', 'account', {})).events).toHaveLength(1)
+    respond(429)
+    await expect(pullOutlook('token', 'account', {})).rejects.toThrow('429')
+  })
+})
+
 describe('account connected page', () => {
   it.each([['google', 'Google'], ['outlook', 'Outlook']] as const)('names the %s account and tells the user to continue on the tablet', (provider, name) => {
     const page = connectionSuccessPage(provider)

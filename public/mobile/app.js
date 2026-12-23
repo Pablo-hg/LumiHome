@@ -5,6 +5,7 @@ const SOCKET_RECONNECT_DELAY_MS = 1800
 const SOCKET_OFFLINE_GRACE_MS = 6000
 const SOCKET_HEARTBEAT_INTERVAL_MS = 8000
 const SOCKET_HEARTBEAT_TIMEOUT_MS = 5000
+const PAIRING_POLL_LIMIT_MS = 6 * 60_000
 const connectionLabel = document.querySelector('#connection-label')
 const refreshButton = document.querySelector('#refresh-button')
 const pairScreen = document.querySelector('#pair-screen')
@@ -24,6 +25,7 @@ let dashboardRevision = null
 let tabletTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid'
 let calendarEditing = null
 let calendarFormDirty = false
+let noteEditing = null
 let savingState = false
 let activeTab = 'overview'
 let socket = null
@@ -53,6 +55,11 @@ const mobileEnglish = {
   'Solo lectura · edita en el calendario de origen': 'Read-only · edit in the original calendar',
   'Guarda o cancela el editor primero.': 'Save or cancel the editor first.',
   '¿Descartar los cambios del evento?': 'Discard the event changes?',
+  '¿Descartar los cambios de la nota?': 'Discard the note changes?',
+  'Editar nota': 'Edit note', 'Guardar nota': 'Save note', 'Nota guardada': 'Note saved',
+  'La nota ha cambiado en la tablet. Pulsa «Guardar nota» otra vez para usar tu texto.': 'The note changed on the tablet. Tap “Save note” again to use your text.',
+  'La nota ya no está en la tablet. Copia tu texto si quieres conservarlo.': 'The note is no longer on the tablet. Copy your text if you want to keep it.',
+  'Sin conexión con la tablet. Reintentando…': 'No connection to the tablet. Retrying…',
   'Eventos y tareas': 'Events and tasks', 'Calendario local': 'Local calendar', 'Sincronización pendiente o con error': 'Sync pending or failed',
   'Los datos han cambiado. Revisa la versión actual y vuelve a guardar.': 'Data has changed. Review the current version and save again.',
 
@@ -112,12 +119,12 @@ const mobileEnglish = {
   'El acceso de este móvil se ha revocado desde la tablet. Escanea un QR nuevo para volver a vincularlo.': 'Access for this phone was revoked from the tablet. Scan a new QR code to link it again.',
   'Escribe un nombre para reconocer este móvil.': 'Enter a name to identify this phone.', 'Solicitud enviada. Acéptala físicamente en la tablet.': 'Request sent. Accept it physically on the tablet.', 'Móvil vinculado correctamente': 'Phone linked successfully',
   'No se pudo completar la operación.': 'The operation could not be completed.', 'No se pudo buscar la ciudad.': 'The city could not be searched.', 'No se encontró esa ciudad.': 'That city could not be found.', 'Esa ciudad ya está añadida.': 'That city has already been added.', 'El horario nocturno no es válido.': 'The night-mode schedule is invalid.',
-  '¿Eliminar esta nota?': 'Delete this note?', 'Título de la nota': 'Note title', '¿Eliminar este elemento del calendario?': 'Delete this calendar item?', '¿Eliminar esta alarma?': 'Delete this alarm?',
+  '¿Eliminar esta nota?': 'Delete this note?', '¿Eliminar este elemento del calendario?': 'Delete this calendar item?', '¿Eliminar esta alarma?': 'Delete this alarm?',
   'Dibujo': 'Drawing', 'Guardado, pero el envío ha fallado': 'Saved, but submission failed',
   'Finalizado': 'Finished', 'Vencida': 'Overdue', 'Se repite': 'Repeats', 'Próximo': 'Upcoming', 'En curso': 'In progress',
   'Datos actualizados': 'Data refreshed', 'Nota creada': 'Note created', 'Calendario actualizado': 'Calendar updated', 'Alarma creada': 'Alarm created', 'Temporizador añadido': 'Timer added', 'Ubicación añadida': 'Location added',
   'Buscando {{name}}…': 'Searching for {{name}}…', 'Subiendo {{name}}…': 'Uploading {{name}}…', 'Foto guardada en la tablet': 'Photo saved on the tablet', '{{count}} fotos guardadas en la tablet': '{{count}} photos saved on the tablet', 'Modo nocturno actualizado en la tablet': 'Night mode updated on the tablet',
-  'Contenido de la nota': 'Note content', 'Los eventos finalizados son de solo lectura.': 'Finished events are read-only.',
+  'Los eventos finalizados son de solo lectura.': 'Finished events are read-only.',
   'Enviando solicitud a la tablet…': 'Sending request to the tablet…', 'La solicitud se ha rechazado.': 'The request was rejected.', 'La solicitud ha caducado. Genera otro QR.': 'The request has expired. Generate another QR code.',
 }
 
@@ -217,6 +224,7 @@ function revokeLocalAuthorization(message = tr('Este móvil ya no está autoriza
   dashboardRevision = null
   calendarEditing = null
   calendarFormDirty = false
+  noteEditing = null
   editorContent.replaceChildren()
   photoUrls.forEach((url) => URL.revokeObjectURL(url))
   photoUrls = []
@@ -431,6 +439,15 @@ function renderOverview() {
     <div class="card"><h2>${tr('Funcionamiento local')}</h2><p>${tr('Este editor habla directamente con la tablet por la Wi‑Fi. No utiliza una nube ni una base de datos externa. Si se pierde la conexión, conserva la vista actual pero bloquea la edición hasta reconectar.')}</p></div>`
 }
 
+function renderNoteEditor() {
+  return `<form id="note-edit-form" class="card form-grid">
+      <h2 class="full">${tr('Editar nota')}</h2>
+      <label class="full">${tr('Título')}<input name="title" maxlength="80" value="${escapeHtml(noteEditing.title)}" /></label>
+      <label class="full">${tr('Contenido')}<textarea name="content" maxlength="2000" rows="8">\n${escapeHtml(noteEditing.content)}</textarea></label>
+      <div class="full actions"><button class="primary-button" type="submit">${tr('Guardar nota')}</button><button type="button" data-action="cancel-note-edit">${tr('Cancelar')}</button></div>
+    </form>`
+}
+
 function renderNotes() {
   const notes = dashboard.notes.filter((note) => !note.archived).sort((a, b) => Number(b.pinned) - Number(a.pinned))
   return `${title('Notas', 'Crear, fijar, editar y archivar')}
@@ -439,7 +456,13 @@ function renderNotes() {
       <label class="full">${tr('Contenido')}<textarea name="content" maxlength="2000" required></textarea></label>
       <button class="primary-button full" type="submit">${tr('Añadir nota')}</button>
     </form>
+    ${noteEditing ? renderNoteEditor() : ''}
     <div class="item-list">${notes.length ? notes.map((note) => `<article class="item"><div class="item-row"><div><strong>${note.pinned ? '📌 ' : ''}${escapeHtml(note.title || tr('Sin título'))}</strong><br><small>${note.type === 'drawing' ? tr('Dibujo local') : new Date(note.updatedAt ?? note.createdAt).toLocaleString(locale())}</small></div></div><p>${note.type === 'drawing' ? tr('Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.') : escapeHtml(note.content).replace(/\n/g, '<br>')}</p><div class="actions"><button data-action="edit-note" data-id="${note.id}">${tr('Editar')}</button><button data-action="pin-note" data-id="${note.id}">${tr(note.pinned ? 'Desfijar' : 'Fijar')}</button><button data-action="archive-note" data-id="${note.id}">${tr('Archivar')}</button><button class="danger" data-action="delete-note" data-id="${note.id}">${tr('Eliminar')}</button></div></article>`).join('') : `<div class="empty card">${tr('No hay notas activas.')}</div>`}</div>`
+}
+
+// La tablet reordena y completa los campos al guardar, así que no sirve comparar el evento entero.
+function sameRevision(left, right) {
+  return left.updatedAt === right.updatedAt
 }
 
 function isLocalEvent(event) {
@@ -620,7 +643,7 @@ function renderPhotos() {
 
 // Si la tablet cambia mientras se rellenan estos formularios, se conservan tal cual.
 function findDraftForms() {
-  return ['note-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form', 'night-settings-form']
+  return ['note-form', 'note-edit-form', 'alarm-form', 'timer-form', 'weather-form', 'photo-form', 'night-settings-form']
     .map((id) => document.getElementById(id))
     .filter((form) => form && [...form.elements].some((field) => field.type === 'checkbox' ? field.checked !== field.defaultChecked : 'defaultValue' in field && field.value !== field.defaultValue))
 }
@@ -657,6 +680,20 @@ async function handleSubmit(event) {
     const now = new Date().toISOString()
     dashboard.notes.push({ id: localId(), type: 'text', title: data.get('title'), content: data.get('content'), drawing: [], drawingPosition: 'below', drawingVisible: true, color: 'violet', pinned: false, reminderAt: null, archived: false, createdAt: now, updatedAt: now })
     await saveState(tr('Nota creada'), dashboard, form)
+  } else if (form.id === 'note-edit-form') {
+    const note = dashboard.notes.find((item) => item.id === noteEditing?.id && !item.archived)
+    if (!note) { toast(tr('La nota ya no está en la tablet. Copia tu texto si quieres conservarlo.')); return }
+    if (note.title !== noteEditing.title || note.content !== noteEditing.content) {
+      noteEditing = structuredClone(note)
+      render()
+      toast(tr('La nota ha cambiado en la tablet. Pulsa «Guardar nota» otra vez para usar tu texto.'))
+      return
+    }
+    const edited = { ...note, title: data.get('title'), content: String(data.get('content')).replaceAll('\r\n', '\n'), updatedAt: new Date().toISOString() }
+    if (await saveState(tr('Nota guardada'), { ...dashboard, notes: dashboard.notes.map((item) => item.id === note.id ? edited : item) }, form)) {
+      noteEditing = null
+      render()
+    }
   } else if (form.id === 'calendar-form') {
     if (savingState) return
     const title = String(data.get('title') ?? '').trim()
@@ -671,7 +708,7 @@ async function handleSubmit(event) {
       return
     }
     const previous = calendarEditing && dashboard.calendarEvents.find((item) => item.id === calendarEditing.id)
-    if (calendarEditing && (!previous || !isLocalEvent(previous) || JSON.stringify(previous) !== JSON.stringify(calendarEditing))) {
+    if (calendarEditing && (!previous || !isLocalEvent(previous) || !sameRevision(previous, calendarEditing))) {
       toast(tr('El evento ha cambiado en la tablet. Cancela y vuelve a abrirlo.'))
       return
     }
@@ -775,6 +812,16 @@ async function handleSubmit(event) {
   }
 }
 
+function discardNoteEdit() {
+  const form = document.querySelector('#note-edit-form')
+  if (!form) { noteEditing = null; return true }
+  const changed = [...form.querySelectorAll('input, textarea')].some((field) => field.value !== field.defaultValue)
+  if (changed && !confirm(tr('¿Descartar los cambios de la nota?'))) return false
+  form.remove()
+  noteEditing = null
+  return true
+}
+
 async function handleAction(event) {
   const control = event.target.closest('[data-action]')
   if (!control || !online || !dashboard || savingState) return
@@ -794,11 +841,16 @@ async function handleAction(event) {
   } else if (action === 'edit-note') {
     const note = dashboard.notes.find((item) => item.id === id)
     if (!note || note.type === 'drawing') return
-    const title = prompt(tr('Título de la nota'), note.title)
-    if (title === null) return
-    const content = prompt(tr('Contenido de la nota'), note.content)
-    if (content === null) return
-    Object.assign(note, { title: title.slice(0,80), content: content.slice(0,2000), updatedAt: new Date().toISOString() })
+    if (!discardNoteEdit()) return
+    noteEditing = structuredClone(note)
+    render()
+    editorContent.querySelector('#note-edit-form').scrollIntoView?.({ block: 'start' })
+    return
+  } else if (action === 'cancel-note-edit') {
+    control.closest('form').remove()
+    noteEditing = null
+    render()
+    return
   } else if (action === 'pin-note') {
     const note = dashboard.notes.find((item) => item.id === id); if (note) { note.pinned = !note.pinned; note.updatedAt = new Date().toISOString() }
   } else if (action === 'archive-note') {
@@ -876,10 +928,23 @@ async function beginPairing() {
     const body = await result.json()
     if (!result.ok) throw new Error(body.error)
     message.textContent = tr('Solicitud enviada. Acéptala físicamente en la tablet.')
+    const pollUntil = Date.now() + PAIRING_POLL_LIMIT_MS
+    let polling = false
     const poll = window.setInterval(async () => {
+      if (polling) return
+      polling = true
       try {
-        const response = await fetch(`/api/pair/request/${encodeURIComponent(body.requestId)}?pairingToken=${encodeURIComponent(pairingToken)}`)
-        const status = await response.json()
+        let response
+        let status
+        try {
+          response = await fetch(`/api/pair/request/${encodeURIComponent(body.requestId)}?pairingToken=${encodeURIComponent(pairingToken)}`)
+          status = await response.json()
+        } catch {
+          // Un corte de red no anula la solicitud: la tablet puede aceptarla mientras tanto.
+          if (Date.now() >= pollUntil) throw new Error(tr('La solicitud ha caducado. Genera otro QR.'))
+          message.textContent = tr('Sin conexión con la tablet. Reintentando…')
+          return
+        }
         if (!response.ok) throw new Error(status.error)
         if (status.status === 'approved' && status.credential) {
           window.clearInterval(poll)
@@ -894,11 +959,15 @@ async function beginPairing() {
           window.clearInterval(poll)
           button.disabled = false
           message.textContent = tr(status.status === 'rejected' ? 'La solicitud se ha rechazado.' : 'La solicitud ha caducado. Genera otro QR.')
+        } else {
+          message.textContent = tr('Solicitud enviada. Acéptala físicamente en la tablet.')
         }
       } catch (error) {
         window.clearInterval(poll)
         button.disabled = false
         message.textContent = error.message
+      } finally {
+        polling = false
       }
     }, 1200)
   } catch (error) {
@@ -913,6 +982,7 @@ tabs.forEach((tab) => tab.addEventListener('click', () => {
     if (calendarFormDirty && !confirm(tr('¿Descartar los cambios del evento?'))) return
     calendarEditing = null; calendarFormDirty = false
   }
+  if (activeTab === 'notes' && tab.dataset.tab !== 'notes' && !discardNoteEdit()) return
   activeTab = tab.dataset.tab
   tabs.forEach((candidate) => {
     candidate.classList.toggle('active', candidate === tab)
@@ -955,7 +1025,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=18').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=19').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))
@@ -969,7 +1039,14 @@ async function boot() {
   showOnly('app')
   try {
     await loadState(true)
+    if (pairingToken) history.replaceState({}, '', '/')
   } catch { }
+  if (!credential && pairingToken) {
+    // La credencial guardada estaba revocada: el QR recién escaneado permite volver a vincular.
+    showOnly('pair')
+    setConnection(false, tr('Pendiente de autorización'))
+    return
+  }
   if (credential) connectSocket()
 }
 

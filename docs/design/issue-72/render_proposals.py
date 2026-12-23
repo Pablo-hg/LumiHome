@@ -61,7 +61,7 @@ class Sketch:
         self.text(x+w/2, y+28, label, 15, 'ink' if primary else 'text', 600, 'middle')
 
     def heading(self, title, subtitle):
-        self.text(32, 34, 'PABLO TABLET', 12, 'muted', 700)
+        self.text(32, 34, 'LUMIHOME', 12, 'muted', 700)
         self.text(32, 76, title, 30 if self.direction != 'c' else 34, weight=600 if self.direction != 'c' else 700)
         self.text(self.w-32, 37, subtitle, 14, 'muted', anchor='end')
 

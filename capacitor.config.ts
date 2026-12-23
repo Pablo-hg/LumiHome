@@ -9,8 +9,10 @@ if (liveUrl && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(liveUrl)) {
 
 const config: CapacitorConfig = {
   appId: 'com.pablohorcajada.tablet',
-  appName: 'Pablo Tablet',
+  appName: 'LumiHome',
   webDir: 'dist',
+  // El color del arranque: evita un destello blanco antes de la primera imagen.
+  backgroundColor: '#11152F',
   server: liveUrl ? { androidScheme: 'https', url: liveUrl, cleartext: true } : { androidScheme: 'https' },
 }
 

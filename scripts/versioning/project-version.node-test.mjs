@@ -8,10 +8,10 @@ import { checkProjectVersion, setProjectVersion } from './project-version.mjs'
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'pablo-version-'))
   mkdirSync(join(root, 'android'))
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'pablo-tablet', version: '0.5.2' }, null, 2) + '\n')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'lumihome', version: '0.5.2' }, null, 2) + '\n')
   writeFileSync(join(root, 'package-lock.json'), JSON.stringify({
-    name: 'pablo-tablet', version: '0.5.2', lockfileVersion: 3,
-    packages: { '': { name: 'pablo-tablet', version: '0.5.2' } },
+    name: 'lumihome', version: '0.5.2', lockfileVersion: 3,
+    packages: { '': { name: 'lumihome', version: '0.5.2' } },
   }, null, 2) + '\n')
   writeFileSync(join(root, 'android', 'gradle.properties'), 'android.useAndroidX=true\nappVersionName=0.5.2\n')
   return root

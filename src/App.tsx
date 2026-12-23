@@ -95,6 +95,8 @@ import { usesNativeAppStorage } from './appStorage'
 import type { AssistantCommand } from './assistant/contracts'
 import { prepareAssistantCommand } from './assistant/prepare'
 import { executeAssistantCommand } from './assistant/executor'
+import { useSecondClock } from './hooks/useSecondClock'
+import { hideSplash } from './splash'
 import { useWakeWord } from './hooks/useWakeWord'
 import { DEFAULT_ALARM_SOUND, getDeviceAlarmSounds, previewAlarmSound, stopAlarmSoundPreview, type DeviceAlarmSound } from './alarmSounds'
 import { notificationId, snoozeAlarmNotification, snoozeCalendarEventNotification } from './reminderNotifications'
@@ -116,7 +118,7 @@ import { addDaysToDateKey, calendarOccurrenceForDate, dateKeyToDayNumber, eventF
 import { formatCountdown, pauseTimer, resetTimer, startTimer, timerHasFinished, timerRemainingSeconds } from './timerLogic'
 import { isNightModeActive } from './nightMode'
 import { ClockWidgetAlarms } from './components/ClockWidgetAlarms'
-import { ClockFace } from './components/ClockFace'
+import { LiveClockFace } from './components/ClockFace'
 import { ClockStylePicker } from './components/ClockStylePicker'
 import type { ClockWidgetStyle } from './clockStyles'
 import { NotesWidget } from './components/NotesWidget'
@@ -161,14 +163,16 @@ function createLocalId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+const currentTime = () => new Date()
+
 function App() {
   useTranslation()
   const [screen, setScreen] = useState<AppScreen>('home')
+  // Solo cambia al pasar de minuto; lo que necesita segundos usa `useSecondClock`.
   const [now, setNow] = useState(() => new Date())
   const [dashboardState, setDashboardState] = useState(loadDashboardState)
   const [activePageId, setActivePageId] = useState<DashboardPageId>('dashboard')
   const [calendarInitialDate, setCalendarInitialDate] = useState<string | null>(null)
-  const [interactionVersion, setInteractionVersion] = useState(0)
   const [interactionLocked, setInteractionLocked] = useState(false)
   const [assistantPopupOpen, setAssistantPopupOpen] = useState(false)
   const [assistantPopupInitialized, setAssistantPopupInitialized] = useState(false)
@@ -188,6 +192,7 @@ function App() {
   const screensaverQueue = useRef<string[]>([])
   const lastScreensaverPhotoId = useRef<string | null>(null)
   const suppressClick = useRef(false)
+  const interactionListeners = useRef(new Set<() => void>())
   const deliveredSimulationIds = useRef(new Set<string>())
   const shownCalendarAlerts = useRef(new Set<string>())
   const pendingRingingAlerts = useRef<RingingAlert[]>([])
@@ -258,13 +263,21 @@ function App() {
   const activeMediaVolume = nightModeActive ? dashboardState.preferences.nightMediaVolume : dashboardState.preferences.mediaVolume
 
   useEffect(() => {
+    if (dashboardReady) hideSplash()
+  }, [dashboardReady])
+
+  useEffect(() => {
     if (!dashboardReady) return
     void setAppLanguage(dashboardState.preferences.language)
     void setNativeAppLanguage(dashboardState.preferences.language).catch((error) => console.warn('No se pudo aplicar el idioma en Android.', error))
   }, [dashboardState.preferences.language, dashboardReady])
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(new Date()), 1_000)
+    // Se comprueba cada segundo para no retrasarse al despertar la tablet o al cambiar su hora.
+    const interval = window.setInterval(() => setNow((current) => {
+      const next = new Date()
+      return Math.floor(next.getTime() / 60_000) === Math.floor(current.getTime() / 60_000) ? current : next
+    }), 1_000)
     return () => window.clearInterval(interval)
   }, [])
 
@@ -285,7 +298,22 @@ function App() {
   }, [dashboardReady])
 
   const registerInteraction = useCallback(() => {
-    setInteractionVersion((version) => version + 1)
+    interactionListeners.current.forEach((listener) => listener())
+  }, [])
+
+  /** Ejecuta `action` tras `delay` ms sin tocar la pantalla. Cada toque reinicia la cuenta sin repintar la aplicación. */
+  const afterInactivity = useCallback((action: () => void, delay: number) => {
+    const listeners = interactionListeners.current
+    let timeout = window.setTimeout(action, delay)
+    const restart = () => {
+      window.clearTimeout(timeout)
+      timeout = window.setTimeout(action, delay)
+    }
+    listeners.add(restart)
+    return () => {
+      window.clearTimeout(timeout)
+      listeners.delete(restart)
+    }
   }, [])
 
   const showSimulatedAlert = useCallback((title: string, body: string) => {
@@ -357,12 +385,14 @@ function App() {
 
   useEffect(() => {
     if (!dashboardReady) return
-    const due = dueCalendarReminders(joinedCalendarEvents, now)
+    // `now` solo marca cuándo repetir la comprobación; la hora se toma en el momento.
+    const at = new Date(Math.max(now.getTime(), Date.now()))
+    const due = dueCalendarReminders(joinedCalendarEvents, at)
     if (!due.length) return
     const timeout = window.setTimeout(() => {
       for (const { key, event } of due) enqueueCalendarAlert(key, {
         kind: 'calendar', sourceId: event.id, notificationId: notificationId(key), title: event.title || tx('Recordatorio del calendario'),
-        subtitle: formatCalendarEventTime(event, toLocalDateKey(now)), soundUri: null,
+        subtitle: formatCalendarEventTime(event, toLocalDateKey(at)), soundUri: null,
       })
     }, 0)
     return () => window.clearTimeout(timeout)
@@ -370,23 +400,30 @@ function App() {
 
   useEffect(() => {
     if (!dashboardReady) return
-    const finished = dashboardState.timers.filter((timer) => timerHasFinished(timer, now))
-    if (finished.length === 0) return
-    const timeout = window.setTimeout(() => {
+    if (!dashboardState.timers.some((timer) => timer.endsAt)) return
+    const finishTimers = () => {
+      const finished = dashboardState.timers.filter((timer) => timerHasFinished(timer, new Date()))
+      if (finished.length === 0) return
       setDashboardState((current) => ({ ...current, timers: current.timers.map((timer) => finished.some((item) => item.id === timer.id) ? { ...timer, remainingSeconds: 0, endsAt: null } : timer) }))
       for (const timer of finished) startRinging({ kind: 'timer', sourceId: timer.id, title: timer.label || 'Temporizador', subtitle: 'El temporizador ha terminado.', soundUri: timer.soundUri })
-    }, 0)
-    return () => window.clearTimeout(timeout)
-  }, [dashboardState.timers, now, startRinging, dashboardReady])
+    }
+    const timeout = window.setTimeout(finishTimers, 0)
+    const interval = window.setInterval(finishTimers, 1_000)
+    return () => {
+      window.clearTimeout(timeout)
+      window.clearInterval(interval)
+    }
+  }, [dashboardState.timers, startRinging, dashboardReady])
 
   useEffect(() => {
     if (!dashboardReady) return
-    const cutoff = now.getTime() - 35_000
+    // Margen de algo más de un minuto: es lo que puede tardar la siguiente comprobación.
+    const cutoff = now.getTime() - 65_000
     if (!Capacitor.isNativePlatform()) {
       const dueNote = dashboardState.notes.find((note) => !note.archived && note.reminderAt && new Date(note.reminderAt).getTime() <= now.getTime() && new Date(note.reminderAt).getTime() > cutoff && !deliveredSimulationIds.current.has(`note:${note.id}:${note.reminderAt}`))
       if (dueNote) {
         deliveredSimulationIds.current.add(`note:${dueNote.id}:${dueNote.reminderAt}`)
-        showSimulatedAlert(dueNote.title || 'Recordatorio', dueNote.content || 'Tienes un recordatorio en Pablo Tablet.')
+        showSimulatedAlert(dueNote.title || 'Recordatorio', dueNote.content || 'Tienes un recordatorio en LumiHome.')
         return
       }
     }
@@ -498,11 +535,8 @@ function App() {
     if (!preferences.screensaverEnabled || screen !== 'home' || interactionLocked || ringingAlert || simulatedAlert) {
       return
     }
-    const timeout = window.setTimeout(() => {
-      setScreensaverVisible(true)
-    }, preferences.screensaverDelaySeconds * 1_000)
-    return () => window.clearTimeout(timeout)
-  }, [dashboardState.preferences, interactionLocked, interactionVersion, ringingAlert, screen, simulatedAlert])
+    return afterInactivity(() => setScreensaverVisible(true), preferences.screensaverDelaySeconds * 1_000)
+  }, [afterInactivity, dashboardState.preferences, interactionLocked, ringingAlert, screen, simulatedAlert])
 
   useEffect(() => {
     if (!screensaverVisible) return
@@ -1030,15 +1064,14 @@ function App() {
   // Quien llama a Lumi de lejos no puede cerrar la ventana: se retira sola al terminar.
   useEffect(() => {
     if (!assistantHandsFree || !assistantPopupOpen || assistantActive) return
-    const timeout = window.setTimeout(() => {
+    return afterInactivity(() => {
       setAssistantVoiceMode(false)
       setAssistantPopupOpen(false)
       setAssistantHandsFree(false)
     }, HANDS_FREE_CLOSE_DELAY_MS)
-    return () => window.clearTimeout(timeout)
-  }, [assistantActive, assistantHandsFree, assistantPopupOpen, interactionVersion])
+  }, [afterInactivity, assistantActive, assistantHandsFree, assistantPopupOpen])
 
-  const prepareAssistant = (command: AssistantCommand) => prepareAssistantCommand(dashboardStateRef.current, command, now)
+  const prepareAssistant = (command: AssistantCommand) => prepareAssistantCommand(dashboardStateRef.current, command, currentTime())
 
   const executeAssistant = async (command: AssistantCommand) => {
     const current = dashboardStateRef.current
@@ -1200,11 +1233,8 @@ function App() {
   }
 
   if (!dashboardReady) {
-    return <main className="tablet-shell" data-theme={activeThemeId} aria-busy="true">
-      <section className="tablet-content" aria-label="Pablo Tablet">
-        <p role="status">{tx('Recuperando los datos guardados…')}</p>
-      </section>
-    </main>
+    // Mientras tanto se ve la pantalla de carga de index.html.
+    return <main className="tablet-shell" data-theme={activeThemeId} aria-busy="true" />
   }
 
   return (
@@ -1226,7 +1256,7 @@ function App() {
       onClickCapture={handleClickCapture}
       onClick={handleClick}
     >
-      <section className={`tablet-content ${screen === 'settings' ? 'is-settings' : ''} ${screen === 'home' && activePage?.id === 'calendar' ? 'is-calendar' : ''} ${screen === 'home' && activePage?.id === 'weather' ? 'is-weather' : ''} ${screen === 'home' && activePage?.id === 'clock' ? 'is-clock' : ''}`} aria-label="Pablo Tablet">
+      <section className={`tablet-content ${screen === 'settings' ? 'is-settings' : ''} ${screen === 'home' && activePage?.id === 'calendar' ? 'is-calendar' : ''} ${screen === 'home' && activePage?.id === 'weather' ? 'is-weather' : ''} ${screen === 'home' && activePage?.id === 'clock' ? 'is-clock' : ''}`} aria-label="LumiHome">
         <AssistantPage
           ref={assistantFullPageRef}
           enabled={dashboardState.preferences.assistantEnabled}
@@ -1235,6 +1265,7 @@ function App() {
           speechVoice={dashboardState.preferences.assistantVoices[dashboardState.preferences.assistantLanguage]}
           assistantLanguage={dashboardState.preferences.assistantLanguage}
           now={now}
+          getNow={currentTime}
           calendarProviders={connectedCalendarProviders(dashboardState.calendarAccounts)}
           onPrepare={prepareAssistant}
           onExecute={executeAssistant}
@@ -1343,6 +1374,7 @@ function App() {
             onVoiceResponseReady={() => setAssistantPopupOpen(true)}
             onActivityChange={setAssistantActive}
             now={now}
+            getNow={currentTime}
             calendarProviders={connectedCalendarProviders(dashboardState.calendarAccounts)}
           onPrepare={prepareAssistant}
             onExecute={executeAssistant}
@@ -1512,7 +1544,7 @@ function DashboardPage({
 }
 
 function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars, onDismiss }: { photo: GalleryPhoto | undefined; now: Date; time: string; date: string; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; onDismiss: () => void }) {
-  const upcomingEvents = getUpcomingCalendarEvents(calendarEvents, now, time, 3, calendars)
+  const upcomingEvents = useMemo(() => getUpcomingCalendarEvents(calendarEvents, now, time, 3, calendars), [calendarEvents, now, time, calendars])
   const screensaver = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const overlay = screensaver.current
@@ -1770,7 +1802,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
   const visibleDashboardNotes = notes
     .filter((note) => !note.archived)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt))
-  const upcomingGroups = getUpcomingCalendarGroups(calendarEvents, now, time, 3, calendars)
+  const upcomingGroups = useMemo(() => getUpcomingCalendarGroups(calendarEvents, now, time, 3, calendars), [calendarEvents, now, time, calendars])
 
   const cancelWidgetHold = useCallback(() => {
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
@@ -1996,7 +2028,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
     <div className={`dashboard-page page-enter ${isEditing ? 'is-editing-widgets' : ''}`}>
       <header className="dashboard-header">
         <div>
-          <p className="eyebrow">Pablo Tablet</p>
+          <p className="eyebrow">LumiHome</p>
           <p className="welcome">{tx(greetingFor(now))}</p>
         </div>
       </header>
@@ -2110,7 +2142,7 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
 
   if (widget.id === 'clock') return <DashboardWidgetFrame {...frameProps}><article className={`clock-card responsive-clock-widget widget-card clock-style-${clockWidgetStyle} ${alarms.some(alarm => alarm.enabled) ? 'has-alarms' : ''}`}>
     <div className="widget-label"><span>{tx('Ahora')}</span></div>
-    <ClockFace now={now} style={clockWidgetStyle} showSeconds={area > 1} />
+    <LiveClockFace style={clockWidgetStyle} showSeconds={area > 1} />
     <p className="date">{date}</p>
     <ClockWidgetAlarms alarms={alarms} now={now} />
     {widget.layout.height >= 2 && area >= 4 ? <div className="clock-details"><span><SunMedium size={20} />{tx('Que tengas un día estupendo')}</span><strong>{dateFormatter({ weekday: 'long' }).format(now)}</strong></div> : null}
@@ -2145,11 +2177,12 @@ function DashboardWidgetCard({ widget, clockWidgetStyle, now, date, notes, alarm
   const calendarStart = showWholeMonth
     ? new Date(now.getFullYear(), now.getMonth(), 1 - firstWeekday)
     : new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
+  const tabletEvents = calendarEvents.map(externalEventForTablet)
   const monthCells = Array.from({ length: visibleDayCount }, (_, index) => {
     const value = new Date(calendarStart)
     value.setDate(calendarStart.getDate() + index)
     const key = toLocalDateKey(value)
-    const events = calendarEvents.map(externalEventForTablet).flatMap((event) => {
+    const events = tabletEvents.flatMap((event) => {
       const occurrence = calendarOccurrenceForDate(event, key)
       return occurrence ? [eventForOccurrence(event, occurrence)] : []
     })
@@ -2314,12 +2347,14 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
     const day = index - firstWeekday + 1
     return day >= 1 && day <= daysInMonth ? new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), day) : null
   })
-  const visibleCalendarIds = new Set(calendars.map((calendar) => `${calendar.provider}:${calendar.accountId}:${calendar.remoteId}`))
-  const sourceVisibleEvents = pageEvents.filter((event) => event.source === 'local' || event.source === 'native' || (event.calendarId !== null && event.accountId !== null && visibleCalendarIds.has(`${event.source}:${event.accountId}:${event.calendarId}`)))
-  const visibleEvents = hideCompletedTasks ? sourceVisibleEvents.filter((event) => event.type !== 'task' || !event.completed) : sourceVisibleEvents
+  const visibleEvents = useMemo(() => {
+    const visibleCalendarIds = new Set(calendars.map((calendar) => `${calendar.provider}:${calendar.accountId}:${calendar.remoteId}`))
+    const sourceVisibleEvents = pageEvents.filter((event) => event.source === 'local' || event.source === 'native' || (event.calendarId !== null && event.accountId !== null && visibleCalendarIds.has(`${event.source}:${event.accountId}:${event.calendarId}`)))
+    return hideCompletedTasks ? sourceVisibleEvents.filter((event) => event.type !== 'task' || !event.completed) : sourceVisibleEvents
+  }, [calendars, hideCompletedTasks, pageEvents])
   const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const currentHour = now.getHours()
-  const upcomingGroups = getUpcomingCalendarGroups(visibleEvents, now, currentTime, 3, calendars)
+  const upcomingGroups = useMemo(() => getUpcomingCalendarGroups(visibleEvents, now, currentTime, 3, calendars), [visibleEvents, now, currentTime, calendars])
   const currentMonthKey = todayKey.slice(0, 7)
   const dayViewDates = [-1, 0, 1].map((offset) => addDaysToDateKey(selectedDate, offset))
   const dayViewEvents = dayViewDates.map((date) => visibleEvents.flatMap((event) => {
@@ -2867,11 +2902,7 @@ function ClockPage({
           </section>
           <section className="timer-panel" aria-labelledby="timers-title">
             <div className="utility-heading"><div className="utility-tabs" role="tablist"><button type="button" role="tab" aria-selected={utilityMode === 'timers'} className={utilityMode === 'timers' ? 'is-active' : ''} onClick={() => setUtilityMode('timers')}>{tx('Temporizadores')}</button><button type="button" role="tab" aria-selected={utilityMode === 'stopwatch'} className={utilityMode === 'stopwatch' ? 'is-active' : ''} onClick={() => setUtilityMode('stopwatch')}>{tx('Cronómetro')}</button></div>{utilityMode === 'timers' ? <button type="button" className="text-action is-active" onClick={createAndEditTimer}><Plus size={16} />{tx('Nuevo')}</button> : null}</div>
-            {utilityMode === 'timers' ? (timers.length > 0 ? <div className="timer-list">{timers.map((timer) => {
-              const remaining = timerRemainingSeconds(timer, now)
-              const running = Boolean(timer.endsAt)
-              return <div key={timer.id} className="timer-row"><button type="button" className="timer-summary" onClick={() => setEditingTimerId(timer.id)}><span>{timer.label}</span><strong>{formatCountdown(remaining)}</strong></button><button type="button" className="text-action" onClick={() => { const next = running ? pauseTimer(timer, now) : startTimer(timer, now); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx(running ? 'Pausar' : 'Iniciar')}</button>{running || remaining !== timer.durationSeconds ? <button type="button" className="text-action" onClick={() => { const next = resetTimer(timer); onUpdateTimer(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx('Reiniciar')}</button> : null}<ConfirmDeleteButton compact short label={tx('Eliminar {{name}}', { name: timer.label })} onDelete={() => onDeleteTimer(timer.id)} /></div>
-            })}</div> : <div className="alarm-empty"><Clock3 size={22} /><span>{tx('No hay temporizadores activos.')}</span></div>) : <StopwatchPanel stopwatch={stopwatch} now={now} onToggle={onToggleStopwatch} onReset={onResetStopwatch} />}
+            {utilityMode === 'timers' ? (timers.length > 0 ? <div className="timer-list">{timers.map((timer) => <TimerRow key={timer.id} timer={timer} onEdit={() => setEditingTimerId(timer.id)} onUpdate={onUpdateTimer} onDelete={() => onDeleteTimer(timer.id)} />)}</div> : <div className="alarm-empty"><Clock3 size={22} /><span>{tx('No hay temporizadores activos.')}</span></div>) : <StopwatchPanel stopwatch={stopwatch} onToggle={onToggleStopwatch} onReset={onResetStopwatch} />}
           </section>
         </div>
         <ClockStylePicker value={clockWidgetStyle} onChange={onClockWidgetStyleChange} />
@@ -2961,7 +2992,14 @@ function TimerEditor({ timer, sounds, onUpdate, onDelete, onDismiss, onClose, on
   </div>
 }
 
-function StopwatchPanel({ stopwatch, now, onToggle, onReset }: { stopwatch: StopwatchState; now: Date; onToggle: () => void; onReset: () => void }) {
+function TimerRow({ timer, onEdit, onUpdate, onDelete }: { timer: Timer; onEdit: () => void; onUpdate: (timerId: string, patch: TimerPatch) => void; onDelete: () => void }) {
+  const running = Boolean(timer.endsAt)
+  const remaining = timerRemainingSeconds(timer, useSecondClock(running))
+  return <div className="timer-row"><button type="button" className="timer-summary" onClick={onEdit}><span>{timer.label}</span><strong>{formatCountdown(remaining)}</strong></button><button type="button" className="text-action" onClick={() => { const next = running ? pauseTimer(timer, new Date()) : startTimer(timer, new Date()); onUpdate(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx(running ? 'Pausar' : 'Iniciar')}</button>{running || remaining !== timer.durationSeconds ? <button type="button" className="text-action" onClick={() => { const next = resetTimer(timer); onUpdate(timer.id, { remainingSeconds: next.remainingSeconds, endsAt: next.endsAt }) }}>{tx('Reiniciar')}</button> : null}<ConfirmDeleteButton compact short label={tx('Eliminar {{name}}', { name: timer.label })} onDelete={onDelete} /></div>
+}
+
+function StopwatchPanel({ stopwatch, onToggle, onReset }: { stopwatch: StopwatchState; onToggle: () => void; onReset: () => void }) {
+  const now = useSecondClock(Boolean(stopwatch.startedAt))
   const elapsed = stopwatch.elapsedMilliseconds + (stopwatch.startedAt ? Math.max(0, now.getTime() - new Date(stopwatch.startedAt).getTime()) : 0)
   return <div className="stopwatch-panel"><Clock3 size={26} /><strong>{formatStopwatch(elapsed)}</strong><div><button type="button" className="text-action is-active" onClick={onToggle}>{stopwatch.startedAt ? <Pause size={16} /> : <Play size={16} />}{tx(stopwatch.startedAt ? 'Pausar' : 'Iniciar')}</button><button type="button" className="text-action" onClick={onReset}><RotateCcw size={16} />{tx('Reiniciar')}</button></div></div>
 }
@@ -3370,8 +3408,8 @@ function NoteEditor({ note, readOnly, drawingExpanded, onDrawingExpandedChange, 
   const notificationBody = isDrawing
     ? tx(note.drawing.length ? 'Tienes un dibujo guardado en esta nota.' : 'Tienes un lienzo de dibujo pendiente.')
     : isList
-      ? (listItems.find((item) => !item.checked)?.text || tx('Tienes una lista guardada en Pablo Tablet.'))
-      : (note.content || tx('Tienes un recordatorio en Pablo Tablet.'))
+      ? (listItems.find((item) => !item.checked)?.text || tx('Tienes una lista guardada en LumiHome.'))
+      : (note.content || tx('Tienes un recordatorio en LumiHome.'))
 
   return (
     <div ref={editorRef} className={`note-editor note-editor-${note.type}`} onKeyDown={(event) => {

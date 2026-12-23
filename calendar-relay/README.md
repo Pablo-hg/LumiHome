@@ -1,4 +1,4 @@
-# Servicio de calendarios de Pablo Tablet
+# Servicio de calendarios de LumiHome
 
 Worker privado y desplegable en el plan gratuito de Cloudflare. Mantiene los tokens OAuth fuera de la tablet, cifrados en D1; la app sólo recibe una credencial opaca revocable.
 

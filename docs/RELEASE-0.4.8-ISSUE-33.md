@@ -4,9 +4,9 @@ Fecha: 30/10/2026. Estado: preparación local para revisión; publicación no au
 
 ## Base y aislamiento
 
-- Repositorio: `Pablo-hg/Pablo-Tablet`.
+- Repositorio: `Pablo-hg/LumiHome`.
 - Base exacta: `origin/main` / `a848560d3a70df497109f8e34534d28f2be12711`.
-- PR fuente: [#76](https://github.com/Pablo-hg/Pablo-Tablet/pull/76), fusionado en `dev` mediante `5c7d828fee5447add7ec84c6e8d0f89abb2aee79`.
+- PR fuente: [#76](https://github.com/Pablo-hg/LumiHome/pull/76), fusionado en `dev` mediante `5c7d828fee5447add7ec84c6e8d0f89abb2aee79`.
 - Rama preparada: `release/0.4.8`.
 - Worktree: `C:\Users\Pablo\Desktop\Pablo-Tablet-automatizacion\.worktrees\release-0.4.8`.
 - Código validado: `f545b54401114b9f0d5fa87ab3461f30cfc12c4a`; los commits posteriores de esta preparación son documentación.

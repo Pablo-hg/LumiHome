@@ -52,7 +52,7 @@ final class MobileAdminServer extends NanoWSD {
             if (session.getMethod() == Method.OPTIONS) return response(Response.Status.NO_CONTENT, "text/plain", "");
             String path = normalizedPath(session.getUri());
             if ("/api/health".equals(path) && session.getMethod() == Method.GET) {
-                return json(Response.Status.OK, new JSONObject().put("ok", true).put("service", "Pablo Tablet").put("version", 1));
+                return json(Response.Status.OK, new JSONObject().put("ok", true).put("service", "LumiHome").put("version", 1));
             }
             if ("/api/pair/request".equals(path) && session.getMethod() == Method.POST) return createPairingRequest(session);
             if (path.startsWith("/api/pair/request/") && session.getMethod() == Method.GET) return readPairingRequest(session, path);

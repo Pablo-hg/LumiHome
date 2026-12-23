@@ -43,6 +43,7 @@ export function calendarOccurrenceIndexNear(event: CalendarEvent, date: string) 
 
 export function calendarOccurrenceForDate(event: CalendarEvent, date: string): CalendarOccurrence | null {
   if (date < event.date) return null
+  if (event.recurrence === 'none') return date <= event.endDate ? { startDate: event.date, endDate: event.endDate } : null
   const durationDays = dateKeyToDayNumber(event.endDate) - dateKeyToDayNumber(event.date)
   let index = calendarOccurrenceIndexNear(event, date)
   let startDate = calendarOccurrenceStart(event, index)

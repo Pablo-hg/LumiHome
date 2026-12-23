@@ -1,4 +1,4 @@
-# Pablo Tablet — Arquitectura Tablet ↔ Móvil
+# LumiHome — Arquitectura Tablet ↔ Móvil
 
 > Estado: Definido
 > Actualizado: 18/09/2026
@@ -9,7 +9,7 @@
 
 ## 1. Principios generales
 
-Pablo Tablet será un sistema doméstico diseñado para funcionar principalmente de forma local.
+LumiHome será un sistema doméstico diseñado para funcionar principalmente de forma local.
 
 La **Teclast T65 será el dispositivo central** del sistema.
 
@@ -29,7 +29,7 @@ La tablet estará orientada principalmente a visualización y acciones rápidas.
 
 ## 2. Servidor local
 
-El servidor de Pablo Tablet se ejecutará directamente en la **Teclast T65**.
+El servidor de LumiHome se ejecutará directamente en la **Teclast T65**.
 
 La arquitectura será híbrida:
 
@@ -78,7 +78,7 @@ La IP actual podrá consultarse desde:
 
 El sistema QR podrá utilizar automáticamente una dirección válida para realizar la conexión.
 
-Esto permite seguir accediendo a Pablo Tablet en redes donde la resolución de `pablotablet.local` no funcione correctamente.
+Esto permite seguir accediendo a LumiHome en redes donde la resolución de `pablotablet.local` no funcione correctamente.
 
 ---
 
@@ -116,7 +116,7 @@ El funcionamiento del panel no dependerá de Internet.
 
 ## 6. Funcionamiento offline
 
-Pablo Tablet deberá continuar funcionando aunque la tablet no tenga ninguna conexión Wi-Fi.
+LumiHome deberá continuar funcionando aunque la tablet no tenga ninguna conexión Wi-Fi.
 
 Seguirán disponibles las funcionalidades completamente locales, como:
 
@@ -144,7 +144,7 @@ Ejemplos:
 
 ## 7. Vinculación mediante QR
 
-Los dispositivos móviles deberán autorizarse antes de poder administrar Pablo Tablet.
+Los dispositivos móviles deberán autorizarse antes de poder administrar LumiHome.
 
 Desde la tablet se podrá acceder a una pantalla para vincular un dispositivo.
 
@@ -178,7 +178,7 @@ El flujo será:
 8. Si se acepta, el móvil recibe una credencial permanente.
 9. El dispositivo queda registrado como autorizado.
 
-No será suficiente con tener acceso a la red Wi-Fi para administrar Pablo Tablet.
+No será suficiente con tener acceso a la red Wi-Fi para administrar LumiHome.
 
 ---
 
@@ -216,7 +216,7 @@ Ejemplo:
 
 `Móvil Pablo`
 
-Después de autorizarlo también podrá cambiarse el nombre desde la configuración de Pablo Tablet.
+Después de autorizarlo también podrá cambiarse el nombre desde la configuración de LumiHome.
 
 ---
 
@@ -284,7 +284,7 @@ No se intentará identificar automáticamente el dispositivo mediante fingerprin
 
 ## 14. Varios móviles simultáneamente
 
-Pablo Tablet permitirá que varios dispositivos autorizados utilicen el editor al mismo tiempo.
+LumiHome permitirá que varios dispositivos autorizados utilicen el editor al mismo tiempo.
 
 No existirá un bloqueo de edición exclusivo.
 
@@ -366,7 +366,7 @@ Si un móvil pierde la conexión con la tablet:
 - La edición quedará temporalmente bloqueada.
 - No se almacenarán modificaciones offline en el móvil.
 
-El editor indicará que no existe conexión con Pablo Tablet.
+El editor indicará que no existe conexión con LumiHome.
 
 Cuando vuelva a estar disponible, intentará reconectarse automáticamente.
 
@@ -425,7 +425,7 @@ No habrá PIN. Las acciones sensibles exigirán un mensaje de confirmación expl
 
 Cambiar la tablet a otra red Wi-Fi no eliminará los dispositivos autorizados.
 
-La autorización pertenece a la instalación de Pablo Tablet, no a una determinada red.
+La autorización pertenece a la instalación de LumiHome, no a una determinada red.
 
 Cuando un móvil autorizado vuelva a estar en la misma LAN que la tablet podrá conectarse nuevamente.
 
@@ -433,18 +433,18 @@ Cuando un móvil autorizado vuelva a estar en la misma LAN que la tablet podrá 
 
 ## 22. Arranque automático
 
-Pablo Tablet deberá arrancar automáticamente cuando se inicie la Teclast T65.
+LumiHome deberá arrancar automáticamente cuando se inicie la Teclast T65.
 
 El flujo esperado será aproximadamente:
 
 `Encender tablet`
 → `Android inicia`
-→ `Pablo Tablet arranca automáticamente`
+→ `LumiHome arranca automáticamente`
 → `Se cargan los datos locales`
 → `Se inicia el servidor local`
 → `Se muestra el dashboard`
 
-No deberá ser necesario abrir manualmente Pablo Tablet después de cada reinicio.
+No deberá ser necesario abrir manualmente LumiHome después de cada reinicio.
 
 ---
 
@@ -469,9 +469,9 @@ Un reinicio no deberá modificar el estado lógico del sistema.
 
 ---
 
-## 24. Recuperación automática de Pablo Tablet
+## 24. Recuperación automática de LumiHome
 
-Si Pablo Tablet se cierra o falla inesperadamente, el sistema intentará recuperarla automáticamente.
+Si LumiHome se cierra o falla inesperadamente, el sistema intentará recuperarla automáticamente.
 
 El objetivo es que la tablet se comporte como un panel doméstico dedicado y no requiera intervención frecuente.
 
@@ -482,7 +482,7 @@ El objetivo es que la tablet se comporte como un panel doméstico dedicado y no 
 Si el servidor local falla:
 
 - El dashboard continuará funcionando utilizando los datos locales.
-- Pablo Tablet intentará reiniciar automáticamente el servicio.
+- LumiHome intentará reiniciar automáticamente el servicio.
 - Los móviles perderán temporalmente la conexión.
 - Los móviles intentarán reconectarse.
 - Una vez recuperado el servicio, la administración volverá a funcionar.
@@ -493,7 +493,7 @@ Un fallo del servidor de administración no deberá provocar que desaparezca el 
 
 ## 26. Modo inmersivo
 
-Pablo Tablet funcionará en **modo inmersivo**.
+LumiHome funcionará en **modo inmersivo**.
 
 El objetivo es ocultar al máximo los elementos visuales de Android:
 
@@ -502,7 +502,7 @@ El objetivo es ocultar al máximo los elementos visuales de Android:
 - Notificaciones.
 - Elementos innecesarios del sistema.
 
-La experiencia deberá transmitir que la tablet es un dispositivo dedicado a Pablo Tablet y no simplemente una página web abierta sobre Android.
+La experiencia deberá transmitir que la tablet es un dispositivo dedicado a LumiHome y no simplemente una página web abierta sobre Android.
 
 No se utilizará inicialmente un bloqueo kiosco absoluto que impida completamente acceder al sistema.
 
@@ -518,14 +518,14 @@ Al pulsarla aparecerá una confirmación.
 
 Ejemplo:
 
-> ¿Quieres salir de Pablo Tablet?
+> ¿Quieres salir de LumiHome?
 
 Opciones:
 
 - Cancelar
 - Salir
 
-Después de confirmar se abandonará el modo Pablo Tablet y se permitirá acceder normalmente a Android.
+Después de confirmar se abandonará el modo LumiHome y se permitirá acceder normalmente a Android.
 
 ---
 
@@ -533,7 +533,7 @@ Después de confirmar se abandonará el modo Pablo Tablet y se permitirá accede
 
 `pablotablet.local` será el método de acceso principal.
 
-Sin embargo, Pablo Tablet mostrará también su dirección IP local.
+Sin embargo, LumiHome mostrará también su dirección IP local.
 
 Ejemplo:
 
@@ -550,7 +550,7 @@ El QR deberá poder utilizar una dirección válida automáticamente.
 ## Uso habitual
 
 `Teclast T65`
-→ ejecuta Pablo Tablet
+→ ejecuta LumiHome
 → almacena datos localmente
 → ejecuta servidor local
 
@@ -626,7 +626,7 @@ Estas elecciones no cambian los requisitos funcionales vigentes.
 
 # Resumen de requisitos clave
 
-Pablo Tablet deberá cumplir estos principios:
+LumiHome deberá cumplir estos principios:
 
 1. **Local-first.**
 2. **La tablet es el nodo central.**

@@ -47,6 +47,8 @@ public class PabloTabletDatabaseMigrationTest {
         assertTrue(newer > original);
         assertEquals(null, database.writeStorageIfUnchanged(PabloTabletDatabase.DASHBOARD_KEY, "stale", original));
         assertEquals("tablet", database.readStorage(PabloTabletDatabase.DASHBOARD_KEY).value);
+        assertEquals(database.readStorage(PabloTabletDatabase.DASHBOARD_KEY).updatedAt, database.readStorageRevision(PabloTabletDatabase.DASHBOARD_KEY));
+        assertEquals(null, database.readStorageRevision("no-existe"));
         assertTrue(database.writeStorageIfUnchanged(PabloTabletDatabase.DASHBOARD_KEY, "mobile", newer) > newer);
         assertEquals("mobile", database.readStorage(PabloTabletDatabase.DASHBOARD_KEY).value);
         database.close();

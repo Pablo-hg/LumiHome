@@ -1,4 +1,4 @@
-# Configura MVP 0.1 de Pablo Tablet
+# Configura MVP 0.1 de LumiHome
 
 > **Documento histórico.** Describe el arranque del prototipo y no sustituye el [README](../README.md) ni la [especificación funcional vigente](../ESPECIFICACION-FUNCIONAL.md).
 
@@ -10,11 +10,11 @@
 
 ## Usuario
 
-Continúa el proyecto Pablo Tablet. Conéctate a GitHub y crea un repositorio nuevo para el proyecto en la cuenta del usuario. Después crea localmente la carpeta del proyecto dentro de `/home/pablohorcajada/Escritorio/Otras cosas/` y clona/inicializa allí el repositorio. Arranca el MVP 0.1 con la base técnica acordada: React + TypeScript + Vite + Tailwind + Capacitor para Android, estructura inicial del proyecto, shell visual de tablet y preparación para modo fullscreen. Haz commits claros y deja el repo listo para continuar. No redefinas requisitos funcionales ya acordados; usa el contexto del proyecto Pablo Tablet como referencia.
+Continúa el proyecto LumiHome. Conéctate a GitHub y crea un repositorio nuevo para el proyecto en la cuenta del usuario. Después crea localmente la carpeta del proyecto dentro de `/home/pablohorcajada/Escritorio/Otras cosas/` y clona/inicializa allí el repositorio. Arranca el MVP 0.1 con la base técnica acordada: React + TypeScript + Vite + Tailwind + Capacitor para Android, estructura inicial del proyecto, shell visual de tablet y preparación para modo fullscreen. Haz commits claros y deja el repo listo para continuar. No redefinas requisitos funcionales ya acordados; usa el contexto del proyecto LumiHome como referencia.
 
 ## Asistente
 
-El MVP 0.1 ya está creado localmente en Pablo Tablet.
+El MVP 0.1 ya está creado localmente en LumiHome.
 
 Incluye React + TypeScript + Vite, Tailwind, Capacitor Android, dashboard visual para tablet, navegación oculta al tocar, ajustes iniciales y modo inmersivo en paisaje preparado en Android.
 
@@ -41,7 +41,7 @@ Perfecto, lo dejamos por ahora. El proyecto y los commits locales están listos 
 
 ## Asistente
 
-Lo he creado en Pablo Tablet. La ruta exacta no aparece como texto en la vista compartida; en esta tarea el usuario indica que la copia descargada está en `C:\Users\Pablo\Desktop\Pablo-Tablet`.
+Lo he creado en LumiHome. La ruta exacta no aparece como texto en la vista compartida; en esta tarea el usuario indica que la copia descargada está en `C:\Users\Pablo\Desktop\Pablo-Tablet`.
 
 ## Usuario
 

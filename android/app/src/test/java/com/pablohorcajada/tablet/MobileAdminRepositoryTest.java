@@ -59,7 +59,7 @@ public class MobileAdminRepositoryTest {
         String id = repository.createFeedback(phone, input, "0.6.1", "Teclast T65").getString("id");
 
         for (String status : new String[] { "sent", "seen", "in_progress", "implemented", "closed" }) {
-            repository.updateFeedbackStatus(id, phone.id, 12, "https://github.com/Pablo-hg/Pablo-Tablet/issues/12", status);
+            repository.updateFeedbackStatus(id, phone.id, 12, "https://github.com/Pablo-hg/LumiHome/issues/12", status);
             assertEquals(status, repository.feedbackJson(id, phone.id).getString("status"));
         }
         assertEquals("Letra más grande", repository.feedbackJson(id, phone.id).getString("title"));

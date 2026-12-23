@@ -9,7 +9,7 @@
 - **Visibilidad:** la interfaz aclara que los checks muestran u ocultan calendarios sin desconectar la cuenta.
 - **Validación de la release:** lint, 99 pruebas web, build Vite, sincronización Capacitor, Android Lint, pruebas unitarias nativas, APK debug y comprobación visual previa a 1920×1200.
 
-El repositorio `Pablo-hg/Pablo-Tablet` es público para que cada instalación pueda descargarlo, revisarlo y adaptarlo. La aplicación no actualiza desde el código fuente: consulta la última Release publicada en este mismo repositorio, que contiene el APK firmado y su SHA-256. La última versión publicada e instalada antes de esta publicación es `0.3.4` (`versionCode 1007`). Una actualización únicamente se ofrece cuando el tag de la Release es superior a la versión instalada.
+El repositorio `Pablo-hg/LumiHome` es público para que cada instalación pueda descargarlo, revisarlo y adaptarlo. La aplicación no actualiza desde el código fuente: consulta la última Release publicada en este mismo repositorio, que contiene el APK firmado y su SHA-256. La última versión publicada e instalada antes de esta publicación es `0.3.4` (`versionCode 1007`). Una actualización únicamente se ofrece cuando el tag de la Release es superior a la versión instalada.
 
 ## Seguridad
 
@@ -35,7 +35,7 @@ Estos pasos describen la creación inicial o la recuperación si se pierde la co
    ```
 
 2. Guardar el archivo y sus contraseñas en al menos dos ubicaciones privadas. Si se pierde esta clave no se podrán instalar nuevas versiones sobre la aplicación existente.
-3. En `Pablo-hg/Pablo-Tablet`, crear estos Actions secrets aunque el repositorio sea público:
+3. En `Pablo-hg/LumiHome`, crear estos Actions secrets aunque el repositorio sea público:
 
    - `ANDROID_KEYSTORE_BASE64`: contenido Base64 del archivo `.jks`.
    - `ANDROID_KEYSTORE_PASSWORD`: contraseña del almacén.
@@ -50,7 +50,7 @@ Estos pasos describen la creación inicial o la recuperación si se pierde la co
 
 4. En **Settings → Actions → General → Workflow permissions**, permitir que `GITHUB_TOKEN` escriba el contenido necesario para crear Releases en el propio repositorio. No se necesita un token personal para publicar el APK.
 5. Instalar una primera compilación firmada con esa clave mientras la tablet siga accesible localmente. Este paso ya se completó con `v0.2.1`; cualquier recuperación futura debe conservar el mismo certificado. Una instalación debug existente no se puede actualizar con una firma release diferente; antes de sustituirla hay que proteger o exportar los datos que deban conservarse.
-6. En Android, permitir una vez que Pablo Tablet instale aplicaciones desde esta fuente cuando el actualizador abra ese ajuste.
+6. En Android, permitir una vez que LumiHome instale aplicaciones desde esta fuente cuando el actualizador abra ese ajuste.
 
 ## Publicar una versión
 

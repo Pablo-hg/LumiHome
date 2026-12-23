@@ -1,4 +1,4 @@
-# Instrucciones de Pablo Tablet
+# Instrucciones de LumiHome
 
 - Lee `FLUJO-DE-RAMAS-Y-VERSIONES.md` antes de proponer cambios.
 - La rama de integración es `dev`; `main` representa únicamente código estable y publicable.

@@ -131,7 +131,7 @@ async function github(env, path, options = {}) {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'Pablo-Tablet-Feedback-Relay',
+      'User-Agent': 'LumiHome-Feedback-Relay',
       'X-GitHub-Api-Version': API_VERSION,
       ...options.headers,
     },

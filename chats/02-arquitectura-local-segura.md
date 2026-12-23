@@ -2,7 +2,7 @@
 
 > **Documento histórico.** Conserva la conversación original y puede contener decisiones sustituidas, especialmente sobre QR, conflictos y PIN. Para los acuerdos vigentes, consulta [la especificación funcional](../ESPECIFICACION-FUNCIONAL.md) y [la arquitectura consolidada](08-arquitectura-tecnica.md).
 
-- Proyecto de origen: ChatGPT / Pablo Tablet
+- Proyecto de origen: ChatGPT / LumiHome
 - ID de conversación: `6aaa724b-b314-83ed-8f64-432421ddf436`
 - Creado: 2026-09-16T10:41:17.303Z
 - Actualizado: 2026-09-16T12:04:31.841Z
@@ -15,7 +15,7 @@ Arquitectura local, QR y seguridad
 
 ## Asistente
 
-Perfecto. Dejamos este hilo de **Pablo Tablet** dedicado a **arquitectura local, emparejamiento por QR y seguridad**.
+Perfecto. Dejamos este hilo de **LumiHome** dedicado a **arquitectura local, emparejamiento por QR y seguridad**.
 
 Como base, partiría de esta arquitectura:
 
@@ -45,11 +45,11 @@ Este hilo lo podemos usar para cerrar decisiones como **HTTP/HTTPS local, descub
 ## Usuario
 
 https://chatgpt.com/share/6aaa728f-ba28-83eb-a0b7-aff3359efef7 
-Usa esta conversación únicamente como contexto del proyecto **Pablo Tablet**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
+Usa esta conversación únicamente como contexto del proyecto **LumiHome**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
 
 ## Asistente
 
-Entendido. Usaré esa conversación únicamente como contexto del proyecto **Pablo Tablet** y no haré nada más hasta que me des nuevas instrucciones.
+Entendido. Usaré esa conversación únicamente como contexto del proyecto **LumiHome** y no haré nada más hasta que me des nuevas instrucciones.
 
 ## Usuario
 
@@ -251,7 +251,7 @@ Antes de empezar con **arquitectura local, QR y seguridad**, yo cerraría estas 
     
     Definir si existirá:
     
-    `Ajustes → Sistema → Restablecer Pablo Tablet`
+    `Ajustes → Sistema → Restablecer LumiHome`
 
 24. **Contenido del backup**
     
@@ -309,7 +309,7 @@ Sí, entonces lo dejaría definido así:
 
 La idea visual sería prácticamente:
 
-**enciendes tablet → arranca Pablo Tablet → pantalla completa → no parece que estés “dentro de Android”**.
+**enciendes tablet → arranca LumiHome → pantalla completa → no parece que estés “dentro de Android”**.
 
 ### 2. ¿Dónde quieres que corra el servidor local?
 

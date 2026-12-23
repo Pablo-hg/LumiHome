@@ -6,7 +6,7 @@ export function connectionSuccessPage(provider: 'google' | 'outlook') {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#11152f">
-  <title>Cuenta conectada · Pablo Tablet</title>
+  <title>Cuenta conectada · LumiHome</title>
   <style>
     :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #f4f6ff; background: #0b0e20; }
     * { box-sizing: border-box; }
@@ -28,7 +28,7 @@ export function connectionSuccessPage(provider: 'google' | 'outlook') {
   </style>
 </head>
 <body>
-  <header><span class="brand" aria-hidden="true">PT</span><div><strong>Pablo Tablet</strong><small>Calendario</small></div></header>
+  <header><span class="brand" aria-hidden="true">LH</span><div><strong>LumiHome</strong><small>Calendario</small></div></header>
   <main>
     <section class="card" aria-labelledby="success-title">
       <div class="illustration" aria-hidden="true">
@@ -36,7 +36,7 @@ export function connectionSuccessPage(provider: 'google' | 'outlook') {
       </div>
       <p class="eyebrow">Conexión completada</p>
       <h1 id="success-title">Cuenta conectada</h1>
-      <p class="description">Tu cuenta de ${providerName} se ha conectado a Pablo Tablet.</p>
+      <p class="description">Tu cuenta de ${providerName} se ha conectado a LumiHome.</p>
       <div class="next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M9 22h6M12 19v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><div><strong>Continúa en la tablet</strong><p>La tablet detectará la conexión y comenzará a sincronizar tu calendario.</p></div></div>
       <p class="close-hint">Ya puedes cerrar esta pestaña en tu móvil.</p>
     </section>

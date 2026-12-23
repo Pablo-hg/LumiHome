@@ -7,16 +7,22 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
+    private static final long SPLASH_MAX_MS = 4_000;
+
     private boolean kioskExitRequested = false;
+    private boolean interfaceVisible = false;
     private final OnBackPressedCallback kioskBackCallback = new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
@@ -29,6 +35,15 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // El icono de Android sigue visible hasta que la web pinta su pantalla de carga, idéntica.
+        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> !interfaceVisible);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> interfaceVisible = true, SPLASH_MAX_MS);
+        bridgeBuilder.addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                interfaceVisible = true;
+            }
+        });
         registerPlugin(AlarmSoundsPlugin.class);
         registerPlugin(DeviceSettingsPlugin.class);
         registerPlugin(KioskPlugin.class);

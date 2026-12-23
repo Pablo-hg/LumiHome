@@ -92,7 +92,7 @@ export async function syncReminderNotifications(notes: Note[]) {
       .map((note) => ({
         id: notificationId(note.id),
         title: note.title.trim() || tx('Recordatorio'),
-        body: note.content.trim() || tx('Tienes un recordatorio en Pablo Tablet.'),
+        body: note.content.trim() || tx('Tienes un recordatorio en LumiHome.'),
         schedule: { at: new Date(note.reminderAt as string), allowWhileIdle: true },
         extra: { source: REMINDER_SOURCE, noteId: note.id },
       }))

@@ -5,7 +5,7 @@ import {
   labHome, parseListeningPid, parseBadging, parseDevices, selectDevice, viteArgs, assertDevApkVersion, assertBuildReceipt,
 } from './lib.mjs'
 
-const badging = (pkg, extra = '') => `package: name='${pkg}' versionCode='1' versionName='0.2.0-dev'\napplication-label:'Pablo Tablet DEV'\n${extra}`
+const badging = (pkg, extra = '') => `package: name='${pkg}' versionCode='1' versionName='0.2.0-dev'\napplication-label:'LumiHome DEV'\n${extra}`
 
 test('acepta solo el APK DEV debuggable', () => {
   assert.doesNotThrow(() => assertDevApk(parseBadging(badging(DEV_ID, 'application-debuggable\n'))))
@@ -19,7 +19,7 @@ test('rechaza APK no debuggable, sin sufijo -dev o con nombre distinto', () => {
   assert.throws(() => assertDevApk(parseBadging(badging(DEV_ID))), /debuggable/)
   const sinSufijo = badging(DEV_ID, 'application-debuggable\n').replace('0.2.0-dev', '0.2.0')
   assert.throws(() => assertDevApk(parseBadging(sinSufijo)), /-dev/)
-  const otroNombre = badging(DEV_ID, 'application-debuggable\n').replace('Pablo Tablet DEV', 'Pablo Tablet')
+  const otroNombre = badging(DEV_ID, 'application-debuggable\n').replace('LumiHome DEV', 'LumiHome')
   assert.throws(() => assertDevApk(parseBadging(otroNombre)), /nombre/)
 })
 

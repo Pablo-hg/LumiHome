@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { createUpdateManifest, readReleaseHistory } from '../../scripts/create-update-manifest.mjs'
 
 const validManifest = {
-  repository: 'Pablo-hg/Pablo-Tablet',
+  repository: 'Pablo-hg/LumiHome',
   tag: 'v0.4.2',
   assetName: 'Pablo-Tablet-0.4.2.apk',
   assetSize: 42_000_000,
@@ -11,12 +11,12 @@ const validManifest = {
   releaseHistory: [
     {
       versionName: '0.4.1',
-      releaseName: 'Pablo Tablet 0.4.1',
+      releaseName: 'LumiHome 0.4.1',
       releaseNotes: 'Listas y calendario mejorados.',
     },
     {
       versionName: '0.4.2',
-      releaseName: 'Pablo Tablet 0.4.2',
+      releaseName: 'LumiHome 0.4.2',
       releaseNotes: 'Actualizador más fiable.',
     },
   ],
@@ -28,12 +28,12 @@ describe('manifiesto de actualización Android', () => {
     expect(createUpdateManifest(validManifest)).toEqual({
       schemaVersion: 2,
       versionName: '0.4.2',
-      releaseName: 'Pablo Tablet 0.4.2',
+      releaseName: 'LumiHome 0.4.2',
       releaseNotes: 'Actualizador más fiable.',
       releaseHistory: validManifest.releaseHistory,
       publishedAt: '2026-10-19T22:30:00.000Z',
       downloadUrl:
-        'https://github.com/Pablo-hg/Pablo-Tablet/releases/download/v0.4.2/Pablo-Tablet-0.4.2.apk',
+        'https://github.com/Pablo-hg/LumiHome/releases/download/v0.4.2/Pablo-Tablet-0.4.2.apk',
       sha256: 'a'.repeat(64),
       assetName: 'Pablo-Tablet-0.4.2.apk',
       assetSize: 42_000_000,

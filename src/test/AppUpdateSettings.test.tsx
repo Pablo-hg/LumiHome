@@ -33,7 +33,7 @@ const availableUpdate = {
   releaseAvailable: true,
   updateAvailable: true,
   latestVersionName: '0.2.0',
-  releaseName: 'Pablo Tablet 0.2',
+  releaseName: 'LumiHome 0.2',
   releaseNotes: 'Mejoras visuales y de actualización.',
   publishedAt: '2026-10-07T10:00:00Z',
   downloadUrl: 'https://example.test/Pablo-Tablet-0.2.0.apk',

@@ -1,10 +1,10 @@
-# Pablo Tablet DEV — instalación paralela sin releases
+# LumiHome DEV — instalación paralela sin releases
 **Rama:** `chore/android-dev-variant` · **Fecha:** 05/11/2026.  
 **Alcance:** introducir un `debug` con identidad distinta y protección de la versión estable. No se ha compilado/instalado físicamente desde GitHub; validar en Windows con la Teclast por USB.
 
 ## Qué cambia
 - Release: `com.pablohorcajada.tablet`, misma versión estable, misma firma de release.
-- Debug: `com.pablohorcajada.tablet.debug`, nombre **Pablo Tablet DEV**, firma automática debug de Android (distinta de release), sufijo `-dev`.
+- Debug: `com.pablohorcajada.tablet.debug`, nombre **LumiHome DEV**, firma automática debug de Android (distinta de release), sufijo `-dev`.
 - Debug y release tienen almacenamiento interno, base de datos, SharedPreferences y WebView data independientes por paquete, y proveedores con autoridad basada en `${applicationId}`.
 - **Solo debug:** no entra en modo quiosco automáticamente; vuelve normalmente a Android con Atrás/Home. El plugin de administración móvil no puede levantar el servidor del puerto fijo 8765; el actualizador nativo rechaza comprobación/descarga/instalación de actualizaciones de producción.
 - **No tocar `capacitor.config.ts`**: el identificador de referencia del proyecto Capacitor permanece en producción; la separación de APK la crea Gradle. Se sobrescriben recursos Android `package_name` y `custom_url_scheme` solo para debug.
@@ -17,8 +17,8 @@ Se recomienda usar un worktree separado para no perder cambios que haya en `Pabl
 ```powershell
 cd C:\Users\Pablo\Desktop\Pablo-Tablet
 git fetch origin
-git worktree add -b chore/android-dev-variant ..\Pablo-Tablet-debug origin/chore/android-dev-variant
-cd ..\Pablo-Tablet-debug
+git worktree add -b chore/android-dev-variant ..\LumiHome-debug origin/chore/android-dev-variant
+cd ..\LumiHome-debug
 npm ci
 adb devices
 npm run android:sync
@@ -31,7 +31,7 @@ adb shell monkey -p com.pablohorcajada.tablet.debug -c android.intent.category.L
 
 El dispositivo debe mostrarse como `device` en `adb devices`, no `unauthorized`. Si el worktree o la rama local ya existen, **no repetir `git worktree add -b`**; reutilizar el directorio existente.
 
-Esperamos ver los dos paquetes: `com.pablohorcajada.tablet` (estable) y `com.pablohorcajada.tablet.debug` (experimental). La aplicación DEV debe mostrar nombre **Pablo Tablet DEV**, permitir volver a Android y empezar con almacenamiento propio vacío.
+Esperamos ver los dos paquetes: `com.pablohorcajada.tablet` (estable) y `com.pablohorcajada.tablet.debug` (experimental). La aplicación DEV debe mostrar nombre **LumiHome DEV**, permitir volver a Android y empezar con almacenamiento propio vacío.
 
 ## Iteraciones posteriores
 - Cambio React/CSS/TS: desde la raíz, `npm run android:sync` y `cd android; .\gradlew.bat :app:installDebug; cd ..`.
@@ -67,7 +67,7 @@ Si aparece `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, revisar la **firma de la app de
 - Configurar Live Reload de Vite por ADB una vez validado el modo debug básico.
 
 ## Comandos protegidos (Linux/macOS/Windows con Node 22)
-Todos comprueban antes de actuar: que la copia de trabajo tenga `applicationIdSuffix ".debug"`, que el APK sea `com.pablohorcajada.tablet.debug` (debuggable, nombre "Pablo Tablet DEV", versión `-dev`) y que haya un único dispositivo (o `ANDROID_SERIAL`). Solo usan `adb install -r` (nunca `uninstall`, `pm clear` ni restauraciones) y tras instalar verifican que la app estable no ha cambiado.
+Todos comprueban antes de actuar: que la copia de trabajo tenga `applicationIdSuffix ".debug"`, que el APK sea `com.pablohorcajada.tablet.debug` (debuggable, nombre "LumiHome DEV", versión `-dev`) y que haya un único dispositivo (o `ANDROID_SERIAL`). Solo usan `adb install -r` (nunca `uninstall`, `pm clear` ni restauraciones) y tras instalar verifican que la app estable no ha cambiado.
 
 | Comando | Qué hace |
 |---|---|

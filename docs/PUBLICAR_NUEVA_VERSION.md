@@ -1,4 +1,4 @@
-# Publicar una nueva versión de Pablo Tablet
+# Publicar una nueva versión de LumiHome
 
 Esta guía resume el proceso de preparación y publicación. No se debe crear una versión, etiqueta o APK de producción hasta que Pablo lo autorice expresamente.
 
@@ -58,9 +58,9 @@ La automatización compila y firma el APK, comprueba paquete, versión, código 
 
 Comprobar que la Release contiene:
 
-- `Pablo-Tablet-X.Y.Z.apk`
-- `Pablo-Tablet-X.Y.Z.apk.sha256`
-- `Pablo-Tablet-X.Y.Z.apk.metadata.txt`
+- `LumiHome-X.Y.Z.apk`
+- `LumiHome-X.Y.Z.apk.sha256`
+- `LumiHome-X.Y.Z.apk.metadata.txt`
 - `Pablo-Tablet-update.json`
 
 Confirmar también que `main` y `vX.Y.Z` apuntan al mismo commit y que el manifiesto anuncia la versión correcta.

@@ -1,4 +1,4 @@
-# Pruebas de Pablo Tablet
+# Pruebas de LumiHome
 
 La suite automática utiliza **Vitest**, **JSDOM** y **React Testing Library**. Su objetivo es detectar regresiones en los datos persistidos, la lógica de los módulos y los flujos principales de la interfaz sin depender de Internet ni de una tablet conectada.
 

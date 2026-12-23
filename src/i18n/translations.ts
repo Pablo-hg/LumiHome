@@ -169,6 +169,7 @@ const english = {
   'Fecha: {{value}}': 'Date: {{value}}',
   'Todo el día · sin aviso': 'All day · no reminder',
   'Zona horaria: {{value}}': 'Time zone: {{value}}',
+  'Se guarda solo en esta tablet.': 'Saved on this tablet only.',
   'Destino: calendario local': 'Destination: local calendar',
 
   'Papel y terracota': 'Paper and terracotta',

@@ -2,6 +2,7 @@ import { taskReminderTime } from './taskReminder'
 import { parseNoteList } from '../noteList'
 import { assistantDateText } from './dateText'
 import type { AssistantCommand } from './contracts'
+import { applyChange, changeSummary, readList } from './itemChanges'
 import { DEFAULT_ALARM_SOUND } from '../alarmSounds'
 import { joinCalendarCopies } from '../calendarCopies'
 import { withPublishTargets } from '../calendarSync/publish'
@@ -74,7 +75,7 @@ function helpForTopic(topic: string, language?: SupportedLanguage) {
   if (normalized.includes('alarma') || normalized.includes('temporizador') || normalized.includes('alarm') || normalized.includes('timer')) return tx('Abre Reloj para ver, editar o detener alarmas y temporizadores.')
   if (normalized.includes('tiempo') || normalized.includes('weather')) return tx('Abre Tiempo, añade una ubicación y márcala como Casa para verla en el dashboard y el resumen.')
   if (normalized.includes('calendario') || normalized.includes('agenda') || normalized.includes('calendar') || normalized.includes('schedule')) return tx('Abre Calendario para crear eventos y tareas, configurar repeticiones y añadir recordatorios.')
-  return tx('Puedo ayudarte con el resumen del día, tiempo, agenda, notas, alarmas, temporizadores y funciones básicas de la tablet.')
+  return tx('Puedo consultar tu día, el tiempo y la agenda; apuntar citas, tareas, avisos, notas y la lista de la compra; y manejar alarmas y temporizadores. Prueba con «Recuérdame mañana a las 10 de la mañana llamar al banco».')
 }
 
 function describeCalendarEvent(state: DashboardState, event: DashboardState['calendarEvents'][number], now: Date, language?: SupportedLanguage, completed = false) {
@@ -295,6 +296,19 @@ export function executeAssistantCommand(
     }
     case 'get_local_help':
       return unchanged(state, helpForTopic(command.args.topic, language))
+    case 'read_list':
+      return unchanged(state, readList(state, command.args.list, language, tx), 'notes')
+    case 'delete_calendar_item':
+    case 'move_calendar_item':
+    case 'archive_note':
+    case 'update_alarm':
+    case 'update_timer':
+    case 'update_list':
+      return applyChange(state, command, environment, tx, language)
+    case 'request_item_change':
+    case 'request_alarm_change':
+    case 'request_timer_change':
+    case 'request_list_change':
     case 'request_note_rename':
     case 'request_event_change':
     case 'request_task_change':
@@ -410,6 +424,13 @@ export function executeAssistantCommand(
 export function assistantCommandSummary(command: AssistantCommand, language?: SupportedLanguage, now = new Date()) {
   const tx = translateFor(language)
   switch (command.type) {
+    case 'delete_calendar_item':
+    case 'move_calendar_item':
+    case 'archive_note':
+    case 'update_alarm':
+    case 'update_timer':
+    case 'update_list':
+      return changeSummary(command, tx, now, language)
     case 'rename_local_note':
       return { title: tx('Cambiar nombre de nota'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Nuevo título: {{value}}', { value: command.args.newTitle })] }
     case 'update_local_event':

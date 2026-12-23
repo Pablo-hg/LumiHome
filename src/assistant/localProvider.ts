@@ -1,6 +1,7 @@
 import { interpretTaskReminder } from './taskReminder'
 import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenCalendarTargets, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
 import { InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
+import { interpretChangePhrase } from './changePhrases'
 import { interpretEverydayPhrase, rewriteBeforeInterpreting, withoutCourtesy } from './everydayPhrases'
 import type { AssistantProvider } from './provider'
 import { txFor } from '../i18n'
@@ -108,6 +109,8 @@ export class LocalAssistantProvider implements AssistantProvider {
 
   async interpret(original: AssistantRequest): Promise<AssistantProposal> {
     const request = original.locale.startsWith('es') ? { ...original, text: rewriteBeforeInterpreting(withoutCourtesy(original.text)) } : original
+    const change = interpretChangePhrase(request)
+    if (change) return change
     try {
       return await this.interpretKnownPhrase(request)
     } catch (error) {
@@ -282,7 +285,7 @@ export class LocalAssistantProvider implements AssistantProvider {
       )
     }
 
-    if (/^(?:quita|quitar|quitame|apaga|apagar|borra|borrar|elimina|eliminar|cancela|cancelar|desactiva|desactivar|activa|cambia|cambiar|modifica|turn off|delete|remove|cancel)\b.*\b(?:alarmas?|alarms?)\b/.test(text)) throw new InvalidAssistantCommandError(tx('Todavía no puedo cambiar ni quitar alarmas. Puedes hacerlo en Reloj.'))
+    if (/^(?:quita|quitar|quitame|apaga|apagar|borra|borrar|elimina|eliminar|cancela|cancelar|desactiva|desactivar|activa|cambia|cambiar|modifica|turn off|delete|remove|cancel)\b.*\b(?:alarmas?|alarms?)\b/.test(text)) throw new InvalidAssistantCommandError(tx('Solo puedo cambiar una alarma cada vez, indicando su hora. También puedes hacerlo en Reloj.'))
 
     const alarmQuery = /\b(?:mis alarmas|(?:que|cuales|cuantas)\s+(?:son\s+)?(?:mis\s+)?alarmas?|tengo\s+(?:alguna\s+)?alarmas?|my alarms|(?:what|which|how many)\s+(?:are\s+)?(?:my\s+)?alarms?|do i have (?:any )?alarms?)\b/.test(text)
     const timerQuery = /\b(?:mis temporizadores|(?:que|cuales|cuantos)\s+(?:son\s+)?(?:mis\s+)?temporizadores?|tengo\s+(?:algun\s+)?temporizadores?|cuanto (?:tiempo )?(?:(?:me|le) )?queda.*temporizador|(?:que|cuales)\s+alarmas?\s+y\s+(?:mis\s+)?temporizadores?|my timers|(?:what|which|how many)\s+(?:are\s+)?(?:my\s+)?timers?|do i have (?:any )?timers?|how much time.*timer)\b/.test(text)

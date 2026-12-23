@@ -1,8 +1,12 @@
 import type { CalendarProviderId } from '../calendarSync/contracts'
 import { CALENDAR_PROVIDERS } from '../calendarSync/publish'
 import { tx } from '../i18n'
+import { isChangeType, validateChange, type AssistantChange, type AssistantChangeRequest } from './itemChanges'
 
 export type AssistantCommand =
+  | AssistantChangeRequest
+  | AssistantChange
+  | { type: 'read_list'; args: { list: string } }
   | { type: 'get_current_datetime'; args: { part: 'time' | 'date' } }
   | { type: 'get_daily_summary'; args: { date: string } }
   | { type: 'get_weather'; args: { period: 'now' | 'today' | 'tomorrow' | 'next_week' } }
@@ -108,7 +112,7 @@ const isRepeatDays = (value: unknown): value is number[] =>
   new Set(value).size === value.length &&
   value.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)
 
-export const requiresAssistantConfirmation = (command: AssistantCommand): boolean => WRITE_COMMANDS.has(command.type)
+export const requiresAssistantConfirmation = (command: AssistantCommand): boolean => WRITE_COMMANDS.has(command.type) || isChangeType(command.type)
 
 export function validateAssistantCommand(value: unknown): AssistantCommand {
   if (!isRecord(value) || typeof value.type !== 'string' || !isRecord(value.args)) {
@@ -116,6 +120,10 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
   }
 
   const { type, args } = value
+  if (isChangeType(type)) {
+    const change = validateChange(type, args)
+    if (change) return change
+  }
   switch (type) {
     case 'get_current_datetime':
       if (!hasOnlyKeys(args, ['part']) || (args.part !== 'time' && args.part !== 'date')) break
@@ -136,6 +144,9 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
     case 'search_tasks':
       if (!hasOnlyKeys(args, ['query']) || !isNonEmptyText(args.query, 120)) break
       return { type, args: { query: args.query.trim() } }
+    case 'read_list':
+      if (!hasOnlyKeys(args, ['list']) || !isNonEmptyText(args.list, 60)) break
+      return { type, args: { list: args.list.trim() } }
     case 'get_notes':
       if (!hasOnlyKeys(args, ['limit']) || !Number.isInteger(args.limit) || (args.limit as number) < 1 || (args.limit as number) > 10) break
       return { type, args: { limit: args.limit as number } }

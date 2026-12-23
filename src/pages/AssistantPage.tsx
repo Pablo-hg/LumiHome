@@ -221,7 +221,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     try {
       const normalized = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, '').trim().replace(/\s+/g, ' ')
       // Una petición nueva sustituye una aclaración pendiente de una petición anterior.
-      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|avisame|anota|tengo que|toma nota|pon|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
+      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|avisame|anota|tengo que|borra|elimina|quita|cancela |mueve|cambia|toma nota|pon|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
         timeContextRef.current = null
         timeSourceRef.current = ''
         setAwaitingTime(false)
@@ -262,7 +262,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         }, controller.signal)
       if (controller.signal.aborted) return
       if (plan.requiresConfirmation) {
-        if ((plan.command.type === 'request_task_change' || plan.command.type === 'request_event_change' || plan.command.type === 'request_note_rename') && !onPrepare) throw new Error(tx('Primero hay que identificar la tarea.'))
+        if (plan.command.type.startsWith('request_') && !onPrepare) throw new Error(tx('Primero hay que identificar la tarea.'))
         const prepared = onPrepare ? { ...plan, command: validateAssistantCommand(onPrepare(plan.command)) } : plan
         const proposal = { plan: prepared, sourceText: timeSourceRef.current || trimmed }
         timeContextRef.current = null

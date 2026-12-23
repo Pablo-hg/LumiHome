@@ -40,7 +40,7 @@ describe('alarmas habladas', () => {
     expect((command.args as { at: string }).at.slice(11, 16)).toBe(time)
   })
 
-  it.each(['Apaga la alarma a las 7', 'Quita la alarma de las 7', 'Pon una alarma a las 7 para mi hermana', 'Pon una alarma mañana a las 7', 'Pon una alarma a las 27'])('no crea nada con «%s»', async (text) => {
+  it.each(['Pon una alarma a las 7 para mi hermana', 'Pon una alarma mañana a las 7', 'Pon una alarma a las 27'])('no crea nada con «%s»', async (text) => {
     await expect(ask(text)).rejects.toThrow()
   })
 

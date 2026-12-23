@@ -109,8 +109,8 @@
 
 .dashboard-page .calendar-widget-more {
   bottom: 2px;
-  color: var(--ui-text-muted);
-  font-size: .625rem;
+  color: var(--ui-text);
+  font-size: .6875rem;
   left: 4px;
   line-height: 1.2;
   position: absolute;
@@ -440,6 +440,33 @@
 
   .dashboard-page .calendar-widget-dots b {
     font-size: .625rem;
+  }
+}
+
+/* Con el dock a un lado en vertical, mes y agenda no caben en paralelo: siete
+   columnas quedarían por debajo del ancho de un número de dos cifras. */
+@container dashboard-widget (max-width: 400px) and (min-height: 420px) {
+  .dashboard-page .responsive-calendar-widget .calendar-widget-body:has(.calendar-widget-agenda) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(210px, 1.3fr) minmax(0, 1fr);
+  }
+
+  .dashboard-page .calendar-widget-month-grid .calendar-widget-dots {
+    margin-top: 2px;
+  }
+
+  .dashboard-page .responsive-calendar-widget .calendar-widget-agenda {
+    border-left: 0;
+    border-top: 1px solid var(--ui-border);
+    padding-left: 0;
+    padding-top: 10px;
+  }
+}
+
+/* El reloj de una columna se ajusta a su ancho para que los segundos no se corten. */
+@container dashboard-widget (max-width: 190px) {
+  .dashboard-page .responsive-clock-widget .clock-face--digital {
+    font-size: min(3.4rem, 27cqw);
   }
 }
 

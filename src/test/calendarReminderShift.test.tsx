@@ -33,7 +33,7 @@ describe('avisos al mover un evento', () => {
     expect(document.querySelector('.calendar-reminders-summary')).toHaveTextContent(/2 avisos · .*08:00/)
     fireEvent.click(document.querySelector('.calendar-boundary .time-picker-trigger')!)
     const picker = within(document.querySelector('.time-picker-dialog') as HTMLElement)
-    fireEvent.click(picker.getByRole('button', { name: 'PM' }))
+    fireEvent.change(picker.getByLabelText('Horas'), { target: { value: '21' } })
     fireEvent.click(picker.getByRole('button', { name: 'Aplicar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(loadDashboardState().calendarEvents[0]).toMatchObject({ startTime: '21:00', endTime: '22:30', reminders: [{ id: 'aviso', date: day, time: '20:30' }, { date: day, time: '20:00' }] })

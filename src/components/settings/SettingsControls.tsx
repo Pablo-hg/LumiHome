@@ -1,5 +1,5 @@
 import { TimePicker } from '../TimePicker'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { tx } from '../../i18n'
 
 export function SettingToggle({
@@ -78,7 +78,7 @@ export function SettingsRange({ icon, label, value, minimum, maximum = 100, disa
       <span className="settings-icon">{icon}</span>
       <span className="settings-range-content">
         <span><strong>{label}</strong><output>{value}%</output></span>
-        <input type="range" min={minimum} max={maximum} step="1" value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />
+        <input type="range" style={{ '--range-fill': `${((value - minimum) / (maximum - minimum)) * 100}%` } as CSSProperties} min={minimum} max={maximum} step="1" value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />
       </span>
     </label>
   )

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from '../weather'
+import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, weatherErrorMessage, withoutPastForecast, type WeatherForecast, type WeatherLocation } from '../weather'
 
 const madrid: WeatherLocation = {
   id: 'madrid',
@@ -105,5 +105,10 @@ describe('meteorología', () => {
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ current: {}, hourly: {}, daily: {} })))
     await expect(fetchWeatherForecast(madrid)).rejects.toThrow('La previsión recibida está incompleta.')
+  })
+
+  it('no muestra el texto en inglés del navegador cuando falla la red', () => {
+    expect(weatherErrorMessage(new TypeError('Failed to fetch'), 'Sin previsión')).toBe('Sin previsión')
+    expect(weatherErrorMessage(new Error('La previsión recibida está incompleta.'), 'Sin previsión')).toBe('La previsión recibida está incompleta.')
   })
 })

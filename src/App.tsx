@@ -107,7 +107,7 @@ import { calendarRelay } from './calendarSync/relayClient'
 import { readCalendarConnectionToken, removeCalendarConnectionToken, writeCalendarConnectionToken } from './calendarSync/secretVault'
 import { CalendarConnectionsPanel } from './calendarSync/CalendarConnectionsPanel'
 import type { CalendarAccount, SyncedCalendar } from './calendarSync/contracts'
-import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from './weather'
+import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherErrorMessage, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from './weather'
 import { externalEventForTablet } from './calendarTimeZone'
 import { addDaysToDateKey, calendarOccurrenceForDate, dateKeyToDayNumber, eventForOccurrence, offsetDateKey, toLocalDateKey } from './calendarRecurrence'
 import { formatCountdown, pauseTimer, resetTimer, startTimer, timerHasFinished, timerRemainingSeconds } from './timerLogic'
@@ -142,6 +142,7 @@ import './dashboardVisual.css'
 import './components/ClockStyles.css'
 import './appearanceSystem.css'
 import './calendarEvents.css'
+import './themeConsistency.css'
 
 type SimulatedAlert = { id: string; title: string; body: string }
 const HANDS_FREE_CLOSE_DELAY_MS = 15_000
@@ -2645,7 +2646,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
         setResults(await searchWeatherLocations(normalizedQuery, controller.signal))
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          setSearchError(error instanceof Error ? error.message : tx('No se pudo buscar la ubicación.'))
+          setSearchError(weatherErrorMessage(error, tx('No se pudo buscar la ubicación.')))
         }
       } finally {
         if (!controller.signal.aborted) setIsSearching(false)

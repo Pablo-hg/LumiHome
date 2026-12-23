@@ -11,9 +11,6 @@
 .tablet-shell[data-theme] .time-picker-column input { appearance: textfield; background: transparent; border: 0; border-block: 1px solid var(--ui-border); border-radius: 0; box-sizing: border-box; color: var(--ui-text); font: inherit; font-size: clamp(2rem, 8vw, 3rem); font-variant-numeric: tabular-nums; min-height: 68px; min-width: 0; padding: 5px; text-align: center; width: 100%; }
 .time-picker-column input::-webkit-inner-spin-button, .time-picker-column input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .time-picker-colon { color: var(--ui-text); font-size: 2.5rem; }
-.time-picker-period { display: grid; gap: 8px; margin-left: 8px; }
-.tablet-shell[data-theme] .time-picker-period button { background: var(--ui-control); border: 1px solid var(--ui-border); border-radius: var(--ui-radius-control); color: var(--ui-text); cursor: pointer; font: inherit; min-height: 44px; padding: 10px 12px; }
-.tablet-shell[data-theme] .time-picker-period button[aria-pressed="true"] { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-action-text); }
 .time-picker-hint { margin-top: 18px; }
 .time-picker-dialog footer { display: flex; gap: 10px; justify-content: flex-end; }
 .tablet-shell[data-theme] .time-picker-dialog footer button { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-control); cursor: pointer; font: inherit; min-height: 44px; padding: 10px 16px; }

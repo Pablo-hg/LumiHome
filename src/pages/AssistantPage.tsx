@@ -34,6 +34,7 @@ export interface AssistantPageProps {
   voiceMode?: boolean
   onVoiceModeStart?: () => void
   onVoiceResponseReady?: () => void
+  onActivityChange?: (active: boolean) => void
 }
 
 export interface AssistantPageHandle {
@@ -51,7 +52,7 @@ const newMessage = (role: AssistantMessage['role'], text: string, openPage?: Das
   openPage,
 })
 
-export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady }: AssistantPageProps) {
+export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
   const tx = (key: TranslationKey, options?: TOptions) => txFor(assistantLanguage, key, options)
   const inputId = useId()
   const [messages, setMessages] = useState<AssistantMessage[]>([
@@ -84,6 +85,10 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     onEditingChange(visible && (processing || listening || pending !== null || awaitingTime))
     return () => onEditingChange(false)
   }, [awaitingTime, listening, onEditingChange, pending, processing, visible])
+
+  useEffect(() => {
+    onActivityChange?.(processing || listening || speaking || pending !== null || awaitingTime)
+  }, [awaitingTime, listening, onActivityChange, pending, processing, speaking])
 
   useEffect(() => {
     if (!visible || !enabled) {

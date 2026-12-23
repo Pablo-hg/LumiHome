@@ -31,12 +31,16 @@ describe('edición durante la recuperación del almacenamiento Android', () => {
     const restored = loadDashboardState(JSON.stringify({ notes: [{ id: 'saved', title: 'Nota anterior', content: 'Conservar' }] }))
     let finish!: (value: { value: string; updatedAt: number }) => void
     storage.read.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    document.body.insertAdjacentHTML('afterbegin', '<div id="splash"></div>')
     render(<App />)
-    expect(screen.getByRole('status')).toHaveTextContent('Recuperando los datos guardados…')
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+    expect(document.getElementById('splash')).not.toHaveClass('is-leaving')
     expect(screen.queryByRole('button', { name: 'Ir a Notas' })).not.toBeInTheDocument()
     expect(storage.write).not.toHaveBeenCalled()
 
     await act(async () => { finish({ value: JSON.stringify(restored), updatedAt: 1 }) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    expect(document.getElementById('splash')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Notas' }))
     expect(screen.getByRole('textbox', { name: 'Título de la nota' })).toHaveValue('Nota anterior')
     fireEvent.click(screen.getByRole('button', { name: 'Crear una nota' }))

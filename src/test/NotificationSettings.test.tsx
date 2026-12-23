@@ -28,7 +28,7 @@ describe('NotificationSettings', () => {
     render(<NotificationSettings />)
 
     expect(await screen.findByText('Notificaciones desactivadas')).toBeInTheDocument()
-    expect(screen.getByText(/Ajustes de Android.*Pablo Tablet.*Notificaciones/i)).toBeInTheDocument()
+    expect(screen.getByText(/Ajustes de Android.*LumiHome.*Notificaciones/i)).toBeInTheDocument()
     expect(permissions.requestDisplay).not.toHaveBeenCalled()
   })
 

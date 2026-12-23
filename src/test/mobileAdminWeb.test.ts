@@ -198,7 +198,7 @@ describe('administración móvil', () => {
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
     expect(prompt).not.toHaveBeenCalled()
-    fireEvent.click(view.getByRole('button', { name: 'Instalar Pablo Tablet' }))
+    fireEvent.click(view.getByRole('button', { name: 'Instalar LumiHome' }))
     await waitFor(() => expect(prompt).toHaveBeenCalledOnce())
     expect(document.querySelector('#install-card')).not.toHaveClass('hidden')
     window.dispatchEvent(new Event('appinstalled'))

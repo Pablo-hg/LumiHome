@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Pablo Tablet</string>
-    <string name="title_activity_main">Pablo Tablet</string>
+    <string name="app_name">LumiHome</string>
+    <string name="title_activity_main">LumiHome</string>
     <string name="package_name">com.pablohorcajada.tablet</string>
     <string name="custom_url_scheme">com.pablohorcajada.tablet</string>
     <string name="mobile_admin_channel_name">Administración móvil</string>
@@ -15,12 +15,12 @@
     <string name="alarm_default_sound">Sonido predeterminado</string>
     <string name="alarm_sound">Sonido de alarma</string>
     <string name="alarm_channel_name">Alarmas</string>
-    <string name="alarm_channel_description">Alarmas programadas en Pablo Tablet</string>
+    <string name="alarm_channel_description">Alarmas programadas en LumiHome</string>
     <string name="error_alarm_sound_playback">No se pudo reproducir el sonido seleccionado.</string>
     <string name="error_alarm_channel_id_missing">Falta el identificador del canal de alarma.</string>
-    <string name="error_storage_read">No se pudieron leer los datos locales de Pablo Tablet.</string>
+    <string name="error_storage_read">No se pudieron leer los datos locales de LumiHome.</string>
     <string name="error_storage_value_missing">Falta el valor que se debe guardar.</string>
-    <string name="error_storage_write">No se pudieron guardar los datos locales de Pablo Tablet.</string>
+    <string name="error_storage_write">No se pudieron guardar los datos locales de LumiHome.</string>
     <string name="error_storage_remove">No se pudieron eliminar los datos locales solicitados.</string>
     <string name="error_storage_key_invalid">La clave de almacenamiento no es válida.</string>
     <string name="error_voice_microphone_permission">El permiso de micrófono no está concedido.</string>
@@ -40,7 +40,7 @@
     <string name="error_secret_corrupt">Credencial dañada.</string>
     <string name="error_gallery_copy">No se pudieron copiar las imágenes seleccionadas.</string>
     <string name="error_gallery_image_missing">Falta la imagen que se debe eliminar.</string>
-    <string name="error_gallery_image_external">La imagen no pertenece a la galería de Pablo Tablet.</string>
+    <string name="error_gallery_image_external">La imagen no pertenece a la galería de LumiHome.</string>
     <string name="error_gallery_file_delete">No se pudo eliminar el archivo de imagen.</string>
     <string name="error_gallery_image_delete">No se pudo eliminar la imagen.</string>
     <string name="error_gallery_image_open">No se pudo abrir la imagen.</string>
@@ -64,7 +64,7 @@
     <string name="error_update_manifest_size">El manifiesto de actualización contiene un tamaño de APK inválido.</string>
     <string name="error_update_rate_limited">GitHub ha limitado temporalmente las consultas. Vuelve a intentarlo dentro de unos minutos.</string>
     <string name="error_update_release_no_apk">La Release no contiene ningún archivo APK.</string>
-    <string name="error_update_untrusted_url">La URL del APK no pertenece a las Releases oficiales de Pablo Tablet.</string>
+    <string name="error_update_untrusted_url">La URL del APK no pertenece a las Releases oficiales de LumiHome.</string>
     <string name="error_update_directory">No se pudo preparar la carpeta de actualizaciones.</string>
     <string name="error_mobile_admin_pairing_network">Activa el acceso móvil y conecta la tablet a una Wi-Fi privada.</string>
     <string name="error_mobile_admin_watch_network">No se pudieron vigilar los cambios de red.</string>
@@ -81,7 +81,7 @@
     <string name="error_mobile_admin_unknown_network">error de red desconocido</string>
     <string name="error_mobile_admin_status">No se pudo consultar el servidor local.</string>
     <string name="error_mobile_admin_enabled_missing">Falta indicar si el acceso móvil debe estar activado.</string>
-    <string name="error_mobile_admin_dev_unavailable">La administración desde otros dispositivos no está disponible en Pablo Tablet DEV.</string>
+    <string name="error_mobile_admin_dev_unavailable">La administración desde otros dispositivos no está disponible en LumiHome DEV.</string>
     <string name="error_mobile_admin_notifications_permission">Permite las notificaciones para mantener visible el servicio de administración móvil.</string>
     <string name="error_mobile_admin_pairing_qr">No se pudo crear el QR de vinculación.</string>
     <string name="error_mobile_admin_request_approve">La solicitud ya no se puede aprobar.</string>

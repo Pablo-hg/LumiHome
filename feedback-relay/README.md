@@ -1,10 +1,10 @@
 # Relay de comentarios
 
-Cloudflare Worker desplegado para recibir los comentarios de la tablet y crear o consultar GitHub Issues en el repositorio público `Pablo-hg/Pablo-Tablet` sin exponer credenciales de escritura en el cliente.
+Cloudflare Worker desplegado para recibir los comentarios de la tablet y crear o consultar GitHub Issues en el repositorio público `Pablo-hg/LumiHome` sin exponer credenciales de escritura en el cliente.
 
 ## Seguridad
 
-- `GITHUB_TOKEN` solo existe como secreto cifrado del Worker y necesita únicamente permiso **Issues: Read and write** sobre `Pablo-Tablet`.
+- `GITHUB_TOKEN` solo existe como secreto cifrado del Worker y necesita únicamente permiso **Issues: Read and write** sobre `LumiHome`.
 - `FEEDBACK_RELAY_KEY` autentica a la tablet, pero no concede acceso directo a GitHub.
 - El Worker acepta exclusivamente HTTPS, limita las peticiones, valida tamaño y campos, y evita Issues duplicados mediante el identificador del reporte.
 - Los secretos no deben añadirse a archivos del repositorio.

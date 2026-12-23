@@ -1,6 +1,6 @@
 # Flujo de ramas, versiones y tickets
 
-Este documento define el proceso de trabajo de Pablo Tablet. Su objetivo es mantener `main` siempre estable y distribuible, probar conjuntamente los cambios antes de publicarlos y conservar la relación entre GitHub Issues, ramas, pull requests, versiones y APK.
+Este documento define el proceso de trabajo de LumiHome. Su objetivo es mantener `main` siempre estable y distribuible, probar conjuntamente los cambios antes de publicarlos y conservar la relación entre GitHub Issues, ramas, pull requests, versiones y APK.
 
 La última versión publicada e instalada es `0.2.1`. Integrar código no cambia por sí solo ese número: una versión nueva existe cuando se crea un tag aprobado y el workflow publica correctamente su Release.
 
@@ -201,7 +201,7 @@ El tag `vX.Y.Z` ejecuta el workflow de publicación. Este debe:
 3. sincronizar y compilar Android;
 4. firmar el APK con la clave oficial;
 5. generar y verificar su SHA-256;
-6. publicar el APK y su SHA-256 como Release de `Pablo-hg/Pablo-Tablet`;
+6. publicar el APK y su SHA-256 como Release de `Pablo-hg/LumiHome`;
 7. solo después del éxito, dejar como `implementado` las incidencias incluidas que aún no estén `instalado`.
 
 Si falla la compilación o la publicación, no existe una Release válida y no se avanza el estado de las incidencias. La actualización de tickets se ejecuta en un trabajo separado después de publicar, por lo que puede reintentarse sin volver a crear la Release. Los tags publicados se consideran inmutables: si el código necesita otra corrección se prepara una versión posterior, sin mover ni reutilizar el tag anterior.
@@ -253,7 +253,7 @@ El hotfix mantiene las mismas validaciones, firma y regla de etiquetado. Despué
 - `validate-pull-request.yml` valida los PR dirigidos a `dev` y `main`, acepta únicamente `release/MAJOR.MINOR.PATCH` o `hotfix/<issue>-<descripcion>` hacia `main` y exige que enumeren sus Issues bajo `Incidencias incluidas`, pero no publica versiones.
 - `android-release.yml` se ejecuta solo con un tag `vX.Y.Z`, verifica que el commit pertenece a `main`, valida la firma, identidad y SHA-256 del APK, localiza el PR de `release/*` o `hotfix/*`, publica la Release y después actualiza los Issues enumerados sin sobrescribir `instalado`.
 - `feedback-to-markdown.yml` no escribe directamente en `main`: crea una rama automática y propone el Markdown mediante un PR hacia `dev`.
-- El agente `Pablo Tablet Developer` puede implementar Issues y preparar ramas vinculadas, pero no puede fusionar, publicar, crear tags ni marcar tickets como `instalado` sin validación física.
+- El agente `LumiHome Developer` puede implementar Issues y preparar ramas vinculadas, pero no puede fusionar, publicar, crear tags ni marcar tickets como `instalado` sin validación física.
 - GitHub Actions es la autoridad determinista para validaciones y publicación. El agente es una ayuda opcional y su resultado siempre requiere revisión humana.
 
 Ninguna automatización debe seleccionar por sí sola qué cambios de `dev` se publican, crear o fusionar el PR de publicación, elegir el número de versión o crear el tag. Esos pasos requieren una decisión expresa. La automatización comienza validando el PR y, después de enviar el tag, construye y publica la Release.

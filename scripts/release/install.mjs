@@ -5,12 +5,12 @@ import { join } from 'node:path'
 const root = process.cwd()
 const path = join(root, 'package.json')
 if (!existsSync(path) || !existsSync(join(root, 'scripts/release/cli.mjs'))) {
-  console.error('Ejecuta esto desde la raíz de Pablo Tablet después de copiar scripts/release/.')
+  console.error('Ejecuta esto desde la raíz de LumiHome después de copiar scripts/release/.')
   process.exit(1)
 }
 const packageJson = JSON.parse(readFileSync(path, 'utf8'))
-if (packageJson.name !== 'pablo-tablet') {
-  console.error(`El paquete esperado es pablo-tablet; encontrado ${packageJson.name}`)
+if (packageJson.name !== 'lumihome') {
+  console.error(`El paquete esperado es lumihome; encontrado ${packageJson.name}`)
   process.exit(1)
 }
 packageJson.scripts ??= {}

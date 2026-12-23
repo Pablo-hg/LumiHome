@@ -1,4 +1,4 @@
-import { calendarDateInZone, calendarDateTimeInZone } from './calendarTimeZone'
+import { calendarDateInZone, calendarDateTimeInZone, tabletTimeZone } from './calendarTimeZone'
 import type { CalendarEvent } from './dashboardState'
 import { addDaysToDateKey, calendarOccurrenceForDate, calendarOccurrenceIndexNear, calendarOccurrenceStart, dateKeyToDayNumber, eventForOccurrence } from './calendarRecurrence'
 
@@ -6,7 +6,7 @@ export function calendarReminderOccurrences(event: CalendarEvent, reminder: Cale
   const count = event.recurrence === 'daily' || event.recurrence === 'weekly' ? 40 : event.recurrence === 'monthly' ? 24 : event.recurrence === 'yearly' ? 10 : 1
   // Los recordatorios tienen fecha y hora civil, por lo que conservan la hora
   // elegida cuando una serie cruza el cambio de horario de verano.
-  const timeZone = event.source === 'local' || event.source === 'native' ? Intl.DateTimeFormat().resolvedOptions().timeZone : event.timeZone
+  const timeZone = event.source === 'local' || event.source === 'native' ? tabletTimeZone() : event.timeZone
   const reminderDayOffset = dateKeyToDayNumber(reminder.date) - dateKeyToDayNumber(event.date)
   const occurrence = (index: number) => {
     const occurrenceDate = calendarOccurrenceStart(event, index)

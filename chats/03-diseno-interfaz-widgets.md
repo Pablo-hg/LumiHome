@@ -2,7 +2,7 @@
 
 > **Documento histórico.** Conserva la conversación original y puede contener decisiones sustituidas, especialmente sobre perfiles. Para los acuerdos vigentes, consulta [la especificación funcional](../ESPECIFICACION-FUNCIONAL.md) y [el README](../README.md).
 
-- Proyecto de origen: ChatGPT / Pablo Tablet
+- Proyecto de origen: ChatGPT / LumiHome
 - ID de conversación: `6aaa723c-f81c-83ed-b9d4-19ca7a9ba7cc`
 - Creado: 2026-09-16T10:41:03.288Z
 - Actualizado: 2026-09-16T11:44:57.628Z
@@ -15,7 +15,7 @@ Diseño, interfaz y widgets
 
 ## Asistente
 
-Perfecto. Dejamos este chat de **Pablo Tablet** dedicado exclusivamente a **diseño, interfaz y widgets**.
+Perfecto. Dejamos este chat de **LumiHome** dedicado exclusivamente a **diseño, interfaz y widgets**.
 
 Aquí trabajaremos todo lo relacionado con la parte visual: estructura del dashboard principal, distribución y tamaño de widgets, navegación, paleta de colores, tipografías, iconografía, estados de los componentes, modo claro/oscuro/nocturno, salvapantallas y adaptación a una tablet de unas **11"**.
 
@@ -28,11 +28,11 @@ Cuando quieras, podemos empezar por el **diseño de la pantalla principal del da
 ## Usuario
 
 https://chatgpt.com/share/6aaa728f-ba28-83eb-a0b7-aff3359efef7 
-Usa esta conversación únicamente como contexto del proyecto **Pablo Tablet**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
+Usa esta conversación únicamente como contexto del proyecto **LumiHome**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
 
 ## Asistente
 
-Entendido. Usaré esa conversación únicamente como contexto del proyecto **Pablo Tablet**.
+Entendido. Usaré esa conversación únicamente como contexto del proyecto **LumiHome**.
 
 No voy a desarrollar código, tomar decisiones nuevas ni avanzar nada por mi cuenta. Me quedo a la espera de tus siguientes instrucciones.
 
@@ -645,7 +645,7 @@ Perfecto. Entonces los cambios se aplicarán **al instante mientras la tablet es
 
 Siguiente: **configuración inicial de la tablet**.
 
-Al abrir Pablo Tablet por primera vez, ¿qué quieres que ocurra?
+Al abrir LumiHome por primera vez, ¿qué quieres que ocurra?
 
 - Mostrar directamente el **QR de vinculación**.
 - Mostrar una bienvenida breve y después el QR.

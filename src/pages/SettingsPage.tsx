@@ -54,7 +54,7 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
   return (
     <div className="settings-page page-enter">
       <header className="settings-header">
-        <div><p className="eyebrow">Pablo Tablet</p><h1>{tx('Ajustes')}</h1></div>
+        <div><p className="eyebrow">LumiHome</p><h1>{tx('Ajustes')}</h1></div>
         <button type="button" className="btn back-button" onClick={onBack}>{tx('Volver al inicio')}</button>
       </header>
 
@@ -180,7 +180,7 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
         <SettingToggle icon={<RotateCw size={20} />} title={tx('Rotación automática')} detail={tx(preferences.autoRotate ? 'La pantalla cambia al girar la tablet.' : 'La orientación actual permanecerá bloqueada.')} checked={preferences.autoRotate} onChange={(autoRotate) => onPreferencesChange({ autoRotate })} />
         <SettingToggle icon={<SunMedium size={20} />} title={tx(nightModeActive && preferences.autoBrightness ? 'Brillo automático en pausa' : 'Brillo automático')} detail={tx(nightModeActive && preferences.autoBrightness ? 'Se recuperará al terminar el horario nocturno.' : 'Adapta el brillo a la luz ambiental de la habitación.')} checked={preferences.autoBrightness} onChange={(autoBrightness) => onPreferencesChange({ autoBrightness })} />
         <SettingsRange icon={<SunMedium size={20} />} label={tx('Brillo')} value={preferences.brightness} minimum={10} disabled={preferences.autoBrightness} onChange={(brightness) => onPreferencesChange({ brightness })} />
-        <SettingToggle icon={<SunMedium size={20} />} title={tx('Pantalla siempre encendida')} detail={tx('Evita que la tablet se suspenda mientras Pablo Tablet está abierta.')} checked={preferences.keepScreenAwake} onChange={(keepScreenAwake) => onPreferencesChange({ keepScreenAwake })} />
+        <SettingToggle icon={<SunMedium size={20} />} title={tx('Pantalla siempre encendida')} detail={tx('Evita que la tablet se suspenda mientras LumiHome está abierta.')} checked={preferences.keepScreenAwake} onChange={(keepScreenAwake) => onPreferencesChange({ keepScreenAwake })} />
         {!preferences.keepScreenAwake ? <ScreenTimeoutSelect value={preferences.screenTimeoutSeconds} onChange={(screenTimeoutSeconds) => onPreferencesChange({ screenTimeoutSeconds })} /> : null}
       </section>
 
@@ -211,7 +211,7 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
           <div className="section-heading"><div><p className="eyebrow">{tx('Aplicación')}</p><h2 id="system-settings-title">{tx('Sistema')}</h2></div><LogOut size={22} /></div>
           <button type="button" className="settings-row exit-app-row" onClick={() => void exitTabletApp()}>
             <span className="settings-icon"><LogOut size={20} /></span>
-            <span className="settings-copy"><strong>{tx('Salir de la app')}</strong><small>{tx('Desbloquear Android y cerrar Pablo Tablet')}</small></span>
+            <span className="settings-copy"><strong>{tx('Salir de la app')}</strong><small>{tx('Desbloquear Android y cerrar LumiHome')}</small></span>
           </button>
         </section>
       </div>

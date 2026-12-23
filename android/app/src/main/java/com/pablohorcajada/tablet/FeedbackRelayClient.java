@@ -50,7 +50,7 @@ final class FeedbackRelayClient {
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Authorization", "Bearer " + relayKey);
-        connection.setRequestProperty("User-Agent", "Pablo-Tablet/" + BuildConfig.VERSION_NAME);
+        connection.setRequestProperty("User-Agent", "LumiHome/" + BuildConfig.VERSION_NAME);
         byte[] payload = new JSONObject().put("action", action).put("report", report).toString().getBytes(StandardCharsets.UTF_8);
         connection.setFixedLengthStreamingMode(payload.length);
         try (OutputStream output = connection.getOutputStream()) {

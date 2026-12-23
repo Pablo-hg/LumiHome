@@ -27,6 +27,8 @@ export interface AssistantPageProps {
   speechVoice?: string
   assistantLanguage?: SupportedLanguage
   now: Date
+  /** Hora exacta al enviar la petición; `now` solo avanza por minutos. */
+  getNow?: () => Date
   /** Cuentas conectadas a las que se puede enviar un evento nuevo. */
   calendarProviders?: CalendarProviderId[]
   onPrepare?: (command: AssistantCommand) => AssistantCommand
@@ -56,7 +58,7 @@ const newMessage = (role: AssistantMessage['role'], text: string, openPage?: Das
   openPage,
 })
 
-export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
+export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, getNow, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
   const tx = (key: TranslationKey, options?: TOptions) => txFor(assistantLanguage, key, options)
   const inputId = useId()
   const [messages, setMessages] = useState<AssistantMessage[]>([
@@ -256,7 +258,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         : await planAssistantRequest(provider, {
           text: dayFollowup ? `${queryTopic === 'calendar' ? (lastCalendarTypeRef.current === 'task' ? (lastTaskStatusRef.current === 'completed' ? 'tareas completadas' : 'tareas') : lastCalendarTypeRef.current === 'event' ? 'eventos' : lastCalendarTypeRef.current === 'birthday' ? 'cumpleaños' : 'agenda') : 'tiempo'} ${dayFollowup[1] ?? dayFollowup[2]}` : nextWeekFollowup && queryTopic === 'calendar' ? `${lastCalendarTypeRef.current === 'task' ? (lastTaskStatusRef.current === 'completed' ? 'tareas completadas' : 'tareas') : lastCalendarTypeRef.current === 'event' ? 'eventos' : lastCalendarTypeRef.current === 'birthday' ? 'cumpleaños' : 'agenda'} la semana que viene` : trimmed,
           locale: activeLocale(assistantLanguage),
-          now: now.toISOString(),
+          now: (getNow?.() ?? now).toISOString(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
           timeClarification: timeContextRef.current ?? undefined,
         }, controller.signal)

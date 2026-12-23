@@ -22,7 +22,7 @@ Modelo recomendado para la siguiente sesión: **GPT-6.1 Sol, razonamiento extra 
 | Referencias locales `origin/main`, `origin/dev` | Coinciden con esos SHA remotos al corte; no se ha ejecutado fetch |
 | Divergencia HEAD frente a `origin/main` | 17 commits exclusivos de HEAD, 0 exclusivos de main |
 | Rama local `dev` | Desfasada: 3 commits propios y 90 remotos; no resetearla ni partir de ella sin revisión |
-| Última release publicada consultada por API | [v0.4.8](https://github.com/Pablo-hg/Pablo-Tablet/releases/tag/v0.4.8), publicada el 30/10/2026 a las 18:16:26 UTC |
+| Última release publicada consultada por API | [v0.4.8](https://github.com/Pablo-hg/LumiHome/releases/tag/v0.4.8), publicada el 30/10/2026 a las 18:16:26 UTC |
 | Commit del tag `v0.4.8`, resuelto por API | `01cbdb860e84a162a5fbb55e5fe18ba68399e133` |
 | Estado inicial del checkout | Limpio antes de añadir este documento |
 | Instalación y validación en la Teclast | No verificadas en esta preparación |
@@ -33,9 +33,9 @@ La incidencia antigua señala `feature/28-ai-assistant-mvp` y `e18175c`. No usar
 
 Fuentes consultadas en GitHub durante esta conversación:
 
-- [#28](https://github.com/Pablo-hg/Pablo-Tablet/issues/28): abierta, etiquetas `enhancement` e `IA`, sin comentarios. Marca gran parte de la implementación y automatización como hecha, con permisos/APK y prueba completa T65 pendientes. Su informe de 60 pruebas corresponde al 11/10, no a la ejecución de hoy.
-- [#26](https://github.com/Pablo-hg/Pablo-Tablet/issues/26): cerrada; definición funcional en `ASISTENTE-IA.md`.
-- [#27](https://github.com/Pablo-hg/Pablo-Tablet/issues/27): cerrada; quedan casillas sin marcar sobre voz en español y prototipo en tablet. Su cierre no acredita esas pruebas físicas.
+- [#28](https://github.com/Pablo-hg/LumiHome/issues/28): abierta, etiquetas `enhancement` e `IA`, sin comentarios. Marca gran parte de la implementación y automatización como hecha, con permisos/APK y prueba completa T65 pendientes. Su informe de 60 pruebas corresponde al 11/10, no a la ejecución de hoy.
+- [#26](https://github.com/Pablo-hg/LumiHome/issues/26): cerrada; definición funcional en `ASISTENTE-IA.md`.
+- [#27](https://github.com/Pablo-hg/LumiHome/issues/27): cerrada; quedan casillas sin marcar sobre voz en español y prototipo en tablet. Su cierre no acredita esas pruebas físicas.
 
 ## 3. Mapa de código para empezar
 

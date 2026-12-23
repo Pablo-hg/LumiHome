@@ -11,7 +11,7 @@ afterEach(() => {
 
 describe('public calendar information', () => {
   it.each([
-    ['/', 'Calendarios en Pablo Tablet'],
+    ['/', 'Calendarios en LumiHome'],
     ['/privacy', 'Política de privacidad'],
     ['/terms', 'Condiciones de uso'],
   ])('serves %s as a public HTML page', async (path, heading) => {

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Pablo Tablet</string>
-    <string name="title_activity_main">Pablo Tablet</string>
+    <string name="app_name">LumiHome</string>
+    <string name="title_activity_main">LumiHome</string>
     <string name="package_name">com.pablohorcajada.tablet</string>
     <string name="custom_url_scheme">com.pablohorcajada.tablet</string>
     <string name="mobile_admin_channel_name">Mobile administration</string>
@@ -15,12 +15,12 @@
     <string name="alarm_default_sound">Default sound</string>
     <string name="alarm_sound">Alarm sound</string>
     <string name="alarm_channel_name">Alarms</string>
-    <string name="alarm_channel_description">Alarms scheduled in Pablo Tablet</string>
+    <string name="alarm_channel_description">Alarms scheduled in LumiHome</string>
     <string name="error_alarm_sound_playback">The selected sound could not be played.</string>
     <string name="error_alarm_channel_id_missing">The alarm channel identifier is missing.</string>
-    <string name="error_storage_read">Pablo Tablet local data could not be read.</string>
+    <string name="error_storage_read">LumiHome local data could not be read.</string>
     <string name="error_storage_value_missing">The value to save is missing.</string>
-    <string name="error_storage_write">Pablo Tablet local data could not be saved.</string>
+    <string name="error_storage_write">LumiHome local data could not be saved.</string>
     <string name="error_storage_remove">The requested local data could not be deleted.</string>
     <string name="error_storage_key_invalid">The storage key is invalid.</string>
     <string name="error_voice_microphone_permission">Microphone permission has not been granted.</string>
@@ -40,7 +40,7 @@
     <string name="error_secret_corrupt">The credential is damaged.</string>
     <string name="error_gallery_copy">The selected images could not be copied.</string>
     <string name="error_gallery_image_missing">The image to delete is missing.</string>
-    <string name="error_gallery_image_external">The image does not belong to the Pablo Tablet gallery.</string>
+    <string name="error_gallery_image_external">The image does not belong to the LumiHome gallery.</string>
     <string name="error_gallery_file_delete">The image file could not be deleted.</string>
     <string name="error_gallery_image_delete">The image could not be deleted.</string>
     <string name="error_gallery_image_open">The image could not be opened.</string>
@@ -64,7 +64,7 @@
     <string name="error_update_manifest_size">The update manifest contains an invalid APK size.</string>
     <string name="error_update_rate_limited">GitHub has temporarily limited requests. Try again in a few minutes.</string>
     <string name="error_update_release_no_apk">The release does not contain an APK file.</string>
-    <string name="error_update_untrusted_url">The APK URL does not belong to the official Pablo Tablet releases.</string>
+    <string name="error_update_untrusted_url">The APK URL does not belong to the official LumiHome releases.</string>
     <string name="error_update_directory">The updates folder could not be prepared.</string>
     <string name="error_mobile_admin_pairing_network">Enable mobile access and connect the tablet to a private Wi-Fi network.</string>
     <string name="error_mobile_admin_watch_network">Network changes could not be monitored.</string>
@@ -81,7 +81,7 @@
     <string name="error_mobile_admin_unknown_network">unknown network error</string>
     <string name="error_mobile_admin_status">The local server status could not be checked.</string>
     <string name="error_mobile_admin_enabled_missing">Specify whether mobile access should be enabled.</string>
-    <string name="error_mobile_admin_dev_unavailable">Administration from other devices is unavailable in Pablo Tablet DEV.</string>
+    <string name="error_mobile_admin_dev_unavailable">Administration from other devices is unavailable in LumiHome DEV.</string>
     <string name="error_mobile_admin_notifications_permission">Allow notifications to keep the mobile administration service visible.</string>
     <string name="error_mobile_admin_pairing_qr">The pairing QR code could not be created.</string>
     <string name="error_mobile_admin_request_approve">The request can no longer be approved.</string>

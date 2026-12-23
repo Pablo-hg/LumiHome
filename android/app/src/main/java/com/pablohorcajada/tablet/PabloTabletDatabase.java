@@ -59,6 +59,21 @@ final class PabloTabletDatabase extends SQLiteOpenHelper {
         }
     }
 
+    Long readStorageRevision(String key) {
+        try (Cursor cursor = getReadableDatabase().query(
+            "app_storage",
+            new String[] { "updated_at" },
+            "storage_key = ?",
+            new String[] { key },
+            null,
+            null,
+            null,
+            "1"
+        )) {
+            return cursor.moveToFirst() ? cursor.getLong(0) : null;
+        }
+    }
+
     long writeStorage(String key, String value) {
         SQLiteDatabase database = getWritableDatabase();
         database.beginTransaction();

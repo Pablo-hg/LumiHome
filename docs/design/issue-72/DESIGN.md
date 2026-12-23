@@ -1,4 +1,4 @@
-# Sistema visual propuesto — Pablo Tablet #72
+# Sistema visual propuesto — LumiHome #72
 
 Estado a 11/11/2026: **dirección B elegida y diez conceptos de apariencia aprobados por Pablo; primera aplicación global al producto web pendiente de revisión visual**. Se conservan los diez IDs de tema. Base de código `02d1d72`; alcance en [README.md](README.md), evaluación inicial en [comparativa.html](comparativa.html) y estado actual en [IMPLEMENTACION-APARIENCIAS.md](IMPLEMENTACION-APARIENCIAS.md).
 

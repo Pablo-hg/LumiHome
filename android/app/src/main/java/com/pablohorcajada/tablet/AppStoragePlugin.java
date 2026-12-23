@@ -21,8 +21,19 @@ public class AppStoragePlugin extends Plugin {
         if (key == null) return;
 
         try {
-            PabloTabletDatabase.StorageRecord record = database.readStorage(key);
             JSObject result = new JSObject();
+            // La interfaz pregunta cada segundo si un móvil ha guardado algo: el registro
+            // completo solo se lee y se envía cuando su revisión es distinta.
+            if (call.getData().has("knownUpdatedAt")) {
+                Long revision = database.readStorageRevision(key);
+                if (revision != null && revision == call.getData().optLong("knownUpdatedAt", -1)) {
+                    result.put("value", JSObject.NULL);
+                    result.put("updatedAt", revision);
+                    call.resolve(result);
+                    return;
+                }
+            }
+            PabloTabletDatabase.StorageRecord record = database.readStorage(key);
             if (record.value != null) {
                 result.put("value", record.value);
                 result.put("updatedAt", record.updatedAt);

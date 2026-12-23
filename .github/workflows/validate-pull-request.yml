@@ -81,7 +81,7 @@ jobs:
         if: ${{ hashFiles('scripts/release/cli.node-test.mjs') != '' }}
         run: node --test scripts/release/cli.node-test.mjs
 
-      - name: Probar protecciones de Pablo Tablet DEV
+      - name: Probar protecciones de LumiHome DEV
         if: ${{ hashFiles('scripts/android-dev/lib.node-test.mjs') != '' }}
         run: node --test scripts/android-dev/lib.node-test.mjs
 

@@ -1,6 +1,6 @@
-# Pablo Tablet
+# LumiHome
 
-Pablo Tablet es un panel doméstico local para una Teclast T65. La tablet actúa como nodo central del hogar y la interfaz de control principal. El proyecto combina una app web React con Capacitor + Android para ofrecer un dashboard minimalista, útil sin Internet, pensado para uso continuo en una sala, cocina o escritorio.
+LumiHome es un panel doméstico local para una Teclast T65. La tablet actúa como nodo central del hogar y la interfaz de control principal. El proyecto combina una app web React con Capacitor + Android para ofrecer un dashboard minimalista, útil sin Internet, pensado para uso continuo en una sala, cocina o escritorio.
 
 Este documento recoge el estado real del repositorio a 10/10/2026. La última versión publicada e instalada es `0.2.1`; la siguiente versión solo se elegirá por indicación expresa de Pablo. La base funcional y las decisiones de producto quedan en la [especificación funcional](ESPECIFICACION-FUNCIONAL.md). La operación fuera de la vivienda se resume en [OPERACION-REMOTA.md](OPERACION-REMOTA.md) y su preparación reproducible en [CONFIGURACION-REMOTA.md](CONFIGURACION-REMOTA.md). El trabajo con `feature/*`, `fix/*`, `dev`, `release/*`, `main`, tags y Releases se define en [FLUJO-DE-RAMAS-Y-VERSIONES.md](FLUJO-DE-RAMAS-Y-VERSIONES.md). El histórico de conversaciones y decisiones previas sigue en el [índice de chats](chats/INDICE-CHATS.md).
 
@@ -92,7 +92,7 @@ La arquitectura final sigue planteada como híbrida y local, pero la parte ya im
 - Importación de imágenes desde el sistema.
 - Botón **Seleccionar** o pulsación larga sobre una foto para activar la selección múltiple, seleccionar todas y mover el conjunto completo a la papelera.
 - La Papelera ofrece el mismo modo de selección múltiple para restaurar varias fotos o eliminarlas definitivamente, siempre con confirmación previa al borrado.
-- Copia de cada imagen al almacenamiento privado de Pablo Tablet; la capacidad queda limitada por el espacio libre de la tablet, no por la base de datos.
+- Copia de cada imagen al almacenamiento privado de LumiHome; la capacidad queda limitada por el espacio libre de la tablet, no por la base de datos.
 - La base local guarda los metadatos y la ruta de cada archivo para que el futuro cliente móvil pueda consultarlos a través de la tablet.
 - Mantenimiento de metadatos y vías de eliminación a papelera.
 - Papelera recuperable con caducidad de 30 días.
@@ -110,7 +110,7 @@ La arquitectura final sigue planteada como híbrida y local, pero la parte ya im
 
 ### 7. Administración móvil local
 
-- Servidor HTTP embebido en Android en el puerto `8765`, iniciado junto con Pablo Tablet.
+- Servidor HTTP embebido en Android en el puerto `8765`, iniciado junto con LumiHome.
 - API REST autenticada para leer y modificar el estado local y para subir/visualizar fotografías.
 - WebSocket para avisar inmediatamente a los móviles cuando cambia el estado.
 - Editor web responsive servido por la propia tablet, con manifiesto PWA y reconexión automática.
@@ -167,7 +167,7 @@ La administración móvil ya dispone de un recorrido funcional completo en códi
 - Las credenciales permanentes se identifican por hashes SHA-256 y pueden revocarse individualmente; el token temporal del QR caduca a los cinco minutos o al cerrar la pantalla.
 - La lógica de widgets, notificaciones y estados ha sido normalizada para evitar corrupción o layouts inválidos.
 - El diseño sigue orientado a uso local sin Internet y sin dependencia de la nube.
-- Las actualizaciones usan Internet únicamente para consultar y descargar una Release pública. El código fuente de `Pablo-hg/Pablo-Tablet` también es público, pero los secretos de firma, publicación y relay permanecen fuera del repositorio.
+- Las actualizaciones usan Internet únicamente para consultar y descargar una Release pública. El código fuente de `Pablo-hg/LumiHome` también es público, pero los secretos de firma, publicación y relay permanecen fuera del repositorio.
 - Los comentarios se envían mediante un endpoint de Cloudflare con la credencial de GitHub guardada solo como secreto del Worker; nunca desde un token incluido en el cliente.
 
 ## Fases del MVP y estado real

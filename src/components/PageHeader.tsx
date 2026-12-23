@@ -5,7 +5,7 @@ export function PageHeader({ pageLabel }: { pageLabel: string }) {
   return (
     <header className="dashboard-header compact-header">
       <div>
-        <p className="eyebrow">Pablo Tablet</p>
+        <p className="eyebrow">LumiHome</p>
         <p className="welcome">{tx(pageLabel as TranslationKey)}</p>
       </div>
     </header>

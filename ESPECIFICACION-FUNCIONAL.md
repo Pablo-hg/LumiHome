@@ -1,4 +1,4 @@
-# Pablo Tablet — Especificación funcional consolidada
+# LumiHome — Especificación funcional consolidada
 
 > Estado: documento actualizado con el estado real del proyecto en el repositorio
 > Actualizado: 05/10/2026
@@ -32,7 +32,7 @@ La primera versión de administración móvil ya forma parte del código. Incluy
 - El calendario local ya gestiona eventos, repeticiones, tareas y recordatorios.
 - La galería permite importación, papelera y visualización en salvapantallas.
 - La interfaz incluye ajustes relevantes del dispositivo y del comportamiento del panel.
-- En Android, los datos estructurados se guardan en una base SQLite privada de Pablo Tablet.
+- En Android, los datos estructurados se guardan en una base SQLite privada de LumiHome.
 - La versión web de desarrollo utiliza `localStorage` como fallback y los datos Android anteriores se migran automáticamente a SQLite.
 - La tablet sirve un editor móvil local que puede modificar notas, calendario, reloj, tiempo, fotos y visibilidad del panel.
 - La vinculación exige un QR temporal y confirmación física en la tablet; cada móvil recibe una credencial individual revocable.
@@ -77,7 +77,7 @@ Las actualizaciones y el futuro envío de comentarios utilizan Internet. Ninguna
 ## 5. Datos, archivos y papelera
 
 - El flujo local de galería ya contempla la papelera y la recuperación.
-- Las fotografías se copian al almacenamiento privado de Pablo Tablet y pueden borrarse desde la propia tablet.
+- Las fotografías se copian al almacenamiento privado de LumiHome y pueden borrarse desde la propia tablet.
 - La base SQLite almacena los metadatos y las rutas de los archivos, no el contenido binario de las imágenes.
 - El usuario podrá subir tantas fotografías como permita el almacenamiento libre del dispositivo.
 - El cliente móvil sube y visualiza las fotografías a través del servidor local de la tablet; no conserva una copia maestra externa.

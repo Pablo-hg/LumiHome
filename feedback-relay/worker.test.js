@@ -5,7 +5,7 @@ const env = {
   GITHUB_TOKEN: 'github-secret',
   FEEDBACK_RELAY_KEY: 'relay-key-with-at-least-thirty-two-characters',
   GITHUB_OWNER: 'Pablo-hg',
-  GITHUB_REPO: 'Pablo-Tablet',
+  GITHUB_REPO: 'LumiHome',
 }
 
 const report = {
@@ -34,12 +34,12 @@ describe('relay de comentarios', () => {
   it('crea un único Issue y devuelve el estado enviado', async () => {
     const github = vi.fn()
       .mockResolvedValueOnce(new Response('[]', { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', state: 'open', labels: [{ name: 'feedback-movil' }] }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/LumiHome/issues/17', state: 'open', labels: [{ name: 'feedback-movil' }] }), { status: 201 }))
     vi.stubGlobal('fetch', github)
 
     const response = await worker.fetch(request('create'), env)
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ issueNumber: 17, issueUrl: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', status: 'sent' })
+    await expect(response.json()).resolves.toEqual({ issueNumber: 17, issueUrl: 'https://github.com/Pablo-hg/LumiHome/issues/17', status: 'sent' })
     expect(github).toHaveBeenCalledTimes(2)
     expect(JSON.parse(github.mock.calls[1][1].body)).toMatchObject({ labels: ['feedback-movil'] })
   })
@@ -50,8 +50,8 @@ describe('relay de comentarios', () => {
       [{ name: 'feedback-movil' }, { name: 'implementado' }],
     ]
     const github = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', state: 'open', labels: states[0] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', state: 'closed', labels: states[1] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/LumiHome/issues/17', state: 'open', labels: states[0] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/LumiHome/issues/17', state: 'closed', labels: states[1] }), { status: 200 }))
     vi.stubGlobal('fetch', github)
     const trackedReport = { ...report, githubIssueNumber: 17 }
 
@@ -69,7 +69,7 @@ describe('relay de comentarios', () => {
     ['open', ['visto'], 'seen'],
     ['open', [], 'sent'],
   ])('un Issue %s con %j se muestra como %s', async (state, labels, status) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/17', state, labels: labels.map((name) => ({ name })) }))))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ number: 17, html_url: 'https://github.com/Pablo-hg/LumiHome/issues/17', state, labels: labels.map((name) => ({ name })) }))))
     const response = await worker.fetch(request('status', { ...report, githubIssueNumber: 17 }), env)
     await expect(response.json()).resolves.toMatchObject({ status })
   })

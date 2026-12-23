@@ -65,9 +65,9 @@ const mobileEnglish = {
 
   'Ej. Móvil de Pablo': 'E.g. Pablo’s phone',
   'Acceso directo en tu móvil': 'Shortcut on your phone',
-  'Abre Pablo Tablet desde la pantalla de inicio, sin escanear el QR cada vez.': 'Open Pablo Tablet from your home screen without scanning the QR code each time.',
+  'Abre LumiHome desde la pantalla de inicio, sin escanear el QR cada vez.': 'Open LumiHome from your home screen without scanning the QR code each time.',
   'Añadir a pantalla de inicio': 'Add to home screen',
-  'Instalar Pablo Tablet': 'Install Pablo Tablet',
+  'Instalar LumiHome': 'Install LumiHome',
   'Necesitas seguir en la misma Wi-Fi que la tablet. Si cambia su dirección IP, utiliza la nueva dirección que aparece en Ajustes.': 'Stay on the same Wi-Fi as the tablet. If its IP address changes, use the new address shown in Settings.',
   'Abre el menú ⋮ del navegador y pulsa «Añadir a pantalla de inicio» o «Instalar aplicación». Después confirma para crear el acceso directo.': 'Open the browser’s ⋮ menu and tap “Add to home screen” or “Install app”. Then confirm to create the shortcut.',
   'En Safari, pulsa Compartir y elige «Añadir a pantalla de inicio». Si no aparece, abre esta dirección en Safari.': 'In Safari, tap Share and choose “Add to Home Screen”. If unavailable, open this address in Safari.',
@@ -150,7 +150,7 @@ function translateShell() {
 }
 
 function updateInstallButton() {
-  document.querySelector('#install-button').textContent = tr(deferredInstallPrompt ? 'Instalar Pablo Tablet' : 'Añadir a pantalla de inicio')
+  document.querySelector('#install-button').textContent = tr(deferredInstallPrompt ? 'Instalar LumiHome' : 'Añadir a pantalla de inicio')
 }
 
 function showInstallHelp() {

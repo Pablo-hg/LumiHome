@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pablo Tablet: automatización local, sin IA y sin operaciones implícitas de publicación.
+// LumiHome: automatización local, sin IA y sin operaciones implícitas de publicación.
 // Node.js >=22. Requiere Git, gh y npm; Android SDK/JDK para las validaciones nativas.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { setProjectVersion, checkProjectVersion } from '../versioning/project-version.mjs'
 
-const REPOSITORY = 'Pablo-hg/Pablo-Tablet'
+const REPOSITORY = 'Pablo-hg/LumiHome'
 const CERTIFICATE = '7a706549c89f27d3560fad8ffb7127d395c3830d18f403463d65d9e2fb6af346'
 const OPTIONS = new Set(['--dry-run', '--commits', '--issues', '--notes'])
 
@@ -83,7 +83,7 @@ function clean(root) {
 function repoRoot() {
   const root = capture('git', ['rev-parse', '--show-toplevel'], process.cwd())
   const url = capture('git', ['remote', 'get-url', 'origin'], root)
-  if (!/[:/]Pablo-hg\/Pablo-Tablet(?:\.git)?$/i.test(url)) {
+  if (!/[:/]Pablo-hg\/(?:LumiHome|Pablo-Tablet)(?:\.git)?$/i.test(url)) {
     throw new Error(`El remoto origin no corresponde a ${REPOSITORY}: ${url}`)
   }
   return root
@@ -319,7 +319,7 @@ async function submit(root, version, opts) {
   validate(folder)
   git(['push', '-u', 'origin', `release/${version}`], folder)
   gh(['pr', 'create', '--repo', REPOSITORY, '--base', 'main', '--head', `release/${version}`,
-    '--title', `release: Pablo Tablet ${version}`, '--body', body], folder)
+    '--title', `release: LumiHome ${version}`, '--body', body], folder)
   console.log('PR creado. Consulta sus comprobaciones antes de fusionar.')
 }
 
@@ -385,7 +385,7 @@ async function publish(root, version, opts) {
   const note = git(['show', `${sha}:${notePath}`], root, { capture: true, allowFailure: true })
   if (!note.ok || note.output.trim().length < 25) throw new Error(`No existen novedades válidas en ${notePath} del merge.`)
   ensureNewVersion(root, version)
-  git(['tag', '-a', tag, sha, '-m', `Pablo Tablet ${version}`], root)
+  git(['tag', '-a', tag, sha, '-m', `LumiHome ${version}`], root)
   if (capture('git', ['ls-remote', 'origin', 'refs/heads/main'], root).split(/\s+/)[0] !== sha) {
     throw new Error('main ha cambiado antes del push del tag; se conserva únicamente la etiqueta LOCAL para revisión.')
   }
@@ -403,7 +403,7 @@ async function sha256File(path) {
 }
 async function verify(root, version) {
   const tag = `v${version}`
-  const prefix = `Pablo-Tablet-${version}.apk`
+  const prefix = `LumiHome-${version}.apk`
   const expectedNames = [prefix, `${prefix}.sha256`, `${prefix}.metadata.txt`, 'Pablo-Tablet-update.json']
   const release = ghJson(['release', 'view', tag, '--repo', REPOSITORY, '--json', 'tagName,assets'], root)
   if (release.tagName !== tag) throw new Error('La versión publicada no coincide con el tag.')
@@ -450,7 +450,7 @@ async function verify(root, version) {
 }
 
 const USAGE = `
-Pablo Tablet — publicación controlada (Node.js 22+)
+LumiHome — publicación controlada (Node.js 22+)
 
   npm run release:check -- X.Y.Z
   npm run release:prepare -- X.Y.Z --commits SHA1,SHA2 --issues 12,15 --notes notas.md --dry-run

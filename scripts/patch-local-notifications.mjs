@@ -15,7 +15,7 @@ const original = `        val canExact = Build.VERSION.SDK_INT < Build.VERSION_C
         }`
 
 const replacement = `        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
-        // Pablo Tablet #30: preserve idle/wakeup semantics on every repetition.
+        // LumiHome #30: preserve idle/wakeup semantics on every repetition.
         val allowWhileIdle = storedNotification?.getJSObject("schedule")?.getBoolean("allowWhileIdle", false) ?: false
         if (wantsExact && canExact) {
             if (allowWhileIdle) {
@@ -42,7 +42,7 @@ export function patchRecurringNotificationSource(source) {
 }
 
 const categoryAnchor = '        localNotification.badge?.let { mBuilder.setNumber(it) }'
-const categoryReplacement = `        // Pablo Tablet #30: Android 15+ downgrades alarm audio without CATEGORY_ALARM.
+const categoryReplacement = `        // LumiHome #30: Android 15+ downgrades alarm audio without CATEGORY_ALARM.
         val alertKind = (localNotification.extra as? org.json.JSONObject)?.optString("kind")
         if (alertKind == "alarm" || alertKind == "timer") {
             mBuilder.setCategory(Notification.CATEGORY_ALARM)

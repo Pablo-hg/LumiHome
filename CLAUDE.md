@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para Claude Code en el repositorio **Pablo Tablet**. Toda la documentación, los commits y la interfaz están en español; mantén ese idioma.
+Guía para Claude Code en el repositorio **LumiHome**. Toda la documentación, los commits y la interfaz están en español; mantén ese idioma.
 
 ## Qué es
 
@@ -56,7 +56,7 @@ Subproyectos con su propio `package.json`/tests:
 - **Lumi** (`src/assistant/`): `provider.ts` define la interfaz, `localProvider.ts` interpreta peticiones sin red, `executor.ts` aplica acciones siempre con confirmación explícita, `voice.ts`/`spokenText.ts` gestionan dictado y lectura. No envía datos fuera ni guarda historial.
 - **Calendario externo** (`src/calendarSync/`): adaptadores Google/Outlook a través de `calendar-relay`. Decisión vigente (22/12/2026): las escrituras hacia cuentas externas están deshabilitadas hasta validarlas con cuentas reales.
 - **i18n**: `src/i18n/translations.ts` con i18next. Todo texto visible nuevo va en las traducciones, no literal en los componentes.
-- **Variante DEV**: el build `debug` es `com.pablohorcajada.tablet.debug` ("Pablo Tablet DEV"), con datos propios, sin quiosco, sin servidor LAN y sin actualizador. Usa los scripts `npm run android:dev:*`; las acciones que instalan exigen `-- --yes`.
+- **Variante DEV**: el build `debug` es `com.pablohorcajada.tablet.debug` ("LumiHome DEV"), con datos propios, sin quiosco, sin servidor LAN y sin actualizador. Usa los scripts `npm run android:dev:*`; las acciones que instalan exigen `-- --yes`.
 
 ## Flujo de trabajo
 

@@ -44,7 +44,7 @@ export function createUpdateManifest({
   return {
     schemaVersion: 2,
     versionName,
-    releaseName: `Pablo Tablet ${versionName}`,
+    releaseName: `LumiHome ${versionName}`,
     releaseNotes: currentRelease.releaseNotes,
     releaseHistory: normalizedHistory,
     publishedAt,
@@ -86,7 +86,7 @@ function normalizeReleaseHistory(releaseHistory, latestVersion) {
       versions.add(versionName)
       return {
         versionName,
-        releaseName: `Pablo Tablet ${versionName}`,
+        releaseName: `LumiHome ${versionName}`,
         releaseNotes,
       }
     })
@@ -102,7 +102,7 @@ export function readReleaseHistory(notesDirectory, latestTag) {
       const versionName = entry.name.slice(1, -3)
       return {
         versionName,
-        releaseName: `Pablo Tablet ${versionName}`,
+        releaseName: `LumiHome ${versionName}`,
         releaseNotes: readFileSync(resolve(notesDirectory, entry.name), 'utf8').trim(),
       }
     })

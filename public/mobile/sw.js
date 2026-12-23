@@ -1,4 +1,4 @@
-const CACHE = 'pablo-tablet-mobile-v21'
+const CACHE = 'pablo-tablet-mobile-v22'
 const SHELL = ['/', '/index.html', '/styles.css?v=16', '/app.js?v=21', '/calendarTiming.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {

@@ -4,7 +4,7 @@ Fecha: 02/11/2026. Esta revisión documental y de código no constituye una audi
 
 ## Referencias y alcance
 
-- Issue: https://github.com/Pablo-hg/Pablo-Tablet/issues/51, abierta con etiqueta `en-desarrollo`.
+- Issue: https://github.com/Pablo-hg/LumiHome/issues/51, abierta con etiqueta `en-desarrollo`.
 - Por indicación de Pablo, la revisión se realizará sobre `feature/51-auditorio-visual`, commit de partida `1b713137c6084bac37d42938cdd1adaf15295363`, incluyendo sus cambios recientes. Esta decisión sustituye la referencia a `dev` indicada en la issue para esta revisión.
 - La rama parte de `main` en `94e0c79740040613c0c963f864357e93f4376067` (base común comprobada). `dev`, consultado solo como referencia, estaba en `9e82855a7535e60869c90090a9fb51a17c99d480`; no es el código que se revisará.
 - No se han realizado cambios de producto, publicación ni instalación como parte de esta revisión.
@@ -13,9 +13,9 @@ Fecha: 02/11/2026. Esta revisión documental y de código no constituye una audi
 
 | Evidencia | Estado | Límite |
 | --- | --- | --- |
-| [PR 52](https://github.com/Pablo-hg/Pablo-Tablet/pull/52) | Fusionada en main; commit `1812497` presente en dev. Reorganiza Ajustes y aborda controles, fondos, scroll y navegación. | Su fusión no valida individualmente cada tema y orientación hoy. |
-| [PR 58](https://github.com/Pablo-hg/Pablo-Tablet/pull/58) | Cerrada sin fusionar. | No considerar su matriz histórica como prueba de la versión actual. |
-| [PR 60](https://github.com/Pablo-hg/Pablo-Tablet/pull/60) | Fusionada en main; merge `4acc9f8` presente en dev. Describe integración responsive de widgets y dock. | La integración posterior no demuestra equivalencia exacta de todos los cambios de PR 58 ni validación física actual. |
+| [PR 52](https://github.com/Pablo-hg/LumiHome/pull/52) | Fusionada en main; commit `1812497` presente en dev. Reorganiza Ajustes y aborda controles, fondos, scroll y navegación. | Su fusión no valida individualmente cada tema y orientación hoy. |
+| [PR 58](https://github.com/Pablo-hg/LumiHome/pull/58) | Cerrada sin fusionar. | No considerar su matriz histórica como prueba de la versión actual. |
+| [PR 60](https://github.com/Pablo-hg/LumiHome/pull/60) | Fusionada en main; merge `4acc9f8` presente en dev. Describe integración responsive de widgets y dock. | La integración posterior no demuestra equivalencia exacta de todos los cambios de PR 58 ni validación física actual. |
 | Commit local `1b71313` | Incluye el reciente ajuste del espacio de Ajustes, tema, Tiempo, versión y web móvil. | No es evidencia de integración en dev ni de instalación en la tablet. |
 
 ## Inventario inicial

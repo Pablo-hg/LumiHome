@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Comandos de desarrollo de Pablo Tablet DEV. Solo pueden actuar sobre com.pablohorcajada.tablet.debug.
+// Comandos de desarrollo de LumiHome DEV. Solo pueden actuar sobre com.pablohorcajada.tablet.debug.
 // Uso: node scripts/android-dev/cli.mjs <doctor|status|build|install|live|live-off|stop|logcat|test> [--yes]
 import { spawn, spawnSync } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

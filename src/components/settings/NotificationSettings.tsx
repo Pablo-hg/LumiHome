@@ -63,7 +63,7 @@ export function NotificationSettings({ onlyProblems = false }: { onlyProblems?: 
       <span className="settings-icon"><TriangleAlert size={20} /></span>
       <span className="settings-copy">
         <strong>{tx('Notificaciones desactivadas')}</strong>
-        <small>{tx(canRequest ? 'Toca para permitir alarmas, temporizadores y recordatorios.' : 'Actívalas en Ajustes de Android › Apps › Pablo Tablet › Notificaciones.')}</small>
+        <small>{tx(canRequest ? 'Toca para permitir alarmas, temporizadores y recordatorios.' : 'Actívalas en Ajustes de Android › Apps › LumiHome › Notificaciones.')}</small>
       </span>
     </>
     return canRequest ? (

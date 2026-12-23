@@ -500,6 +500,15 @@ describe('administración móvil', () => {
     vi.advanceTimersByTime(8000)
     expect(sockets[0].send).toHaveBeenCalledWith('ping')
     sockets[0].emit('message', { data: '{"type":"pong"}' })
+    // Los cambios de la tablet no aplazan el aviso: el servidor corta a los 10 s sin recibirlo.
+    vi.advanceTimersByTime(5000)
+    sockets[0].emit('message', { data: '{"type":"state-changed"}' })
+    vi.advanceTimersByTime(3000)
+    expect(sockets[0].send).toHaveBeenCalledTimes(2)
+    sockets[0].emit('message', { data: '{"type":"state-changed"}' })
+    vi.advanceTimersByTime(5000)
+    expect(sockets).toHaveLength(1)
+    expect(sockets[0].readyState).toBe(WebSocketStub.OPEN)
 
     sockets[0].close()
     vi.advanceTimersByTime(1800)

@@ -138,6 +138,11 @@ textarea { min-height: 120px; resize: vertical; }
 .calendar-form .actions .primary-button { flex: 1; background: #92e6ff; color: #11152f; }
 .calendar-reminders { min-width: 0; margin: 0; padding: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
 .calendar-reminders legend { padding: 0 6px; }
+.calendar-publish { min-width: 0; margin: 0; padding: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; }
+.calendar-publish[hidden] { display: none; }
+.calendar-publish legend { padding: 0 6px; }
+.calendar-publish > div { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.calendar-publish .toggle { min-height: 44px; }
 .calendar-reminder-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; align-items: end; gap: 8px; margin-bottom: 12px; }
 .calendar-reminder-fields button { height: 44px; color: #ffaaa8; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; }
 .calendar-reminders > button { min-height: 44px; }

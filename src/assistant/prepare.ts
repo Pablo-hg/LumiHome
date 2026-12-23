@@ -1,5 +1,6 @@
 import type { DashboardState } from '../dashboardState'
 import { toLocalDateKey } from '../calendarRecurrence'
+import { connectedCalendarProviders } from '../calendarSync/publish'
 import { txFor } from '../i18n'
 import type { AssistantCommand } from './contracts'
 import { taskReminderTime } from './taskReminder'
@@ -11,6 +12,11 @@ export function prepareAssistantCommand(state: DashboardState, command: Assistan
     if (matches.length !== 1) throw new Error(txFor(state.preferences.assistantLanguage, matches.length ? 'Hay varias notas activas con ese título. Cámbiales el nombre en Notas antes de continuar.' : 'No he encontrado una nota activa con ese título.'))
     const note = matches[0]
     return { type: 'rename_local_note', args: { id: note.id, expected: JSON.stringify(note), title: note.title, newTitle: command.args.newTitle } }
+  }
+  if (command.type === 'create_event' && command.args.sendTo) {
+    const { sendTo, ...args } = command.args
+    const connected = connectedCalendarProviders(state.calendarAccounts).filter((provider) => sendTo.includes(provider))
+    return { type: 'create_event', args: connected.length > 0 ? { ...args, sendTo: connected } : args }
   }
   if (command.type === 'create_task_reminder') {
     // La antelación habitual puede haber pasado ya: se acorta antes de pedir la confirmación.

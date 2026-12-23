@@ -1,5 +1,5 @@
 import { interpretTaskReminder } from './taskReminder'
-import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
+import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenCalendarTargets, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
 import { InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
 import type { AssistantProvider } from './provider'
 import { txFor } from '../i18n'
@@ -217,7 +217,11 @@ export class LocalAssistantProvider implements AssistantProvider {
       if (startTime >= endTime) throw new InvalidAssistantCommandError(tx('El fin del evento debe ser posterior al inicio.'))
       const day = normalize(dateMatch[1] ?? dateMatch[2])
       const date = day === 'hoy' || day === 'today' ? today : day === 'manana' || day === 'tomorrow' ? tomorrow : day === 'pasado manana' || day === 'the day after tomorrow' ? addLocalDays(today, 2) : day
-      return proposal({ type: 'create_event', args: { title: times[5].trim(), date, timeZone: request.timeZone, startTime, endTime } }, tx('Preparar un evento en el calendario local. Revisa sus datos antes de confirmar.'))
+      // «…: dentista, y guárdalo en Google» indica el destino, no forma parte del título.
+      const destination = /[\s,;.]+(?:y |and )?(?:gu[aá]rdalo|s[uú]belo|ponlo|ap[uú]ntalo|sincron[ií]zalo|save it|add it)(?: tambi[eé]n| also)? (?:en|a|con|in|to|on) (.+?)[.!]*$/i.exec(times[5])
+      const sendTo = destination ? spokenCalendarTargets(destination[1]) : null
+      const title = destination && sendTo ? times[5].slice(0, destination.index).trim() : times[5].trim()
+      return proposal({ type: 'create_event', args: { title, date, timeZone: request.timeZone, startTime, endTime, ...(sendTo ? { sendTo } : {}) } }, tx('Preparar un evento en el calendario local. Revisa sus datos antes de confirmar.'))
     }
 
     // Formato acotado para no inventar fechas ni interpretar el título como una orden.

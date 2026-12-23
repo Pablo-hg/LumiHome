@@ -121,6 +121,39 @@ describe('administración móvil', () => {
     expect(tablet.state.calendarEvents[0].title).toBe('Desde la tablet')
   })
 
+  it('marca un evento nuevo para Google u Outlook sin tocar las cuentas ni la cola', async () => {
+    const calendarAccounts = [{ id: 'g', provider: 'google', enabled: true }, { id: 'o', provider: 'outlook', enabled: true }]
+    const { tablet, view } = await openWithTablet({ calendarEvents: [], calendarAccounts, calendarOutbox: [] })
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    const form = () => document.querySelector('#calendar-form') as HTMLFormElement
+    expect([...form().querySelectorAll<HTMLInputElement>('[name="sendTo"]')].map((box) => box.checked)).toEqual([false, false])
+    fireEvent.input(form().querySelector('[name="title"]')!, { target: { value: 'Dentista' } })
+    fireEvent.click(view.getByLabelText('Outlook'))
+    fireEvent.submit(form())
+    await waitFor(() => expect(tablet.state.calendarEvents[0]).toMatchObject({ title: 'Dentista', source: 'local', sendTo: ['outlook'] }))
+    expect(tablet.state).toMatchObject({ calendarAccounts, calendarOutbox: [] })
+    await waitFor(() => expect(view.getByText(/Pendiente de enviar a Outlook/)).toBeInTheDocument())
+
+    fireEvent.input(form().querySelector('[name="title"]')!, { target: { value: 'Comprar pan' } })
+    fireEvent.click(view.getByLabelText('Google'))
+    fireEvent.change(form().querySelector('[name="type"]')!, { target: { value: 'task' } })
+    expect(form().querySelector<HTMLElement>('.calendar-publish')!.hidden).toBe(true)
+    fireEvent.submit(form())
+    await waitFor(() => expect(tablet.state.calendarEvents).toHaveLength(2))
+    expect(tablet.state.calendarEvents[1]).not.toHaveProperty('sendTo')
+  })
+
+  it('muestra una sola vez el evento que está igual en Google y en Outlook', async () => {
+    const event = { type: 'event', title: 'Dentista', date: '2099-01-01', endDate: '2099-01-01', syncStatus: 'synced' }
+    const { view } = await openWithTablet({ calendarEvents: [
+      { ...event, id: 'g', source: 'google', startTime: '10:00', endTime: '11:00', timeZone: 'Europe/Madrid' },
+      { ...event, id: 'o', source: 'outlook', startTime: '09:00', endTime: '10:00', timeZone: 'UTC' },
+    ] })
+    fireEvent.click(view.getByRole('button', { name: 'Calendario' }))
+    expect(view.getAllByText('Dentista')).toHaveLength(1)
+    expect(view.getByText(/Google Calendar · Outlook/)).toBeInTheDocument()
+  })
+
   it('conserva el texto de una nota, con sus líneas, si la tablet guarda mientras se edita', async () => {
     const { tablet, view } = await openWithTablet({ notes: [{ id: 'nota', type: 'text', title: 'Compra', content: 'pan\nleche', updatedAt: '2026-12-23T08:00:00.000Z' }] })
     fireEvent.click(view.getByRole('button', { name: 'Notas' }))

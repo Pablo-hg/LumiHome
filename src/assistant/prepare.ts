@@ -3,9 +3,11 @@ import { toLocalDateKey } from '../calendarRecurrence'
 import { connectedCalendarProviders } from '../calendarSync/publish'
 import { txFor } from '../i18n'
 import type { AssistantCommand } from './contracts'
+import { CHANGE_REQUEST_TYPES, prepareChange, type AssistantChangeRequest } from './itemChanges'
 import { taskReminderTime } from './taskReminder'
 
 export function prepareAssistantCommand(state: DashboardState, command: AssistantCommand, now = new Date()): AssistantCommand {
+  if (CHANGE_REQUEST_TYPES.some((type) => type === command.type)) return prepareChange(state, command as AssistantChangeRequest, now)
   const normalizeTitle = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ')
   if (command.type === 'request_note_rename') {
     const matches = state.notes.filter(note => !note.archived && normalizeTitle(note.title) === normalizeTitle(command.args.title))

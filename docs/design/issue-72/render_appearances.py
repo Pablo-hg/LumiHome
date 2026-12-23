@@ -51,7 +51,7 @@ class Study:
         if theme['id'] == 'glass':
             self.parts.append(f'<rect width="{self.w}" height="{self.h}" fill="url(#glass)"/>')
             self.parts.append('<circle cx="110" cy="60" r="220" fill="#8c89ff" opacity=".1"/>')
-        self.text(32, 33, 'PABLO TABLET', 12, 'muted', 700, tracking=2)
+        self.text(32, 33, 'LUMIHOME', 12, 'muted', 700, tracking=2)
         self.text(32, 77, self.t('Buenos días, Pablo', 'Good morning, Pablo') if page == 'dashboard' else self.t(*NAMES[page]), 30, weight=700, heading=True)
         self.text(self.w-32, 36, self.t('Miércoles, 11 de noviembre', 'Wednesday, November 11'), 14, 'muted', anchor='end')
         if editing:

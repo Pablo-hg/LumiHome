@@ -1,10 +1,10 @@
-# Operación remota de Pablo Tablet
+# Operación remota de LumiHome
 
 > Versión de producto actual: `0.1.0`
 >
 > Actualizado: 10/10/2026
 
-Este documento explica cómo se mantiene y administra Pablo Tablet cuando la Teclast T65 está instalada en otra vivienda. Es el punto de entrada de la documentación remota y separa expresamente lo que ya existe de lo que todavía está planificado.
+Este documento explica cómo se mantiene y administra LumiHome cuando la Teclast T65 está instalada en otra vivienda. Es el punto de entrada de la documentación remota y separa expresamente lo que ya existe de lo que todavía está planificado.
 
 ## Mapa de capacidades
 
@@ -23,7 +23,7 @@ Las fases técnicas de esta tabla no cambian la versión del producto. La versi�
 ```text
 Desarrollo                         Internet                         Otra vivienda
 
-Repositorio público Pablo-Tablet
+Repositorio público LumiHome
       |
       | tag aprobado + GitHub Actions
       v
@@ -40,7 +40,7 @@ Móvil vinculado                  <--------- Wi-Fi local --------->  servidor de
                                                                   SQLite = fuente de verdad
 ```
 
-El código fuente y las Releases oficiales se mantienen en `Pablo-hg/Pablo-Tablet`. Cada Release contiene únicamente el APK firmado y su SHA-256 como artefactos descargables; los secretos de compilación permanecen cifrados en GitHub Actions. Que el código sea público no cambia la regla de seguridad: ninguna credencial de escritura de GitHub, clave de firma o secreto del Worker se incluye en la tablet, el navegador móvil o el repositorio.
+El código fuente y las Releases oficiales se mantienen en `Pablo-hg/LumiHome`. Cada Release contiene únicamente el APK firmado y su SHA-256 como artefactos descargables; los secretos de compilación permanecen cifrados en GitHub Actions. Que el código sea público no cambia la regla de seguridad: ninguna credencial de escritura de GitHub, clave de firma o secreto del Worker se incluye en la tablet, el navegador móvil o el repositorio.
 
 ## Flujo de una actualización
 
@@ -49,7 +49,7 @@ El código fuente y las Releases oficiales se mantienen en `Pablo-hg/Pablo-Table
 3. Se crea `release/<version>` desde `main` y se incorporan únicamente los cambios aprobados.
 4. Se valida de nuevo la rama de publicación con lint, tests, build web, sincronización Android, ensamblado e instalación en la tablet de desarrollo.
 5. Se fusiona mediante PR hacia `main` y se crea el tag aprobado sobre ese resultado.
-6. GitHub Actions compila el APK con la clave definitiva y publica la Release en `Pablo-hg/Pablo-Tablet`.
+6. GitHub Actions compila el APK con la clave definitiva y publica la Release en `Pablo-hg/LumiHome`.
 7. La tablet remota abre **Ajustes → Sistema → Actualizaciones** y consulta la última Release.
 8. Si la versión es superior, muestra las novedades y permite descargarla.
 9. La aplicación limita la descarga al repositorio de distribución oficial y verifica el SHA-256.
@@ -79,7 +79,7 @@ Este flujo no permite administrar la tablet desde otra red. Su validación compl
 
 La automatización cubre que el servicio sea `START_STICKY`, publique una sola notificación foreground incluso ante arranques repetidos, no se mantenga cuando el acceso LAN está desactivado y solo se restaure desde `BOOT_COMPLETED` cuando la preferencia continúa activa. Si el permiso de notificaciones se rechaza al activar el acceso, la operación se cancela y se explica el motivo. La validación física pendiente debe comprobar:
 
-1. cerrar o apartar la interfaz de Pablo Tablet y confirmar que la URL sigue respondiendo;
+1. cerrar o apartar la interfaz de LumiHome y confirmar que la URL sigue respondiendo;
 2. terminar el proceso sin aplicar **Forzar detención** y comprobar que Android recupera una única instancia del servicio;
 3. reiniciar la tablet con el acceso activado y después desactivado;
 4. perder y recuperar la Wi‑Fi, verificando socket, URL, mDNS y reconexión del móvil;
@@ -100,7 +100,7 @@ Antes de trasladar la tablet a la otra vivienda hay que completar:
 - crear y respaldar la clave de firma definitiva;
 - configurar los secretos de GitHub Actions;
 - proteger los datos actuales y hacer la instalación inicial firmada;
-- autorizar una vez la instalación desde Pablo Tablet;
+- autorizar una vez la instalación desde LumiHome;
 - publicar y probar una Release real sin cambiar `0.1.0` salvo instrucción expresa;
 - validar la administración móvil con el router y los móviles de la vivienda;
 - documentar quién puede confirmar físicamente una instalación o un nuevo emparejamiento.

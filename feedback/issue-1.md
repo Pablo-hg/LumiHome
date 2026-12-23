@@ -1,6 +1,6 @@
 # [Error] Sin conexi��n con la tablet
 
-- Issue: [#1](https://github.com/Pablo-hg/Pablo-Tablet/issues/1)
+- Issue: [#1](https://github.com/Pablo-hg/LumiHome/issues/1)
 - Estado: implementado
 - Etiquetas: feedback-movil, implementado
 - Creado: 2026-10-05T21:02:38Z

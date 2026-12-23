@@ -2,7 +2,7 @@
 
 > **Documento histórico.** Google Calendar quedó pospuesto hasta después del MVP. Para el alcance vigente del calendario local, consulta [la especificación funcional](../ESPECIFICACION-FUNCIONAL.md).
 
-- Proyecto de origen: ChatGPT / Pablo Tablet
+- Proyecto de origen: ChatGPT / LumiHome
 - ID de conversación: `6aaa7252-e4bc-83ed-bb67-fe89cc6426cd`
 - Creado: 2026-09-16T10:41:24.382Z
 - Actualizado: 2026-09-16T10:44:07.446Z
@@ -15,7 +15,7 @@ Calendario e integración con Google
 
 ## Asistente
 
-Perfecto. Dejamos este hilo de **Pablo Tablet** centrado en **calendario e integración con Google**.
+Perfecto. Dejamos este hilo de **LumiHome** centrado en **calendario e integración con Google**.
 
 Yo plantearía este módulo así:
 
@@ -54,10 +54,10 @@ Lo siguiente que conviene decidir es **cómo quieres que funcione la parte multi
 ## Usuario
 
 https://chatgpt.com/share/6aaa728f-ba28-83eb-a0b7-aff3359efef7 
-Usa esta conversación únicamente como contexto del proyecto **Pablo Tablet**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
+Usa esta conversación únicamente como contexto del proyecto **LumiHome**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
 
 ## Asistente
 
-Entendido. Usaré esa conversación únicamente como contexto del proyecto **Pablo Tablet** y, por ahora, no desarrollaré código ni tomaré decisiones nuevas.
+Entendido. Usaré esa conversación únicamente como contexto del proyecto **LumiHome** y, por ahora, no desarrollaré código ni tomaré decisiones nuevas.
 
 Espero tus siguientes instrucciones.

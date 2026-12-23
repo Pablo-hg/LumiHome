@@ -122,7 +122,7 @@ No se repitió la suite de 255 pruebas. Lint correcto con los cuatro avisos prev
 
 Compilación e instalación completadas el 11/11/2026 en T65 `J014BACGDD00556800` mediante `npm run android:dev:build` y `npm run android:dev:install -- --yes`. TypeScript/build web, sincronización Capacitor y `:app:assembleDebug` correctos. Persisten los avisos conocidos de bundle web grande y deprecaciones de Gradle.
 
-- Paquete `com.pablohorcajada.tablet.debug`, versión `0.5.2-dev`, etiqueta Pablo Tablet DEV.
+- Paquete `com.pablohorcajada.tablet.debug`, versión `0.5.2-dev`, etiqueta LumiHome DEV.
 - SHA-256 de la APK verificada por el instalador: `6c148b10616db15b2f6e2d9f882954f8e9144a162d332137d5a91ec158ba102c`.
 - Instalación con reemplazo conservando datos; la app estable `com.pablohorcajada.tablet` mantiene versión `0.5.2` y fechas de instalación/actualización `2026-11-10 12:38:31`, comprobadas antes/después por el instalador.
 - DEV abre correctamente. Se seleccionó Cálido desde Ajustes y se dejó en Inicio. Se conservan los widgets y el estilo digital en bloques que había seleccionado Pablo.

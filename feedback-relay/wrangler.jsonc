@@ -6,7 +6,7 @@
   "preview_urls": false,
   "vars": {
     "GITHUB_OWNER": "Pablo-hg",
-    "GITHUB_REPO": "Pablo-Tablet"
+    "GITHUB_REPO": "LumiHome"
   },
   "secrets": {
     "required": ["GITHUB_TOKEN", "FEEDBACK_RELAY_KEY"]

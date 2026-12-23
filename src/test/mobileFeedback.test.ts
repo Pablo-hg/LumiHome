@@ -7,7 +7,7 @@ type Report = Record<string, unknown>
 
 const report = (overrides: Report = {}): Report => ({
   id: 'r1', type: 'improvement', title: 'Letra más grande', area: 'Notas', createdAt: Date.now(),
-  status: 'sent', lastError: null, githubIssueNumber: 12, githubIssueUrl: 'https://github.com/Pablo-hg/Pablo-Tablet/issues/12', ...overrides,
+  status: 'sent', lastError: null, githubIssueNumber: 12, githubIssueUrl: 'https://github.com/Pablo-hg/LumiHome/issues/12', ...overrides,
 })
 
 async function openFeedback(initial: Report[], relay: Partial<{ create: () => Promise<Report>; refresh: (id: string) => Report }> = {}) {

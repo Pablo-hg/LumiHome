@@ -2,7 +2,7 @@
 
 > **Documento histórico.** Conserva la conversación original y puede contener decisiones sustituidas. Para los acuerdos vigentes, consulta [la especificación funcional](../ESPECIFICACION-FUNCIONAL.md) y [el README](../README.md).
 
-- Proyecto de origen: ChatGPT / Pablo Tablet
+- Proyecto de origen: ChatGPT / LumiHome
 - ID de conversación: `6aaa7267-7940-83ed-9412-6bd6386fa6d9`
 - Creado: 2026-09-16T10:41:44.872Z
 - Actualizado: 2026-09-16T14:21:04.026Z
@@ -15,7 +15,7 @@ Desarrollo del MVP por fases
 
 ## Asistente
 
-Para **Pablo Tablet**, yo desarrollaría el MVP de forma incremental, procurando que al terminar cada fase haya algo funcional que podamos probar en el emulador. Evitaría empezar a la vez con Google Calendar, fotos, QR, backups y demás porque complicaría muchísimo detectar problemas.
+Para **LumiHome**, yo desarrollaría el MVP de forma incremental, procurando que al terminar cada fase haya algo funcional que podamos probar en el emulador. Evitaría empezar a la vez con Google Calendar, fotos, QR, backups y demás porque complicaría muchísimo detectar problemas.
 
 ### Fases del MVP
 
@@ -158,18 +158,18 @@ Primero conseguiría esto:
 
 **Dashboard + notas + reloj + alarmas + tiempo + calendario + fotos + salvapantallas + configuración desde móvil + backups.**
 
-Ese conjunto ya convierte **Pablo Tablet** en un producto doméstico completo y, además, nos deja una arquitectura sobre la que añadir después módulos sin rehacer la aplicación.
+Ese conjunto ya convierte **LumiHome** en un producto doméstico completo y, además, nos deja una arquitectura sobre la que añadir después módulos sin rehacer la aplicación.
 
 Para empezar a programar, el siguiente paso lógico sería concretar la **Fase 0**: stack, estructura de carpetas, frontend, backend local, base de datos y cómo vamos a ejecutar la primera versión en el emulador.
 
 ## Usuario
 
 https://chatgpt.com/share/6aaa728f-ba28-83eb-a0b7-aff3359efef7 
-Usa esta conversación únicamente como contexto del proyecto **Pablo Tablet**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
+Usa esta conversación únicamente como contexto del proyecto **LumiHome**. No hagas nada todavía, no desarrolles código ni tomes nuevas decisiones. Limítate a confirmar que has entendido el contexto y espera mis siguientes instrucciones.
 
 ## Asistente
 
-Entendido. Usaré esa conversación únicamente como contexto del proyecto **Pablo Tablet**, sin desarrollar código, modificar nada ni tomar nuevas decisiones por ahora.
+Entendido. Usaré esa conversación únicamente como contexto del proyecto **LumiHome**, sin desarrollar código, modificar nada ni tomar nuevas decisiones por ahora.
 
 Quedo a la espera de tus siguientes instrucciones.
 
@@ -191,7 +191,7 @@ O sea, no sería estar semanas “definiendo cosas” antes de empezar. La idea 
 
 **definir lo mínimo necesario → programarlo → probarlo → pasar a la siguiente fase.**
 
-Y como ya hemos cerrado bastantes decisiones en los otros chats de **Pablo Tablet**, incluso podríamos recortar bastante la parte de definición previa.
+Y como ya hemos cerrado bastantes decisiones en los otros chats de **LumiHome**, incluso podríamos recortar bastante la parte de definición previa.
 
 ## Usuario
 
@@ -226,7 +226,7 @@ Sí: con lo que ya hemos cerrado en los otros tres chats, yo **no abriría otra 
 
 Ahora mismo ya tenemos cubiertos tres pilares:
 
-- **Requisitos funcionales** → qué debe hacer Pablo Tablet.
+- **Requisitos funcionales** → qué debe hacer LumiHome.
 - **Interfaz y sistema de widgets** → cómo se comporta el dashboard, fullscreen, páginas, rotación, barra inferior, etc.
 - **Arquitectura/local y emparejamiento** → cómo funciona tablet ↔ web/móvil, QR, confirmación, funcionamiento local, desconexiones, etc.
 
@@ -295,19 +295,19 @@ Con una APK podemos hacer cosas como:
 - acceder a funciones nativas cuando las necesitemos;
 - funcionar sin Internet;
 - bloquear bastante el acceso al Android normal;
-- incluso llegar a convertir Pablo Tablet en el **launcher/Home** de Android.
+- incluso llegar a convertir LumiHome en el **launcher/Home** de Android.
 
 Y ese último punto es especialmente interesante para lo que quieres.
 
 En Android una aplicación puede registrarse como **Launcher**. Entonces, en vez de ver:
 
-> Android → iconos → abrir Pablo Tablet
+> Android → iconos → abrir LumiHome
 
 la experiencia sería prácticamente:
 
-> Encender tablet → Pablo Tablet
+> Encender tablet → LumiHome
 
-Al pulsar Home también volverías a Pablo Tablet.
+Al pulsar Home también volverías a LumiHome.
 
 ### Lo que haría yo
 
@@ -315,12 +315,12 @@ No haría todo nativo con Kotlin/Compose porque para este proyecto nos complicar
 
 Tampoco haría simplemente:
 
-**Chrome → localhost → Pablo Tablet**
+**Chrome → localhost → LumiHome**
 
 Haría esta arquitectura:
 
 **Android**
-→ aplicación Pablo Tablet  
+→ aplicación LumiHome  
 → contenedor nativo  
 → **React + TypeScript**  
 → interfaz completa del “SO”  
@@ -336,7 +336,7 @@ Por ejemplo:
 
 ```text
 ┌──────────────────────────────────────────┐
-│              PABLO TABLET                │
+│              LUMIHOME                │
 │                                          │
 │   ┌─────────┐ ┌─────────┐ ┌─────────┐    │
 │   │ Tiempo  │ │ Reloj   │ │ Notas   │    │
@@ -365,9 +365,9 @@ Android prácticamente no se ve, pero todavía se puede salir mediante determina
 
 **Nivel 2 — Tablet dedicada**
 
-Pablo Tablet configurado como **launcher predeterminado**.
+LumiHome configurado como **launcher predeterminado**.
 
-Ya empieza a sentirse realmente como si Pablo Tablet fuese el propio sistema de la tablet.
+Ya empieza a sentirse realmente como si LumiHome fuese el propio sistema de la tablet.
 
 **Nivel 3 — Kiosco real**
 
@@ -379,7 +379,7 @@ Para una tablet que va a estar dedicada **exclusivamente a esto**, probablemente
 
 Por eso, la decisión que yo cerraría para el proyecto sería:
 
-> **Pablo Tablet será una aplicación Android híbrida: interfaz React + TypeScript empaquetada como APK mediante Capacitor, diseñada para ejecutarse en pantalla completa y evolucionar posteriormente a launcher/modo kiosco.**
+> **LumiHome será una aplicación Android híbrida: interfaz React + TypeScript empaquetada como APK mediante Capacitor, diseñada para ejecutarse en pantalla completa y evolucionar posteriormente a launcher/modo kiosco.**
 
 Eso además nos deja seguir desarrollando prácticamente como una web durante el MVP, que es bastante más cómodo, **sin renunciar después al control de una aplicación Android**.
 
@@ -391,7 +391,7 @@ Okay. Entonces que hacemos ahora?
 
 Ahora ya **dejaría de definir producto** y pasaría al desarrollo.
 
-El siguiente paso sería arrancar la **Fase 0: base técnica del MVP**, dejando preparada una primera APK que abra Pablo Tablet a pantalla completa, aunque todavía esté prácticamente vacía.
+El siguiente paso sería arrancar la **Fase 0: base técnica del MVP**, dejando preparada una primera APK que abra LumiHome a pantalla completa, aunque todavía esté prácticamente vacía.
 
 Yo lo haría en este orden:
 
@@ -409,9 +409,9 @@ Yo lo haría en este orden:
    - Orientación adecuada para tablet.
    - Ocultar al máximo la interfaz de Android.
 
-3. **Crear el esqueleto de Pablo Tablet**
+3. **Crear el esqueleto de LumiHome**
    ```text
-   Pablo Tablet
+   LumiHome
    ├── Dashboard
    ├── Widgets
    ├── Navegación
@@ -460,7 +460,7 @@ Yo lo haría en este orden:
 
 Al terminar esto tendríamos el **primer hito importante**:
 
-> Encender emulador → arrancar Pablo Tablet → interfaz fullscreen → dashboard → widgets → páginas → navegación propia.
+> Encender emulador → arrancar LumiHome → interfaz fullscreen → dashboard → widgets → páginas → navegación propia.
 
 Ahí ya empezaríamos a sentir que estamos construyendo el “SO” de la tablet y no simplemente diseñándolo.
 
@@ -486,7 +486,7 @@ Ahí ya empezaríamos a sentir que estamos construyendo el “SO” de la tablet
 
 Y después **calendario/Google** y **galería/salvapantallas**, que ya tienen sus propios bloques de trabajo.
 
-Así que, en mi opinión, **ya no falta ninguna decisión importante para empezar**. El siguiente paso es directamente crear **Pablo Tablet MVP 0.1**.
+Así que, en mi opinión, **ya no falta ninguna decisión importante para empezar**. El siguiente paso es directamente crear **LumiHome MVP 0.1**.
 
 ## Usuario
 

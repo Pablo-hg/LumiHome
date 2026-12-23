@@ -1,4 +1,5 @@
 import type { ClockWidgetStyle } from '../clockStyles'
+import { useSecondClock } from '../hooks/useSecondClock'
 import { dateFormatter } from '../i18n'
 
 interface ClockFaceProps {
@@ -7,7 +8,11 @@ interface ClockFaceProps {
   showSeconds?: boolean
 }
 
-/** Uses the application's clock tick; no animation loop or additional timer. */
+/** Se refresca solo cada segundo, sin repintar el resto de la pantalla. */
+export function LiveClockFace(props: Omit<ClockFaceProps, 'now'>) {
+  return <ClockFace {...props} now={useSecondClock()} />
+}
+
 export function ClockFace({ now, style, showSeconds = false }: ClockFaceProps) {
   const hours = String(now.getHours()).padStart(2, '0')
   const minutes = String(now.getMinutes()).padStart(2, '0')

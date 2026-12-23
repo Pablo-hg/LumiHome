@@ -80,12 +80,12 @@ export function useDashboardPersistence({ state, stateRef, setState }: Dashboard
       try {
         if (!persistenceReady.current) await start()
         else if (poll && !unsaved.current) {
-          const stored = await readAppStorageRecord(DASHBOARD_STORAGE_KEY)
+          const stored = await readAppStorageRecord(DASHBOARD_STORAGE_KEY, syncedRevision.current)
           if (!cancelled && stored.value && stored.updatedAt !== null && stored.updatedAt !== syncedRevision.current) applyRemote(stored.value, stored.updatedAt)
         }
         while (persistenceReady.current && unsaved.current) await save()
       } catch (error) {
-        console.warn('No se pudo recuperar o sincronizar el almacenamiento privado de Pablo Tablet.', error)
+        console.warn('No se pudo recuperar o sincronizar el almacenamiento privado de LumiHome.', error)
       } finally {
         busy = false
       }

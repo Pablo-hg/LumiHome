@@ -1,10 +1,26 @@
 import type { CalendarEvent } from './dashboardState'
 import { toLocalDateKey } from './calendarRecurrence'
 
-const tabletTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+// Crear un formateador cuesta mil veces más que usarlo y estas funciones se llaman por cada evento.
+const TABLET_ZONE_MAX_AGE_MS = 60_000
+let tabletZone: { value: string; readAt: number; offset: number } | null = null
+
+export function tabletTimeZone() {
+  const at = new Date()
+  const offset = at.getTimezoneOffset()
+  // Se renueva por si se cambia la zona horaria de la tablet con la aplicación abierta.
+  if (!tabletZone || tabletZone.offset !== offset || Math.abs(at.getTime() - tabletZone.readAt) >= TABLET_ZONE_MAX_AGE_MS) {
+    tabletZone = { value: Intl.DateTimeFormat().resolvedOptions().timeZone, readAt: at.getTime(), offset }
+  }
+  return tabletZone.value
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
 
 function formatter(timeZone: string) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  let format = formatters.get(timeZone)
+  if (!format) formatters.set(timeZone, format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+  return format
 }
 
 function formattedWallTime(format: Intl.DateTimeFormat, at: Date) {
@@ -44,12 +60,25 @@ function tabletTime(at: Date) {
   return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 }
 
+// El estado es inmutable: un evento editado es otro objeto y se vuelve a calcular.
+const eventsForTablet = new WeakMap<CalendarEvent, { timeZone: string; shown: CalendarEvent }>()
+
 /** Las instancias sincronizadas se presentan en la hora de la tablet sin modificar su origen. */
 export function externalEventForTablet(event: CalendarEvent): CalendarEvent {
-  if (event.source === 'local' || event.source === 'native' || event.allDay || event.recurrence !== 'none' || event.timeZone === tabletTimeZone()) return event
+  if (event.source === 'local' || event.source === 'native' || event.allDay || event.recurrence !== 'none') return event
+  const timeZone = tabletTimeZone()
+  if (event.timeZone === timeZone) return event
+  const cached = eventsForTablet.get(event)
+  if (cached?.timeZone === timeZone) return cached.shown
+  const shown = convertToTabletTime(event, timeZone)
+  eventsForTablet.set(event, { timeZone, shown })
+  return shown
+}
+
+function convertToTabletTime(event: CalendarEvent, timeZone: string): CalendarEvent {
   try { formatter(event.timeZone) } catch { return event }
   const start = calendarDateTimeInZone(event.date, event.startTime, event.timeZone)
   const end = calendarDateTimeInZone(event.endDate, event.endTime, event.timeZone)
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return event
-  return { ...event, date: toLocalDateKey(start), endDate: toLocalDateKey(end), startTime: tabletTime(start), endTime: tabletTime(end), timeZone: tabletTimeZone() }
+  return { ...event, date: toLocalDateKey(start), endDate: toLocalDateKey(end), startTime: tabletTime(start), endTime: tabletTime(end), timeZone }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Pablo Tablet",
-  "short_name": "Pablo Tablet",
-  "description": "Administración local de Pablo Tablet",
+  "name": "LumiHome",
+  "short_name": "LumiHome",
+  "description": "Administración local de LumiHome",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

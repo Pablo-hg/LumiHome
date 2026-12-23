@@ -1,4 +1,4 @@
-﻿# Publicación automatizada — Pablo Tablet
+﻿# Publicación automatizada — LumiHome
 
 ## Objetivo
 
@@ -93,9 +93,9 @@ npm run release:verify -- X.Y.Z
 
 La Release debe contener:
 
-- Pablo-Tablet-X.Y.Z.apk
-- Pablo-Tablet-X.Y.Z.apk.sha256
-- Pablo-Tablet-X.Y.Z.apk.metadata.txt
+- LumiHome-X.Y.Z.apk
+- LumiHome-X.Y.Z.apk.sha256
+- LumiHome-X.Y.Z.apk.metadata.txt
 - Pablo-Tablet-update.json
 
 Se comprueban versión, SHA-256, metadatos, manifiesto

@@ -10,7 +10,7 @@ Esta guía reúne la configuración externa necesaria para reproducir las actual
 
 | Elemento | Estado actual |
 | --- | --- |
-| Repositorio público `Pablo-hg/Pablo-Tablet` | Operativo |
+| Repositorio público `Pablo-hg/LumiHome` | Operativo |
 | Ramas `dev` y `main` | Operativas; `dev` puede contener varios trabajos en pruebas |
 | Ramas de publicación `release/*` | Flujo documentado y validado por GitHub Actions |
 | Validación de PR con GitHub Actions | Acepta `release/*` o `hotfix/*` hacia `main` y rechaza `dev` directo |
@@ -19,7 +19,7 @@ Esta guía reúne la configuración externa necesaria para reproducir las actual
 | Etiquetas `feedback-movil`, `visto`, `en-desarrollo`, `implementado` | Creadas |
 | Markdown automático del feedback | Configurado; solo se ejecuta al aplicar `implementado` |
 | Publicación automática de APK por tag | Workflow preparado |
-| Releases en `Pablo-hg/Pablo-Tablet` | Workflow preparado; primera Release firmada pendiente de validar |
+| Releases en `Pablo-hg/LumiHome` | Workflow preparado; primera Release firmada pendiente de validar |
 | Protecciones de ramas y tags | Recomendadas; comprobar manualmente en GitHub |
 
 ## 1. Etiquetas de Issues
@@ -35,7 +35,7 @@ Solo esos cuatro estados se muestran al usuario del móvil. Las condiciones inte
 
 ## 2. Cloudflare Worker
 
-1. Crear un token fine-grained de GitHub limitado a `Pablo-Tablet` con permiso **Issues: Read and write**.
+1. Crear un token fine-grained de GitHub limitado a `LumiHome` con permiso **Issues: Read and write**.
 2. Desplegar el contenido de `feedback-relay/` como Cloudflare Worker.
 3. Guardar como secretos cifrados del Worker:
    - `GITHUB_TOKEN`: token limitado a Issues;

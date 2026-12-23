@@ -35,7 +35,7 @@ La captura `output/playwright/issue72-b1/calendar-before-choice1.png` muestra es
 
 Se preguntó a Pablo si prefería salir él de la aplicación fijada para revisar DEV o dejar DEV actualizada y probarla después. Posteriormente confirmó «ya estoy dentro de table dev»; se verificó el foco de `com.pablohorcajada.tablet.debug` antes de continuar.
 
-La instalación protegida ya terminó con `Success`: **Pablo Tablet DEV 0.5.2-dev**, paquete `com.pablohorcajada.tablet.debug`. SHA-256 del APK final: `ae4ff12ddc9f1122131e0eaf716448039fc38d90b0c71a852bceba6a39fd9d49`. El instalador comprobó que la estable 0.5.2 conserva sus fechas de instalación/actualización de `2026-11-10 12:38:31`. No se intentó saltar la fijación ni se relanzó DEV después de conocer ese bloqueo.
+La instalación protegida ya terminó con `Success`: **LumiHome DEV 0.5.2-dev**, paquete `com.pablohorcajada.tablet.debug`. SHA-256 del APK final: `ae4ff12ddc9f1122131e0eaf716448039fc38d90b0c71a852bceba6a39fd9d49`. El instalador comprobó que la estable 0.5.2 conserva sus fechas de instalación/actualización de `2026-11-10 12:38:31`. No se intentó saltar la fijación ni se relanzó DEV después de conocer ese bloqueo.
 
 ### Revisión física después de abrir DEV
 

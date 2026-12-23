@@ -6,7 +6,7 @@
 
 ## 1. Propósito y usuario principal
 
-El **Asistente** es una capa transversal sobre Pablo Tablet. Su función es ayudar a consultar y utilizar notas, reloj, calendario, tiempo y ayuda local mediante lenguaje natural, sin sustituir las pantallas manuales ni convertirse en una aplicación de chat separada.
+El **Asistente** es una capa transversal sobre LumiHome. Su función es ayudar a consultar y utilizar notas, reloj, calendario, tiempo y ayuda local mediante lenguaje natural, sin sustituir las pantallas manuales ni convertirse en una aplicación de chat separada.
 
 El usuario principal es Pablo, utilizando la Teclast T65 como panel doméstico. La experiencia debe resultar comprensible con poca atención, a cierta distancia de la pantalla y sin conocimientos técnicos. Los móviles autorizados para administrar la tablet no obtienen acceso automático al Asistente ni a sus conversaciones.
 

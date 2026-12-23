@@ -33,9 +33,11 @@ import java.util.Locale;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
-    private static final String RELEASE_API = "https://api.github.com/repos/Pablo-hg/Pablo-Tablet/releases/latest";
-    private static final String RELEASE_MANIFEST = "https://github.com/Pablo-hg/Pablo-Tablet/releases/latest/download/Pablo-Tablet-update.json";
-    private static final String RELEASE_DOWNLOAD_PREFIX = "/Pablo-hg/Pablo-Tablet/releases/download/";
+    private static final String RELEASE_API = "https://api.github.com/repos/Pablo-hg/LumiHome/releases/latest";
+    private static final String RELEASE_MANIFEST = "https://github.com/Pablo-hg/LumiHome/releases/latest/download/Pablo-Tablet-update.json";
+    private static final String RELEASE_DOWNLOAD_PREFIX = "/Pablo-hg/LumiHome/releases/download/";
+    // Nombre anterior del repositorio: GitHub redirige sus descargas y hay manifiestos publicados que lo usan.
+    private static final String LEGACY_RELEASE_DOWNLOAD_PREFIX = "/Pablo-hg/Pablo-Tablet/releases/download/";
     private static final String UPDATE_FILE = "pablo-tablet-update.apk";
     private static final long MAX_APK_BYTES = 500L * 1024L * 1024L;
 
@@ -51,7 +53,7 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void checkForUpdate(PluginCall call) {
         if (BuildConfig.DEBUG) {
-            call.reject("Las actualizaciones de producción están deshabilitadas en Pablo Tablet DEV.");
+            call.reject("Las actualizaciones de producción están deshabilitadas en LumiHome DEV.");
             return;
         }
         new Thread(() -> {
@@ -96,12 +98,12 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadUpdate(PluginCall call) {
         if (BuildConfig.DEBUG) {
-            call.reject("Las actualizaciones de producción están deshabilitadas en Pablo Tablet DEV.");
+            call.reject("Las actualizaciones de producción están deshabilitadas en LumiHome DEV.");
             return;
         }
         String downloadUrl = call.getString("downloadUrl", "");
         String expectedSha256 = normalizeDigest(call.getString("sha256", ""));
-        String assetName = call.getString("assetName", "Pablo-Tablet.apk");
+        String assetName = call.getString("assetName", "LumiHome.apk");
         if (expectedSha256 == null) {
             call.reject(AppLocale.text(getContext(), R.string.error_update_invalid_digest));
             return;
@@ -167,7 +169,7 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void installDownloadedUpdate(PluginCall call) {
         if (BuildConfig.DEBUG) {
-            call.reject("Las actualizaciones de producción están deshabilitadas en Pablo Tablet DEV.");
+            call.reject("Las actualizaciones de producción están deshabilitadas en LumiHome DEV.");
             return;
         }
         File apk = downloadedUpdate();
@@ -219,7 +221,7 @@ public class AppUpdaterPlugin extends Plugin {
         } else {
             connection.setRequestProperty("Accept", "application/octet-stream");
         }
-        connection.setRequestProperty("User-Agent", "Pablo-Tablet-AppUpdater/1.0");
+        connection.setRequestProperty("User-Agent", "LumiHome-AppUpdater/1.0");
         return connection;
     }
 
@@ -258,7 +260,7 @@ public class AppUpdaterPlugin extends Plugin {
                 release.optString("published_at", ""),
                 apkAsset.optString("browser_download_url", ""),
                 apkAsset.optString("digest", ""),
-                apkAsset.optString("name", "Pablo-Tablet.apk"),
+                apkAsset.optString("name", "LumiHome.apk"),
                 apkAsset.optLong("size", 0),
                 null
             );
@@ -275,7 +277,7 @@ public class AppUpdaterPlugin extends Plugin {
             manifest.optString("publishedAt", ""),
             manifest.optString("downloadUrl", ""),
             manifest.optString("sha256", ""),
-            manifest.optString("assetName", "Pablo-Tablet.apk"),
+            manifest.optString("assetName", "LumiHome.apk"),
             manifest.optLong("assetSize", 0),
             manifest.optJSONArray("releaseHistory")
         );
@@ -345,7 +347,7 @@ public class AppUpdaterPlugin extends Plugin {
 
     private void validateReleaseUrl(String value) throws Exception {
         URI uri = URI.create(value);
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || !"github.com".equalsIgnoreCase(uri.getHost()) || uri.getPath() == null || !uri.getPath().startsWith(RELEASE_DOWNLOAD_PREFIX)) {
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || !"github.com".equalsIgnoreCase(uri.getHost()) || uri.getPath() == null || !(uri.getPath().startsWith(RELEASE_DOWNLOAD_PREFIX) || uri.getPath().startsWith(LEGACY_RELEASE_DOWNLOAD_PREFIX))) {
             throw new SecurityException(AppLocale.text(getContext(), R.string.error_update_untrusted_url));
         }
     }

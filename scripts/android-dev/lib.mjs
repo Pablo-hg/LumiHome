@@ -1,7 +1,7 @@
-// Lógica pura de las protecciones de Pablo Tablet DEV. Sin efectos secundarios: se prueba sin dispositivo.
+// Lógica pura de las protecciones de LumiHome DEV. Sin efectos secundarios: se prueba sin dispositivo.
 export const STABLE_ID = 'com.pablohorcajada.tablet'
 export const DEV_ID = 'com.pablohorcajada.tablet.debug'
-export const DEV_LABEL = 'Pablo Tablet DEV'
+export const DEV_LABEL = 'LumiHome DEV'
 export const MAIN_ACTIVITY = 'com.pablohorcajada.tablet.MainActivity'
 export const LIVE_PORT = 5173
 export const LIVE_URL = `http://localhost:${LIVE_PORT}`

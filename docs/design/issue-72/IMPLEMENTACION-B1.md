@@ -6,7 +6,7 @@ Fecha: 10/11/2026. Rama `feat/72-evolucion-visual`, base `02d1d7280de4c9ec3870bd
 
 Después de ver A/B/C, Pablo respondió **«vamos con la b»**. Se ejecuta la primera entrega presentada: sistema visual aplicado a Inicio. Calendario, Notas, Ajustes y demás pantallas completas siguen conservando su diseño anterior; sus exploraciones B2/B3 no se implementan en esta entrega.
 
-La compilación de prueba se instala solo en **Pablo Tablet DEV**, siguiendo la autorización previa de la conversación para preparar y tener las compilaciones de desarrollo en esa aplicación. La elección del diseño no se usa como autorización para fusionar ni publicar una release.
+La compilación de prueba se instala solo en **LumiHome DEV**, siguiendo la autorización previa de la conversación para preparar y tener las compilaciones de desarrollo en esa aplicación. La elección del diseño no se usa como autorización para fusionar ni publicar una release.
 
 ## Cambios
 
@@ -32,7 +32,7 @@ La nueva hoja se importa al final de los estilos existentes. Los aliases Origina
 
 ## APK y dispositivo
 
-- Paquete `com.pablohorcajada.tablet.debug`, nombre **Pablo Tablet DEV**, versión **0.5.2-dev**.
+- Paquete `com.pablohorcajada.tablet.debug`, nombre **LumiHome DEV**, versión **0.5.2-dev**.
 - APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 - SHA-256 final: `11db1fa21a06d54a1127b6916bb5443d9561e22897756e0eb6c09f232a5cd8c0`.
 - Instalación protegida con `android:dev:install -- --yes`: correcta, `Success`.

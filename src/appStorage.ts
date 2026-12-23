@@ -8,7 +8,7 @@ export interface AppStorageWriteResult {
 }
 
 interface AppStoragePlugin {
-  get(options: { key: string }): Promise<{ value: string | null; updatedAt: number | null }>
+  get(options: { key: string; knownUpdatedAt?: number }): Promise<{ value: string | null; updatedAt: number | null }>
   set(options: { key: string; value: string; expectedUpdatedAt?: number | null }): Promise<AppStorageWriteResult>
   remove(options: { key: string }): Promise<void>
 }
@@ -26,9 +26,10 @@ export async function readAppStorage(key: string) {
   return (await readAppStorageRecord(key)).value
 }
 
-export async function readAppStorageRecord(key: string): Promise<{ value: string | null; updatedAt: number | null }> {
+/** Con `knownUpdatedAt`, si el registro no ha cambiado desde esa revisión llega sin `value` y no cruza el puente con Android. */
+export async function readAppStorageRecord(key: string, knownUpdatedAt: number | null = null): Promise<{ value: string | null; updatedAt: number | null }> {
   if (!usesNativeAppStorage()) return { value: window.localStorage.getItem(key), updatedAt: null }
-  return NativeAppStorage.get({ key })
+  return NativeAppStorage.get(knownUpdatedAt === null ? { key } : { key, knownUpdatedAt })
 }
 
 export async function writeAppStorage(key: string, value: string, options: { expectedUpdatedAt?: number | null } = {}): Promise<AppStorageWriteResult> {

@@ -1,6 +1,6 @@
 # Validación de notificaciones locales en Android — tarea 30
 
-Revisión del 29 de octubre de 2026. Incidencia: [#30](https://github.com/Pablo-hg/Pablo-Tablet/issues/30).
+Revisión del 29 de octubre de 2026. Incidencia: [#30](https://github.com/Pablo-hg/LumiHome/issues/30).
 
 ## Punto de partida
 
@@ -70,7 +70,7 @@ Registrar para cada prueba la versión instalada, estado de la app, hora previst
 | App retirada de recientes | Programar avisos y retirar la app de recientes, si el modo kiosco lo permite | Notificación nativa; destino coherente al tocarla | Pendiente |
 | Editar y cancelar | Cambiar hora/tono; pausar, desactivar, completar o eliminar antes del vencimiento | Solo se entrega la programación vigente; los cancelados no avisan | Pendiente |
 | Reiniciar la app | Cerrar y volver a abrir con avisos futuros | Avisos conservados y sin duplicados | Pendiente |
-| Reiniciar la tablet | Preparar avisos para dentro de al menos 5 minutos; reiniciar y desbloquear, sin abrir primero Pablo Tablet | Avisos restaurados por Android, sin duplicados | Pendiente |
+| Reiniciar la tablet | Preparar avisos para dentro de al menos 5 minutos; reiniciar y desbloquear, sin abrir primero LumiHome | Avisos restaurados por Android, sin duplicados | Pendiente |
 | Permiso denegado | Denegarlo en Android; volver a la app; restaurarlo después | Explicación clara; al restaurarlo se reprograman avisos futuros | Pendiente |
 | Sin Internet | Desconectar Wi‑Fi tras preparar avisos locales | Entrega local conservada | Pendiente |
 | Tono nuevo del temporizador | En una versión con estos cambios: elegir A, probar, ejecutar; cambiar a B y repetir en segundo plano | A/B coinciden con la selección; se conserva tras reabrir | Pendiente de instalación autorizada |

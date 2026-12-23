@@ -195,7 +195,7 @@ export function AppUpdateSettings() {
       const result = await installDownloadedAppUpdate()
       if (result.permissionRequired) {
         changeStep('awaiting-permission')
-        setMessage(tx('Activa “Permitir desde esta fuente”, vuelve a Pablo Tablet y pulsa “Continuar con la instalación”.'))
+        setMessage(tx('Activa “Permitir desde esta fuente”, vuelve a LumiHome y pulsa “Continuar con la instalación”.'))
       } else {
         changeStep('awaiting-result')
         setMessage(tx('Instalador abierto. Pulsa “Actualizar” en Android; al volver comprobaremos el resultado.'))
@@ -278,7 +278,7 @@ export function AppUpdateSettings() {
       <div className="app-update-card" aria-live="polite">
         <span className="settings-icon"><Smartphone size={20} /></span>
         <span className="settings-copy">
-          <strong>{update?.updateAvailable ? tx('Nueva versión {{version}}', { version: update.latestVersionName }) : 'Pablo Tablet'}</strong>
+          <strong>{update?.updateAvailable ? tx('Nueva versión {{version}}', { version: update.latestVersionName }) : 'LumiHome'}</strong>
           <small>{supported ? versionLabel : import.meta.env.DEV && __DEVELOPMENT_BASE_VERSION__
             ? tx('Versión base del proyecto: {{version}}', { version: __DEVELOPMENT_BASE_VERSION__ })
             : tx('Disponible al abrir la aplicación en Android.')}</small>
@@ -351,7 +351,7 @@ export function AppUpdateSettings() {
             <div>
               <p className="eyebrow">{tx('Instalador de Android · Simulación')}</p>
               <h3 id="simulated-installer-title">{tx('¿Quieres actualizar esta aplicación?')}</h3>
-              <p>{tx('Se actualizará Pablo Tablet de la versión {{currentVersion}} a la {{latestVersion}}. Tus datos se conservarán.', {
+              <p>{tx('Se actualizará LumiHome de la versión {{currentVersion}} a la {{latestVersion}}. Tus datos se conservarán.', {
                 currentVersion: update?.currentVersionName ?? installedVersion?.currentVersionName ?? '—',
                 latestVersion: update?.latestVersionName ?? '—',
               })}</p>

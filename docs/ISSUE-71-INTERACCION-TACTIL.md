@@ -55,10 +55,10 @@ Esta es evidencia funcional y de código, no una comparativa de capturas. La con
 
 ## Instalación DEV para las pruebas de Pablo
 
-El 10/11/2026, tras solicitar Pablo tener la compilación en Pablo Tablet DEV:
+El 10/11/2026, tras solicitar Pablo tener la compilación en LumiHome DEV:
 
 - `npm run android:dev:build`: correcto. El automatizador sincronizó recursos, compiló y verificó identidad y versión del APK, y generó su registro de compilación.
-- APK: `android/app/build/outputs/apk/debug/app-debug.apk`, paquete `com.pablohorcajada.tablet.debug`, nombre **Pablo Tablet DEV**, versión **0.5.2-dev**.
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk`, paquete `com.pablohorcajada.tablet.debug`, nombre **LumiHome DEV**, versión **0.5.2-dev**.
 - SHA-256: `e0d29069948af6912f34d26df5c649dc65e4a9fa0b528c7e9ea580a8c5913a6b`.
 - `npm run android:dev:install -- --yes`: correcto en la Teclast T65 conectada; resultado ADB `Success`. Se actualizó DEV con `adb install -r`, sin desinstalar ni borrar sus datos.
 - El instalador comprobó que el paquete estable `com.pablohorcajada.tablet`, versión `0.5.2`, conservaba los mismos datos de instalación y actualización antes y después. No se publicó una Release.
@@ -105,7 +105,7 @@ Validación:
 - Lint correcto, con los cuatro avisos previos de refs en `CalendarConnectionsPanel.tsx`.
 - **41 archivos y 240 pruebas web correctas.** Dos nuevos escenarios comprueban la conservación del mismo lienzo, trazos, color y grosor, el funcionamiento de Deshacer después de alternar, la protección frente a navegación accidental y la salida con Escape. La captura de puntero SVG se simula únicamente en JSDOM.
 - Build web, sincronización Capacitor, ensamblado y comprobación del APK DEV correctos mediante `npm run android:dev:build`.
-- Instalación protegida correcta de **Pablo Tablet DEV 0.5.2-dev**, con comprobación de que la app estable conserva sus datos de instalación y actualización.
+- Instalación protegida correcta de **LumiHome DEV 0.5.2-dev**, con comprobación de que la app estable conserva sus datos de instalación y actualización.
 - SHA-256: `6a1c7b9b6d5343f74ddc4534136a78f84101e04312de856506ea7b2292c003e1`.
 - Comprobación directa en Teclast T65 horizontal, tema Original, 1920 × 1200, mediante ADB y capturas: misma geometría de widgets antes y después de activar edición, tiradores contenidos en sus bordes, fondo continuo, Ajustes con scroll completo y ampliación/reducción de un dibujo existente. Se conservaron sus dos trazos; no se dibujó ni alteró su contenido durante la prueba física.
 - Capturas locales en `output/playwright/issue71-third/`, excluidas de Git. DEV queda en la vista normal del dibujo para que Pablo pruebe «Ampliar».

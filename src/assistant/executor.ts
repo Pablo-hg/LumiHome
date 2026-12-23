@@ -68,12 +68,35 @@ export function formatTimerDuration(totalSeconds: number, language?: SupportedLa
 function helpForTopic(topic: string, language?: SupportedLanguage) {
   const tx = translateFor(language)
   const normalized = topic.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (/^(?:muchas )?gracias$/.test(normalized)) return tx('De nada.')
   if (normalized.includes('brillo') || normalized.includes('brightness')) return tx('Abre Ajustes y, en Pantalla y sonido, desactiva Brillo automático si quieres mover el control manual.')
   if (normalized.includes('nota') || normalized.includes('note')) return tx('Abre Notas y pulsa Nueva nota. También puedes pedirme «Guarda una nota: …» y confirmar la tarjeta.')
   if (normalized.includes('alarma') || normalized.includes('temporizador') || normalized.includes('alarm') || normalized.includes('timer')) return tx('Abre Reloj para ver, editar o detener alarmas y temporizadores.')
   if (normalized.includes('tiempo') || normalized.includes('weather')) return tx('Abre Tiempo, añade una ubicación y márcala como Casa para verla en el dashboard y el resumen.')
   if (normalized.includes('calendario') || normalized.includes('agenda') || normalized.includes('calendar') || normalized.includes('schedule')) return tx('Abre Calendario para crear eventos y tareas, configurar repeticiones y añadir recordatorios.')
   return tx('Puedo ayudarte con el resumen del día, tiempo, agenda, notas, alarmas, temporizadores y funciones básicas de la tablet.')
+}
+
+function describeCalendarEvent(state: DashboardState, event: DashboardState['calendarEvents'][number], now: Date, language?: SupportedLanguage, completed = false) {
+  const tx = translateFor(language)
+  const calendar = state.externalCalendars.find((item) => item.provider === event.source && item.accountId === event.accountId && item.remoteId === event.calendarId)
+  const formatDay = (date: string) => new Intl.DateTimeFormat(activeLocale(language), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', ...(date.slice(0, 4) !== toLocalDateKey(now).slice(0, 4) ? { year: 'numeric' } : {}) }).format(new Date(`${date}T12:00:00Z`))
+  const date = formatDay(event.date)
+  const endDate = formatDay(event.endDate)
+  const title = event.title || tx('Sin título')
+  const multiDay = event.date !== event.endDate
+  const sentence = event.allDay
+    ? multiDay
+      ? tx('Del {{date}} al {{endDate}} tienes {{title}} durante todo el día.', { date, endDate, title })
+      : tx('El {{date}} tienes {{title}} durante todo el día.', { date, title })
+    : multiDay
+      ? tx('El {{date}} a las {{start}} empieza {{title}} y termina el {{endDate}} a las {{end}}.', { date, start: event.startTime, title, endDate, end: event.endTime })
+      : event.startTime === event.endTime
+        ? tx('El {{date}} tienes {{title}} a las {{start}}.', { date, title, start: event.startTime })
+        : tx('El {{date}} tienes {{title}} de {{start}} a {{end}}.', { date, title, start: event.startTime, end: event.endTime })
+  const source = event.source !== 'local' && event.source !== 'native' ? ` ${tx('Calendario: {{calendar}}.', { calendar: calendar?.name ?? event.source })}` : ''
+  const status = event.syncStatus !== 'local' && event.syncStatus !== 'synced' ? ` ${tx('Sincronización pendiente o con error.')}` : ''
+  return sentence + (completed ? ` ${tx('Completada.')}` : '') + source + status
 }
 
 export function executeAssistantCommand(
@@ -180,29 +203,28 @@ export function executeAssistantCommand(
           : tx('No hay eventos ni tareas pendientes entre el {{from}} y el {{to}}.', { from: formatDate(from), to: formatDate(to) })
         return unchanged(state, message + syncWarning, 'calendar')
       }
-      const details = events.map((event) => {
-        const calendar = state.externalCalendars.find((item) => item.provider === event.source && item.accountId === event.accountId && item.remoteId === event.calendarId)
-        const formatDay = (date: string) => new Intl.DateTimeFormat(activeLocale(language), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', ...(date.slice(0, 4) !== toLocalDateKey(now).slice(0, 4) ? { year: 'numeric' } : {}) }).format(new Date(`${date}T12:00:00Z`))
-        const date = formatDay(event.date)
-        const endDate = formatDay(event.endDate)
-        const title = event.title || tx('Sin título')
-        const multiDay = event.date !== event.endDate
-        const sentence = event.allDay
-          ? multiDay
-            ? tx('Del {{date}} al {{endDate}} tienes {{title}} durante todo el día.', { date, endDate, title })
-            : tx('El {{date}} tienes {{title}} durante todo el día.', { date, title })
-          : multiDay
-            ? tx('El {{date}} a las {{start}} empieza {{title}} y termina el {{endDate}} a las {{end}}.', { date, start: event.startTime, title, endDate, end: event.endTime })
-            : event.startTime === event.endTime
-              ? tx('El {{date}} tienes {{title}} a las {{start}}.', { date, title, start: event.startTime })
-              : tx('El {{date}} tienes {{title}} de {{start}} a {{end}}.', { date, title, start: event.startTime, end: event.endTime })
-        const source = event.source !== 'local' && event.source !== 'native' ? ` ${tx('Calendario: {{calendar}}.', { calendar: calendar?.name ?? event.source })}` : ''
-        const status = event.syncStatus !== 'local' && event.syncStatus !== 'synced' ? ` ${tx('Sincronización pendiente o con error.')}` : ''
-        return sentence + (command.args.taskStatus === 'completed' ? ` ${tx('Completada.')}` : '') + source + status
-      }).join('\n')
+      const details = events.map((event) => describeCalendarEvent(state, event, now, language, command.args.taskStatus === 'completed')).join('\n')
       const response = details + syncWarning
       if (response.length > 2_000) return { state, response, spokenResponse: tx('Hay {{count}} elementos en ese periodo. La lista completa está en la conversación.', { count: events.length }) + syncWarning, openPage: 'calendar' }
       return unchanged(state, response, 'calendar')
+    }
+    case 'find_calendar': {
+      const words = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((word) => !['el', 'la', 'los', 'las', 'de', 'del', 'con', 'mi', 'al', 'a', 'the', 'my'].includes(word)) ?? []
+      const next = command.args.query === '*'
+      const terms = words(command.args.query)
+      const matches = joinCalendarCopies(state.calendarEvents).filter((event) => event.syncStatus !== 'pending-delete' && !event.completed && (next ? event.type === 'event' && event.source !== 'native' : terms.length > 0 && terms.every((term) => words(event.title).some((word) => word.startsWith(term)))))
+      const today = toLocalDateKey(now)
+      const time = now.toTimeString().slice(0, 5)
+      const warning = calendarCaveat(state, language)
+      for (let days = 0; matches.length > 0 && days <= 366; days += 1) {
+        const date = addDaysToDateKey(today, days)
+        const found = matches.flatMap((event) => {
+          const occurrence = calendarOccurrenceForDate(event, date)
+          return occurrence ? [eventForOccurrence(event, occurrence)] : []
+        }).filter((event) => event.allDay || event.endDate > today || event.endTime >= time).sort((a, b) => a.startTime.localeCompare(b.startTime))
+        if (found.length) return unchanged(state, found.slice(0, next ? 1 : 3).map((event) => describeCalendarEvent(state, event, now, language)).join('\n') + warning, 'calendar')
+      }
+      return unchanged(state, (next ? tx('No tienes ninguna cita en los próximos meses.') : tx('No he encontrado «{{query}}» en los próximos meses.', { query: command.args.query })) + warning, 'calendar')
     }
     case 'search_tasks': {
       const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ')

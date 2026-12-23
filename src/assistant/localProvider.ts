@@ -1,6 +1,7 @@
 import { interpretTaskReminder } from './taskReminder'
 import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenCalendarTargets, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
 import { InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
+import { interpretEverydayPhrase, rewriteBeforeInterpreting, withoutCourtesy } from './everydayPhrases'
 import type { AssistantProvider } from './provider'
 import { txFor } from '../i18n'
 import type { TranslationKey } from '../i18n/translations'
@@ -105,7 +106,23 @@ function readNumber(value: string | undefined) {
 export class LocalAssistantProvider implements AssistantProvider {
   readonly id = 'local-safe'
 
-  async interpret(request: AssistantRequest): Promise<AssistantProposal> {
+  async interpret(original: AssistantRequest): Promise<AssistantProposal> {
+    const request = original.locale.startsWith('es') ? { ...original, text: rewriteBeforeInterpreting(withoutCourtesy(original.text)) } : original
+    try {
+      return await this.interpretKnownPhrase(request)
+    } catch (error) {
+      if (!(error instanceof InvalidAssistantCommandError)) throw error
+      const everyday = interpretEverydayPhrase(request)
+      if (!everyday) throw error
+      if (!('text' in everyday)) return everyday
+      const result = await this.interpretKnownPhrase({ ...request, text: everyday.text })
+      if (!everyday.timerLabel) return result
+      const command = result.command as { type: string; args: object }
+      return { ...result, command: { ...command, args: { ...command.args, label: everyday.timerLabel } } }
+    }
+  }
+
+  private async interpretKnownPhrase(request: AssistantRequest): Promise<AssistantProposal> {
     const tx = (key: TranslationKey) => txFor(request.locale.startsWith('en') ? 'en' : 'es', key)
     const text = normalizeAgendaQuestion(normalize(request.text))
     const today = dateInTimeZone(request.now, request.timeZone)
@@ -121,13 +138,15 @@ export class LocalAssistantProvider implements AssistantProvider {
     if (/\b(?:que hora es|dime la hora|what time is it|what is the time)\b/.test(text)) {
       return proposal({ type: 'get_current_datetime', args: { part: 'time' } }, tx('Consultar la hora del dispositivo.'))
     }
-    if (/\b(?:que dia es hoy|que fecha es hoy|que fecha es|que dia es(?! (?:manana|pasado|el))|what day is it|what is the date|what date is it)\b/.test(text)) {
+    if (/\b(?:que dia es hoy|que fecha es hoy|que (?:dia|fecha) es(?! (?:manana|pasado|el|la|los|las|mi))|what day is it|what is the date|what date is it)\b/.test(text)) {
       return proposal({ type: 'get_current_datetime', args: { part: 'date' } }, tx('Consultar la fecha del dispositivo.'))
     }
 
     if (/\b(?:que tengo|agenda|calendario|eventos|tareas)\b.*\besta manana\b/.test(text)) {
       throw new InvalidAssistantCommandError(tx('Para consultar la agenda, indica hoy o mañana.'))
     }
+
+    if (/\b(?:proxima cita|proximo evento|next appointment)\b/.test(text)) return proposal({ type: 'find_calendar', args: { query: '*' } }, tx('Buscar la próxima vez que aparece en la agenda.'))
 
     const noteRead = request.text.trim().match(/^(?:lee|l[eé]eme|leer|read)\s+(?:(?:una|la|a|the)\s+)?(?:nota|note)\s+(?:(?:sobre|de|del|con|llamada|about|called)\s+)?(.+?)\s*[?.!¿¡]*$/i)
     if (noteRead) {
@@ -317,7 +336,7 @@ export class LocalAssistantProvider implements AssistantProvider {
       return proposal({ type: 'get_weather', args: { period } }, tx('Consultar la previsión disponible para Casa.'))
     }
 
-    if (/^[¿]?(?:que tengo manana|what do i have tomorrow)[?]?$/.test(text) || text.includes('agenda') || text.includes('calendario') || text.includes('proxima cita') || text.includes('eventos') || text.includes('tareas') || /\b(?:cumpleanos|birthdays?)\b/.test(text) || /\b(?:que tengo|what do i have)\b.*\b(?:este mes|el mes que viene|this month|next month)\b/.test(text) || text.includes('que tengo esta semana') || text.includes('que tengo la semana que viene') || text.includes('que tengo la proxima semana') || text.includes('que tengo el ') || new RegExp(`\\bque tengo en (?:${MONTH_NAMES})\\b`).test(text) || text.includes('que tengo pasado manana') || text.includes('schedule') || text.includes('calendar') || text.includes('next appointment') || text.includes('events') || text.includes('tasks') || text.includes('what do i have this week') || text.includes('what do i have next week') || text.includes('what do i have on ') || text.includes('what do i have the day after tomorrow')) {
+    if (/^[¿]?(?:que tengo manana|what do i have tomorrow)[?]?$/.test(text) || text.includes('agenda') || text.includes('calendario') || text.includes('eventos') || text.includes('tareas') || /\b(?:cumpleanos|birthdays?)\b/.test(text) || /\b(?:que tengo|what do i have)\b.*\b(?:este mes|el mes que viene|this month|next month)\b/.test(text) || text.includes('que tengo esta semana') || text.includes('que tengo la semana que viene') || text.includes('que tengo la proxima semana') || text.includes('que tengo el ') || new RegExp(`\\bque tengo en (?:${MONTH_NAMES})\\b`).test(text) || text.includes('que tengo pasado manana') || text.includes('schedule') || text.includes('calendar') || text.includes('events') || text.includes('tasks') || text.includes('what do i have this week') || text.includes('what do i have next week') || text.includes('what do i have on ') || text.includes('what do i have the day after tomorrow')) {
       if (/\b(ayer|yesterday)\b|semana pasada|last week/.test(text)) {
         throw new InvalidAssistantCommandError(tx('Todavía no puedo consultar esa fecha. Prueba con hoy, mañana, esta semana o la semana que viene.'))
       }
@@ -332,6 +351,7 @@ export class LocalAssistantProvider implements AssistantProvider {
       let undated = false
       const monthOnly = new RegExp(`\\b(?:en|de) (${MONTH_NAMES})\\b`).exec(text)
       const nextWeek = /semana (?:que viene|proxima|siguiente)|proxima semana|next week/.test(text)
+      const weekend = /\bfin de semana\b/.test(text)
       const thisWeek = /esta semana|semana actual|this week/.test(text)
       const thisMonth = /\b(?:este mes|mes actual|this month)\b/.test(text)
       const nextMonth = /\b(?:el mes que viene|mes siguiente|proximo mes|next month)\b/.test(text)
@@ -367,6 +387,11 @@ export class LocalAssistantProvider implements AssistantProvider {
         const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0))
         from = first.toISOString().slice(0, 10)
         to = last.toISOString().slice(0, 10)
+      } else if (weekend) {
+        const weekday = new Date(`${today}T12:00:00Z`).getUTCDay()
+        const sunday = addDaysToDateKey(today, (7 - weekday) % 7 + (nextWeek ? 7 : 0))
+        from = addDaysToDateKey(sunday, -1) < today ? today : addDaysToDateKey(sunday, -1)
+        to = sunday
       } else if (nextWeek || thisWeek) {
         const weekday = new Date(`${today}T12:00:00Z`).getUTCDay()
         from = addDaysToDateKey(today, -((weekday + 6) % 7) + (nextWeek ? 7 : 0))

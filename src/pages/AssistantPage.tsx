@@ -221,7 +221,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     try {
       const normalized = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, '').trim().replace(/\s+/g, ' ')
       // Una petición nueva sustituye una aclaración pendiente de una petición anterior.
-      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
+      if (timeContextRef.current && /^(?:crea|crear|anade|agrega|apunta|recuerdame|avisame|anota|tengo que|toma nota|pon|create|add|que era un evento|queda un evento)\b/.test(normalized)) {
         timeContextRef.current = null
         timeSourceRef.current = ''
         setAwaitingTime(false)

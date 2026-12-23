@@ -1,0 +1,88 @@
+/* Aspecto de los eventos en Calendario y en su widget. El color identifica el
+   evento; la forma, el relleno y el borde los decide cada tema. */
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-event, .calendar-event-line, .calendar-upcoming-event, .event-details) { --event-hue: #7899ff; }
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-event, .calendar-event-line, .calendar-upcoming-event, .event-details):is(.event-mint, .is-holiday) { --event-hue: #55d8b0; }
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-event, .calendar-event-line, .calendar-upcoming-event, .event-details).event-coral { --event-hue: #ff9e82; }
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-event, .calendar-event-line, .calendar-upcoming-event, .event-details).event-sun { --event-hue: #f2a341; }
+
+.tablet-shell[data-theme] {
+  --event-tint: 26%;
+  --event-border-width: 0px;
+  --event-border: transparent;
+  --event-radius: min(var(--ui-radius-control), 8px);
+  --event-icon-ink: 55%;
+}
+.tablet-shell[data-theme="amoled"] { --event-tint: 0%; --event-border-width: 1px; --event-radius: 3px; --event-icon-ink: 0%; }
+.tablet-shell[data-theme="retro"] { --event-tint: 46%; --event-border-width: 2px; --event-border: var(--ui-border); --event-radius: 10px 3px 10px 3px; --event-icon-ink: 70%; }
+.tablet-shell[data-theme="glass"] { --event-tint: 34%; --event-border-width: 1px; --event-border: rgba(255, 255, 255, .95); --event-radius: 12px; }
+.tablet-shell[data-theme="original"] { --event-icon-ink: 20%; }
+.tablet-shell[data-theme="nordic"] { --event-tint: 38%; --event-radius: 14px; }
+.tablet-shell[data-theme="swiss"] { --event-tint: 72%; --event-radius: 2px; --event-icon-ink: 100%; }
+.tablet-shell[data-theme="plum"] { --event-tint: 14%; --event-border-width: 1px; --event-radius: 10px; --event-icon-ink: 15%; }
+.tablet-shell[data-theme="monochrome"] { --event-tint: 0%; --event-border-width: 1px; --event-border: var(--ui-text); --event-radius: 0px; }
+.tablet-shell[data-theme="brutalist"] { --event-tint: 100%; --event-border-width: 2px; --event-border: var(--ui-text); --event-radius: 0px; --event-icon-ink: 100%; }
+
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-month-grid .calendar-widget-event),
+.tablet-shell[data-theme] .dashboard-page .calendar-event-line {
+  background: color-mix(in srgb, var(--event-hue) var(--event-tint), var(--ui-panel-solid));
+  border: var(--event-border-width) solid var(--event-border);
+  border-radius: var(--event-radius);
+  box-shadow: none;
+  box-sizing: border-box;
+  color: var(--ui-text);
+}
+/* Sin relleno apreciable, el color tiene que ir en el contorno. */
+.tablet-shell:is([data-theme="amoled"], [data-theme="plum"]) :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-month-grid .calendar-widget-event, .dashboard-page .calendar-event-line) { border-color: color-mix(in srgb, var(--event-hue) 75%, var(--ui-panel-solid)); }
+
+.tablet-shell[data-theme] :is(.calendar-timeline-event, .calendar-timeline-all-day, .calendar-cell-events > span, .calendar-widget-event, .calendar-event-line, .calendar-upcoming-event, .event-details) .calendar-type-mark,
+.tablet-shell[data-theme] .calendar-timeline-all-day > svg { color: color-mix(in srgb, var(--ui-text) var(--event-icon-ink), var(--event-hue)); flex: 0 0 auto; }
+
+/* En las listas, el icono con el color del evento sustituye a la barra lateral. */
+.calendar-event-line > i, .calendar-upcoming-event > i { display: none; }
+.dashboard-page .calendar-event-line { grid-template-columns: minmax(0, 1fr); }
+.calendar-upcoming-event { grid-template-columns: minmax(0, 1fr) auto; }
+.calendar-upcoming-event strong { align-items: flex-start; line-height: 1.3; white-space: normal; }
+
+/* Vista por horas */
+.calendar-three-day-all-day > div { align-content: start; }
+.tablet-shell[data-theme] .calendar-three-day-all-day .calendar-time-corner { align-items: flex-start; justify-content: flex-end; line-height: 1.25; padding: 9px 8px 0 0; text-align: right; }
+.calendar-timeline-all-day { font-size: .6875rem; line-height: 1.25; }
+.tablet-shell[data-theme] .calendar-timeline-all-day > small { background: none; color: inherit; font-size: .5625rem; opacity: .8; padding: 0; }
+/* Si la hora no cabe entera bajo el título, salta a otra columna y queda oculta en vez de cortarse. */
+.calendar-timeline-event { align-content: flex-start; flex-wrap: wrap; gap: 1px 12px; justify-content: flex-start; padding: calc(4px - var(--event-border-width)) 7px; }
+.calendar-timeline-event > * { width: 100%; }
+.calendar-timeline-event strong { align-items: flex-start; flex: 0 0 auto; font-size: .75rem; line-height: 1.15; }
+.calendar-timeline-event strong > span:last-child { display: -webkit-box; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.calendar-timeline-event small { flex: 0 0 auto; font-size: .625rem; line-height: 1.2; }
+.tablet-shell.tablet-shell:is([data-theme="swiss"], [data-theme="brutalist"]) :is(.calendar-timeline-event small, .dashboard-page .calendar-event-line time) { color: var(--ui-text); }
+
+/* Ficha de un evento de Google u Outlook */
+.event-details-backdrop { align-items: center; backdrop-filter: blur(12px); background: rgba(3, 10, 24, 0.68); display: flex; inset: 0; justify-content: center; padding: 18px; position: fixed; z-index: 20; }
+.event-details {
+  background: var(--ui-panel-solid);
+  border: max(1px, var(--ui-outline-width)) solid var(--ui-border);
+  border-radius: min(var(--ui-radius-panel), 22px);
+  box-shadow: 0 18px 50px rgba(5, 10, 20, .3);
+  color: var(--ui-text);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - 36px);
+  max-width: 100%;
+  width: 440px;
+}
+.tablet-shell[data-theme="glass"] .event-details { --ui-border: #a3acd6; }
+.tablet-shell[data-theme="brutalist"] .event-details { box-shadow: 6px 6px 0 var(--ui-border); }
+.event-details header { align-items: flex-start; display: flex; gap: 12px; padding: 18px 14px 14px 22px; }
+.event-details h2 { color: var(--ui-text); flex: 1; font-family: var(--ui-heading-font); font-size: 1.3rem; font-weight: var(--theme-heading-weight); line-height: 1.25; margin: 0; overflow-wrap: anywhere; padding-top: 6px; }
+.event-details .event-details-close { align-items: center; background: transparent; border: 0; border-radius: var(--ui-radius-control); color: var(--ui-text-muted); cursor: pointer; display: flex; flex: 0 0 44px; height: 44px; justify-content: center; }
+.event-details dl { display: grid; gap: 14px; margin: 0; overflow-y: auto; padding: 0 22px 20px; }
+.event-details dl > div { display: grid; gap: 12px; grid-template-columns: 20px minmax(0, 1fr); }
+.event-details dt { color: var(--ui-text-muted); padding-top: 1px; }
+.event-details dt svg { display: block; }
+.event-details dd { font-size: .9375rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
+.event-details dd > span { color: var(--ui-text-muted); display: block; font-size: .875rem; }
+.event-details .event-details-when { font-weight: 700; }
+.event-details .event-details-when > span { color: var(--ui-text); font-size: .9375rem; font-variant-numeric: tabular-nums; font-weight: 400; }
+.event-details .event-details-notes { white-space: pre-line; }
+.event-details footer { border-top: 1px solid var(--ui-border); color: var(--ui-text-muted); display: flex; font-size: .8125rem; gap: 12px; line-height: 1.4; padding: 14px 22px 16px; }
+.event-details footer strong { color: var(--ui-text); display: block; font-size: .875rem; overflow-wrap: anywhere; }

@@ -12,7 +12,8 @@ const english = {
   'Google y Outlook se consultan aquí. Para editarlos, utiliza su calendario de origen.': 'View Google and Outlook here. To edit them, use their original calendar.',
   'Hay cambios pendientes en esta cuenta. Se conservan para revisión.': 'This account has pending changes. They are kept for review.',
   'Detalles del evento': 'Event details',
-  'Edita este evento en su calendario de origen y sincroniza la cuenta.': 'Edit this event in its original calendar and sync the account.',
+  'Fecha y hora': 'Date and time',
+  'Para cambiarlo, edítalo en {{name}}.': 'To change it, edit it in {{name}}.',
   'Hay cambios externos pendientes de sincronización o revisión.': 'External changes are awaiting sync or review.',
   'El evento ha cambiado o ya no está disponible. Vuelve a abrirlo para editarlo.': 'The event changed or is no longer available. Open it again to edit it.',
 

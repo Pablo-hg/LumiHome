@@ -1,4 +1,5 @@
 import { blocksPageSwipe, INTERACTIVE } from './pageSwipe'
+import { CalendarEventDetails } from './components/CalendarEventDetails'
 import { ConfirmDeleteButton } from './components/ConfirmDeleteButton'
 import { NotificationSettings } from './components/settings/NotificationSettings'
 import { getUpcomingWidgetAlarms, timeUntilAlarm } from './clockWidgetAlarms'
@@ -139,6 +140,7 @@ import './navigationLayout.css'
 import './dashboardVisual.css'
 import './components/ClockStyles.css'
 import './appearanceSystem.css'
+import './calendarEvents.css'
 
 type SimulatedAlert = { id: string; title: string; body: string }
 type RingingAlert = { kind: 'alarm' | 'timer' | 'calendar'; sourceId: string; title: string; subtitle: string; soundUri: string | null; notificationId?: number }
@@ -2296,7 +2298,7 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
   const changeDay = (offset: number) => showDay(addDaysToDateKey(selectedDate, offset))
 
   const openEditor = (eventId: string) => {
-    const event = events.find((item) => item.id === eventId) ?? pageEvents.find((item) => item.id === eventId)
+    const event = pageEvents.find((item) => item.id === eventId)
     if (!event) return
     setOriginalEvent(event)
     setDraft(event)
@@ -2382,7 +2384,8 @@ function CalendarPage({ now, initialDate, events, accounts, calendars, hideCompl
         <CalendarConnectionsPanel accounts={accounts} onConnected={onConnected} onSync={onSync} onDisconnect={onDisconnect} />
       </div>
     </div>}
-    {draft ? <CalendarEventEditor key={draft.id} event={draft} existing={Boolean(originalEvent)} conflict={editConflict}
+    {draft && draft.source !== 'local' ? <CalendarEventDetails event={draft} calendars={calendars} mark={<CalendarEventTypeMark type={draft.type} source={draft.source} size={20} />} onClose={closeEditor} />
+    : draft ? <CalendarEventEditor key={draft.id} event={draft} existing={Boolean(originalEvent)} conflict={editConflict}
       onUpdate={(_, patch) => setDraft((current) => current ? { ...current, ...patch } : current)}
       onSave={() => { if (!editConflict) { onSave(draft, originalEvent); closeEditor() } }}
       onDelete={() => { if (originalEvent && !editConflict) { onDelete(draft.id); closeEditor() } }} onClose={closeEditor} /> : null}
@@ -2453,22 +2456,11 @@ function CalendarEventEditor({ event, existing, conflict, onUpdate, onSave, onDe
     </div>
   }
 
-  if (event.source !== 'local') return <div className="alarm-editor-backdrop calendar-editor-backdrop" role="dialog" aria-modal="true" aria-label={tx('Detalles del evento')}>
-    <section className="alarm-editor calendar-event-editor">
-      <header className="alarm-editor-header"><div><p className="eyebrow">{event.source === 'google' ? 'Google Calendar' : 'Outlook'}</p><h2>{event.title}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
-      <p>{tx('Edita este evento en su calendario de origen y sincroniza la cuenta.')}</p>
-      <p>{event.date}{event.endDate !== event.date ? ` – ${event.endDate}` : ''} · {event.allDay ? tx('Todo el día') : `${event.startTime} – ${event.endTime} (${event.timeZone})`}</p>
-      {event.syncStatus !== 'synced' ? <p role="status">{tx('Hay cambios externos pendientes de sincronización o revisión.')}</p> : null}
-      {event.location ? <p>{event.location}</p> : null}{event.notes ? <p>{event.notes}</p> : null}
-      <footer className="alarm-editor-footer"><button type="button" className="alarm-done" onClick={onClose}>{tx('Cerrar')}</button></footer>
-    </section>
-  </div>
-
   if (remindersOpen) return <CalendarRemindersEditor event={event} onUpdate={onUpdate} onClose={() => setRemindersOpen(false)} />
 
   return <div className="alarm-editor-backdrop calendar-editor-backdrop" role="dialog" aria-modal="true" aria-label={tx('Editar evento')}>
     <section className="alarm-editor calendar-event-editor">
-      <header className="alarm-editor-header"><div><p className="eyebrow">{event.source === 'local' ? tx('Calendario local') : event.source === 'google' ? 'Google Calendar' : 'Outlook'}</p><h2>{tx('Configurar evento')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
+      <header className="alarm-editor-header"><div><p className="eyebrow">{tx('Calendario local')}</p><h2>{tx('Configurar evento')}</h2></div><button type="button" className="editor-close" onClick={onClose} aria-label={tx('Cerrar')}><X size={20} /></button></header>
       <p className="calendar-editor-hint">{tx('Zona horaria: {{value}}', { value: event.timeZone })}</p>
       <label className="calendar-title-field"><span>{tx('Título')}</span><input value={event.title} required maxLength={80} onChange={(change) => onUpdate(event.id, { title: change.target.value })} /></label>
       <div className="calendar-type-field"><span>{tx('Tipo')}</span><div className="calendar-type-options">{CALENDAR_EVENT_TYPES.map((option) => <button key={option.value} type="button" className={`calendar-type-option kind-${option.value} ${event.type === option.value ? 'is-selected' : ''}`} aria-pressed={event.type === option.value} onClick={() => onUpdate(event.id, { type: option.value, completed: option.value === 'task' ? event.completed : false, recurrence: option.value === 'birthday' && event.recurrence === 'none' ? 'yearly' : event.recurrence })}><CalendarEventTypeMark type={option.value} size={17} />{tx(option.label as import('./i18n/translations').TranslationKey)}</button>)}</div></div>

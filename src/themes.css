@@ -688,13 +688,6 @@
   border-color: var(--theme-text);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-text) 16%, transparent);
 }
-.tablet-shell[data-theme] .calendar-cell-events > span {
-  background: var(--theme-accent-soft);
-  color: var(--theme-text);
-}
-.tablet-shell[data-theme] .calendar-cell-events > span.event-mint { background: color-mix(in srgb, #55d8b0 22%, var(--theme-surface-solid)); }
-.tablet-shell[data-theme] .calendar-cell-events > span.event-coral { background: color-mix(in srgb, #ff9e82 22%, var(--theme-surface-solid)); }
-.tablet-shell[data-theme] .calendar-cell-events > span.event-sun { background: color-mix(in srgb, #f7c76e 24%, var(--theme-surface-solid)); }
 .tablet-shell[data-theme] :is(.calendar-day-event, .calendar-upcoming-event) strong { color: var(--theme-text); }
 .tablet-shell[data-theme] :is(.calendar-day-event, .calendar-upcoming-event) small { color: var(--theme-muted); }
 .tablet-shell[data-theme] .calendar-event-time { color: var(--theme-action-label, var(--theme-accent)); font-weight: 750; }

@@ -420,7 +420,7 @@
   text-align: center;
 }
 .dashboard-empty-state p {
-  color: #b8c8e5;
+  color: var(--ui-text-muted);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -436,11 +436,11 @@
   margin: 13px 0 8px;
 }
 .dashboard-empty-state > span {
-  color: #cad6eb;
+  color: var(--ui-text);
   font-size: clamp(1rem, 1.8vw, 1.3rem);
 }
 .dashboard-empty-state small {
-  color: #9eacc5;
+  color: var(--ui-text-muted);
   font-size: 0.82rem;
   margin-top: 26px;
 }
@@ -963,7 +963,7 @@
   white-space: nowrap;
 }
 .hourly-forecast {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--ui-border);
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(6, 1fr);
@@ -993,7 +993,7 @@
   flex-direction: column;
 }
 .forecast-heading {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--ui-border);
   padding-bottom: 17px;
 }
 .forecast-heading > span {
@@ -1005,7 +1005,7 @@
 }
 .daily-forecast-row {
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  border-bottom: 1px solid var(--ui-border);
   display: grid;
   gap: 12px;
   grid-template-columns: 38px 1fr auto;
@@ -1183,7 +1183,7 @@
   padding: 3px 6px;
 }
 .weather-location-chip .weather-chip-action {
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--ui-border);
   color: #b8c8e5;
   padding: 8px;
 }
@@ -1230,7 +1230,7 @@
   align-self: stretch;
   background: transparent;
   border: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--ui-border);
   color: #b8c8e5;
   cursor: pointer;
   display: flex;
@@ -1517,9 +1517,6 @@
   gap: 11px;
   grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   padding: 9px 10px 9px 14px;
-}
-.alarm-row.is-disabled {
-  opacity: 0.52;
 }
 .alarm-row input {
   background: transparent;
@@ -1878,7 +1875,7 @@
 }
 .alarm-editor-footer {
   align-items: center;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--ui-border);
   display: flex;
   gap: 12px;
   margin-top: 18px;
@@ -2293,7 +2290,7 @@
   margin-top: 7px;
 }
 .weather-widget-hours {
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid var(--ui-border);
   display: grid;
   gap: 7px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2375,7 +2372,7 @@
   grid-column: 2;
 }
 .weather-tall-hours {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--ui-border);
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(3, 1fr);
@@ -2520,7 +2517,7 @@
 }
 .calendar-widget-agenda {
   align-content: start;
-  border-left: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 1px solid var(--ui-border);
   display: grid;
   gap: 7px;
   grid-auto-rows: max-content;
@@ -2614,7 +2611,7 @@
   min-height: 60px;
 }
 .calendar-widget-holidays {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--ui-border);
   display: grid;
   gap: 6px;
   margin-top: 3px;
@@ -2808,7 +2805,7 @@
 }
 .weather-hours,
 .weather-forecast {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--ui-border);
   display: grid;
   gap: 7px;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -3188,7 +3185,7 @@
 .widget-size-1x3 .calendar-widget-agenda,
 .widget-size-1x4 .calendar-widget-agenda {
   border-left: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--ui-border);
   padding-left: 0;
   padding-top: 10px;
 }
@@ -4057,7 +4054,7 @@
 }
 .calendar-three-day-toolbar {
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--ui-border);
   display: grid;
   gap: 16px;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -4120,13 +4117,13 @@
 }
 .calendar-three-day-date-row {
   background: rgba(4, 14, 33, 0.18);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--ui-border);
   flex: 0 0 auto;
 }
 .calendar-three-day-date-row > button {
   background: transparent;
   border: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid var(--ui-border);
   color: #bdc9df;
   cursor: pointer;
   display: flex;
@@ -4160,12 +4157,12 @@
   text-transform: uppercase;
 }
 .calendar-three-day-all-day {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--ui-border);
   flex: 0 0 auto;
   min-height: 42px;
 }
 .calendar-three-day-all-day > div {
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid var(--ui-border);
   display: grid;
   gap: 4px;
   padding: 5px;
@@ -4240,8 +4237,8 @@
   background: rgba(121, 153, 255, 0.035);
 }
 .calendar-hour-cell {
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  border-left: 1px solid var(--ui-border);
+  border-top: 1px solid var(--ui-border);
   box-sizing: border-box;
   display: block;
   height: 64px;
@@ -5161,7 +5158,7 @@
 }
 .settings-select-row {
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--ui-border);
   color: #dce4f5;
   display: flex;
   font-size: 0.86rem;
@@ -5238,7 +5235,6 @@
   font-variant-numeric: tabular-nums;
 }
 .settings-range-content input[type="range"] {
-  accent-color: var(--ui-action);
   cursor: pointer;
   margin: 0;
   width: 100%;
@@ -6321,7 +6317,7 @@
   padding: clamp(12px, 1.7vw, 20px);
 }
 .notes-sidebar {
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid var(--ui-border);
   display: flex;
   flex: 0 0 clamp(205px, 22vw, 270px);
   flex-direction: column;
@@ -7090,7 +7086,7 @@
 .note-title-input {
   background: transparent;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--ui-border);
   color: #f7f8ff;
   flex: 1;
   font: inherit;
@@ -7319,7 +7315,7 @@
   color: #eef3ff;
 }
 .note-list-completed {
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--ui-border);
   margin-top: 5px;
 }
 .note-list-completed-toggle {
@@ -7618,7 +7614,7 @@
     flex-direction: column;
   }
   .notes-sidebar {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid var(--ui-border);
     border-right: 0;
     flex-basis: auto;
     max-height: 175px;
@@ -7975,7 +7971,7 @@
   width: 40px;
 }
 .lumi-voice-indicator i {
-  background: var(--ui-action);
+  background: var(--ui-action-label);
   border-radius: 99px;
   height: 6px;
   width: 4px;
@@ -8143,7 +8139,7 @@
   align-items: center;
   background: var(--ui-action-soft);
   border-radius: 12px;
-  color: var(--ui-action);
+  color: var(--ui-action-label);
   display: flex;
   height: 40px;
   justify-content: center;
@@ -8202,7 +8198,7 @@
 .assistant-confirmation-actions .assistant-confirm {
   background: var(--ui-action);
   border-color: transparent;
-  color: #fff;
+  color: var(--ui-action-text);
 }
 .assistant-suggestions {
   display: flex;

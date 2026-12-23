@@ -252,3 +252,8 @@ export function weatherDescription(code: number, language?: import('./i18n').Sup
   if (code >= 95) return translate('Tormenta')
   return translate('Tiempo variable')
 }
+
+/** fetch rechaza con TypeError y un texto del navegador en inglés: a la pantalla solo llega un mensaje propio. */
+export function weatherErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && !(error instanceof TypeError) && !(error instanceof SyntaxError) ? error.message : fallback
+}

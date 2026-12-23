@@ -122,7 +122,6 @@ const english = {
   'Aplicar': 'Apply',
   'Elegir hora': 'Choose time',
   'Horas': 'Hours',
-  'Periodo del día': 'Time of day',
   'Puedes escribir la hora y los minutos o usar los botones.': 'Type the hour and minutes or use the buttons.',
   'Fecha del recordatorio': 'Reminder date',
   'Hora del recordatorio': 'Reminder time',

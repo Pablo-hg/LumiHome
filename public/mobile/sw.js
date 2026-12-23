@@ -1,5 +1,5 @@
-const CACHE = 'pablo-tablet-mobile-v18'
-const SHELL = ['/', '/index.html', '/styles.css?v=15', '/app.js?v=18', '/calendarTiming.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
+const CACHE = 'pablo-tablet-mobile-v19'
+const SHELL = ['/', '/index.html', '/styles.css?v=15', '/app.js?v=19', '/calendarTiming.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)))

@@ -60,7 +60,7 @@ describe('fechas alrededor de fin de año', () => {
   })
   it('consulta los cumpleaños de un mes', async () => {
     expect(await args('¿Qué cumpleaños hay en enero?')).toMatchObject({ type: 'birthday', from: '2027-01-01T00:00:00', to: '2027-01-31T23:59:59' })
-    await expect(ask('¿Cuándo es el cumpleaños de Ana?')).rejects.toThrow('por nombre')
+    expect(await ask('¿Cuándo es el cumpleaños de Ana?')).toEqual({ type: 'find_calendar', args: { query: 'cumpleanos de ana' } })
   })
 })
 

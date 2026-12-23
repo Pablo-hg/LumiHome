@@ -8,6 +8,7 @@ export type AssistantCommand =
   | { type: 'get_weather'; args: { period: 'now' | 'today' | 'tomorrow' | 'next_week' } }
   | { type: 'get_calendar'; args: { from: string; to: string; type?: 'task' | 'event' | 'birthday'; taskStatus?: 'completed' | 'pending' } }
   | { type: 'search_tasks'; args: { query: string } }
+  | { type: 'find_calendar'; args: { query: string } }
   | { type: 'get_notes'; args: { limit: number } }
   | { type: 'search_notes'; args: { query: string; limit: number } }
   | { type: 'read_note'; args: { query: string } }
@@ -44,6 +45,10 @@ export interface AssistantTimeContext {
   timeZone: string
   hour?: number
   minute?: number
+  /** Es una cita: al saber la hora se propone un evento de una hora, no una tarea. */
+  event?: boolean
+  /** No se dijo el día: si la hora de hoy ya ha pasado, es mañana. */
+  nextIfPast?: boolean
 }
 
 export class AssistantTimeRequired extends Error {
@@ -127,6 +132,7 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
       if (Date.parse(args.from) > Date.parse(args.to)) break
       if (Date.parse(`${args.to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${args.from.slice(0, 10)}T00:00:00Z`) > 31 * 86_400_000) break
       return { type, args: { from: args.from, to: args.to, ...(args.type === 'task' || args.type === 'event' || args.type === 'birthday' ? { type: args.type } : {}), ...(args.taskStatus === 'completed' || args.taskStatus === 'pending' ? { taskStatus: args.taskStatus } : {}) } }
+    case 'find_calendar':
     case 'search_tasks':
       if (!hasOnlyKeys(args, ['query']) || !isNonEmptyText(args.query, 120)) break
       return { type, args: { query: args.query.trim() } }

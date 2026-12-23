@@ -41,7 +41,7 @@ describe('piloto local de Lumi', () => {
     } finally { network.mockRestore() }
   })
 
-  it.each(['Crea una tarea: comprar pilas', 'Crea una tarea para el viernes: comprar pilas', 'Crea una tarea para 2026-02-30: comprar pilas', `Crea una tarea para hoy: ${'a'.repeat(121)}`])('rechaza peticiones incompletas o inválidas: %s', async (text) => {
+  it.each(['Crea una tarea para 2026-02-30: comprar pilas', `Crea una tarea para hoy: ${'a'.repeat(121)}`])('rechaza peticiones incompletas o inválidas: %s', async (text) => {
     await expect(planAssistantRequest(provider, request(text))).rejects.toThrow()
   })
 
@@ -145,7 +145,7 @@ describe('tipo de acción según el contexto', () => {
     expect(result.state.calendarEvents[0]).toMatchObject({ type: 'birthday', recurrence: 'yearly', allDay: true, source: 'local' })
   })
   it('no confunde una obligación con hora con una tarea de día completo', async () => {
-    await expect(planAssistantRequest(provider, request('añade al calendario que mañana tengo que comprar pilas a las 19:00'))).rejects.toThrow('tarea con hora')
+    await expect(planAssistantRequest(provider, request('añade al calendario que mañana tengo que comprar pilas a las 19:00'))).resolves.toMatchObject({ command: { type: 'create_task_reminder', args: { title: 'comprar pilas', date: '2026-11-14', time: '19:00' } }, requiresConfirmation: true })
   })
 })
 

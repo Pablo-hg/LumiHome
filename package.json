@@ -1,7 +1,7 @@
 {
   "name": "lumihome",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.5",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-local-notifications.mjs",

@@ -166,15 +166,59 @@ function normalizedEvent(provider: Provider, accountId: string, calendarId: stri
   return { provider, accountId, calendarId, externalId: string(raw.id), externalVersion: string(raw.changeKey, string(raw['@odata.etag'])) || null, deleted: Boolean(raw.isCancelled) || Boolean(raw['@removed']), type: 'event', recurrence, completed: false, title: string(raw.subject, 'Sin título'), date: date(startValue), endDate: allDay && date(endValue) > date(startValue) ? offsetDate(date(endValue), -1) : date(endValue), startTime: allDay ? '00:00' : time(startValue), endTime: allDay ? '23:59' : time(endValue), allDay, timeZone: string(start.timeZone, 'Europe/Madrid'), location: string(location.displayName), notes: string(raw.bodyPreview), color: 'mint', reminders, updatedAt: string(raw.lastModifiedDateTime, new Date().toISOString()) }
 }
 
-async function pushOutbox(provider: Provider, token: string, entries: Json[]) {
+const TABLET_EVENT_PROPERTY = 'String {5f0b6c1e-6d0f-4c59-9f0b-6a3c2f1d7e84} Name PabloTabletEventId'
+
+/**
+ * Crea en el calendario principal un evento nacido en la tablet. Si un envío anterior llegó al proveedor
+ * pero se perdió la respuesta, el reintento actualiza ese mismo evento en vez de crear otro.
+ */
+async function publishOnce(provider: Provider, token: string, accountId: string, eventId: string, body: Json) {
+  const key = await hash(`${accountId}:${eventId}`)
+  if (provider === 'google') {
+    const calendar = await (await providerFetch('https://www.googleapis.com/calendar/v3/calendars/primary', token)).json<Json>()
+    const collection = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+    let raw: Json
+    try {
+      raw = await (await providerFetch(collection, token, { method: 'POST', body: JSON.stringify({ ...body, id: key }) })).json<Json>()
+    } catch (error) {
+      if (!(error instanceof ProviderError) || error.status !== 409) throw error
+      raw = await (await providerFetch(`${collection}/${key}`, token)).json<Json>()
+      // Si ya se borró en Google, no se resucita.
+      if (raw.status !== 'cancelled') raw = await (await providerFetch(`${collection}/${key}`, token, { method: 'PATCH', body: JSON.stringify(body) })).json<Json>()
+    }
+    return normalizedEvent(provider, accountId, string(calendar.id), raw)
+  }
+  const calendar = await (await providerFetch('https://graph.microsoft.com/v1.0/me/calendar?$select=id', token)).json<Json>()
+  const collection = 'https://graph.microsoft.com/v1.0/me/events'
+  const findPublished = async () => {
+    const filter = `singleValueExtendedProperties/Any(ep: ep/id eq '${TABLET_EVENT_PROPERTY}' and ep/value eq '${key}')`
+    const payload = await (await providerFetch(`${collection}?$select=id&$filter=${encodeURIComponent(filter)}`, token)).json<Json>()
+    return string(object((Array.isArray(payload.value) ? payload.value : [])[0]).id)
+  }
+  const update = async (id: string) => (await providerFetch(`${collection}/${encodeURIComponent(id)}`, token, { method: 'PATCH', body: JSON.stringify(body) })).json<Json>()
+  const existing = await findPublished()
+  if (existing) return normalizedEvent(provider, accountId, string(calendar.id), await update(existing))
+  const { recurrence, ...rest } = body
+  const payload = { ...rest, ...(recurrence ? { recurrence } : {}), transactionId: key, singleValueExtendedProperties: [{ id: TABLET_EVENT_PROPERTY, value: key }] }
+  try {
+    return normalizedEvent(provider, accountId, string(calendar.id), await (await providerFetch(collection, token, { method: 'POST', body: JSON.stringify(payload) })).json<Json>())
+  } catch (error) {
+    const published = error instanceof ProviderError && error.status === 409 ? await findPublished() : ''
+    if (!published) throw error
+    return normalizedEvent(provider, accountId, string(calendar.id), await update(published))
+  }
+}
+
+export async function pushOutbox(provider: Provider, token: string, accountId: string, entries: Json[]) {
   const acknowledgedOutboxIds: string[] = []
   const createdEvents: Array<{ eventId: string; event: unknown }> = []
   const failedOutbox: Array<{ entryId: string; code: 'conflict' | 'reauthorize' | 'temporary' | 'error'; error: string }> = []
   for (const entry of entries) {
     const event = object(entry.event); const calendarId = string(event.calendarId); const externalId = string(event.externalId)
     const entryId = string(entry.id); const eventId = string(entry.eventId)
-    if (!calendarId || !entryId || !eventId) continue
     const operation = string(entry.operation)
+    const publishes = operation === 'create' && !calendarId
+    if ((!calendarId && !publishes) || !entryId || !eventId) continue
     const collection = provider === 'google' ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events` : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`
     const endpoint = externalId ? `${collection}/${encodeURIComponent(externalId)}` : collection
     const eventTimeZone = string(event.timeZone, 'Europe/Madrid')
@@ -185,6 +229,12 @@ async function pushOutbox(provider: Provider, token: string, entries: Json[]) {
       ? { summary: event.title, description: event.notes, location: event.location, start: event.allDay ? { date: event.date } : { dateTime: `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: event.allDay ? { date: offsetDate(event.endDate) } : { dateTime: `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: googleFrequency ? [`RRULE:FREQ=${googleFrequency}`] : undefined, reminders: { useDefault: false, overrides: reminders.slice(0, 5).map((minutes) => ({ method: 'popup', minutes })) } }
       : { subject: event.title, body: { contentType: 'text', content: event.notes }, location: { displayName: event.location }, isAllDay: event.allDay, start: { dateTime: event.allDay ? `${event.date}T00:00:00` : `${event.date}T${event.startTime}:00`, timeZone: eventTimeZone }, end: { dateTime: event.allDay ? `${offsetDate(event.endDate)}T00:00:00` : `${event.endDate}T${event.endTime}:00`, timeZone: eventTimeZone }, recurrence: outlookPattern ? { pattern: outlookPattern, range: { type: 'noEnd', startDate: event.date, recurrenceTimeZone: eventTimeZone } } : null, isReminderOn: reminders.length > 0, reminderMinutesBeforeStart: reminders.at(-1) ?? 0 }
     try {
+      if (publishes) {
+        const created = await publishOnce(provider, token, accountId, eventId, body)
+        acknowledgedOutboxIds.push(entryId)
+        createdEvents.push({ eventId, event: { ...created, color: string(event.color, provider === 'google' ? 'blue' : 'mint') } })
+        continue
+      }
       if (operation === 'delete' && !externalId) { acknowledgedOutboxIds.push(entryId); continue }
       const response = await providerFetch(endpoint, token, { method: operation === 'create' ? 'POST' : operation === 'delete' ? 'DELETE' : 'PATCH', body: operation === 'delete' ? undefined : JSON.stringify(body), headers: entry.expectedVersion ? { 'If-Match': String(entry.expectedVersion) } : undefined })
       acknowledgedOutboxIds.push(entryId)
@@ -335,7 +385,7 @@ async function handle(request: Request, env: Env) {
     if (request.method === 'DELETE' && !connectionMatch[2]) { await env.DB.prepare('DELETE FROM connections WHERE id = ?').bind(row.id).run(); return json({ ok: true }) }
     if (request.method === 'POST' && connectionMatch[2]) {
       const provider = row.provider as Provider; let tokens = await decrypt<Tokens>(env, String(row.encrypted_tokens)); tokens = await refreshTokens(env, provider, tokens)
-      const body = await request.json<Json>(); const entries = Array.isArray(body.outbox) ? body.outbox.map(object) : []; const outboxResult = await pushOutbox(provider, tokens.access_token, entries)
+      const body = await request.json<Json>(); const entries = Array.isArray(body.outbox) ? body.outbox.map(object) : []; const outboxResult = await pushOutbox(provider, tokens.access_token, String(row.id), entries)
       const cursors = typeof row.sync_cursor === 'string' ? JSON.parse(row.sync_cursor) as Json : {}; const pulled = provider === 'google' ? await pullGoogle(tokens.access_token, String(row.id), cursors) : await pullOutlook(tokens.access_token, String(row.id), cursors)
       const syncedAt = new Date().toISOString(); await env.DB.prepare('UPDATE connections SET encrypted_tokens = ?, sync_cursor = ?, updated_at = ? WHERE id = ?').bind(await encrypt(env, tokens), JSON.stringify(pulled.cursors), Date.now(), row.id).run()
       return json({ calendars: pulled.calendars, events: pulled.events, ...outboxResult, syncedAt })

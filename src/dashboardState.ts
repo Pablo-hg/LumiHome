@@ -136,8 +136,20 @@ export interface CalendarEventReminder {
   time: string
 }
 
+export interface CalendarEventCopy {
+  provider: import('./calendarSync/contracts').CalendarProviderId
+  accountId: string | null
+  calendarId: string | null
+}
+
 export interface CalendarEvent {
   id: string
+  /** Cuentas a las que falta enviar un evento local. */
+  sendTo?: import('./calendarSync/contracts').CalendarProviderId[]
+  sendError?: string
+  /** Solo en pantalla, nunca se guardan: ver joinCalendarCopies. */
+  copies?: CalendarEventCopy[]
+  pendingCopy?: { eventId: string; providers: import('./calendarSync/contracts').CalendarProviderId[]; error: string | null }
   source: import('./calendarSync/contracts').CalendarSource
   nativeCategory?: NativeCalendarEventCategory
   isHoliday?: boolean
@@ -457,8 +469,12 @@ function readCalendarEvents(value: unknown): CalendarEvent[] {
       if (typeof reminder.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminder.time)) return []
       return [{ id: reminder.id, date: reminder.date, time: reminder.time }]
     }) : []
+    const sendTo = source === 'local' && type === 'event' && Array.isArray(event.sendTo)
+      ? (['google', 'outlook'] as const).filter((provider) => event.sendTo?.includes(provider))
+      : []
     return [{
       id: event.id,
+      ...(sendTo.length > 0 ? { sendTo, ...(typeof event.sendError === 'string' ? { sendError: event.sendError.slice(0, 500) } : {}) } : {}),
       source,
       accountId: source !== 'local' && typeof event.accountId === 'string' ? event.accountId : null,
       calendarId: source !== 'local' && typeof event.calendarId === 'string' ? event.calendarId : null,

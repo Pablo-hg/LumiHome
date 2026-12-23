@@ -94,7 +94,7 @@ const mobileEnglish = {
   'Título': 'Title', 'Contenido': 'Content', 'Añadir nota': 'Add note', 'Sin título': 'Untitled', 'Dibujo local': 'Local drawing',
   'Este dibujo puede verse y conservarse, pero su edición se realiza en la tablet.': 'This drawing can be viewed and kept here, but it must be edited on the tablet.',
   'Editar': 'Edit', 'Desfijar': 'Unpin', 'Fijar': 'Pin', 'Archivar': 'Archive', 'Eliminar': 'Delete', 'No hay notas activas.': 'There are no active notes.',
-  'Eventos y tareas locales': 'Local events and tasks', 'Se guarda solo en la tablet.': 'Saved on the tablet only.', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
+  'Eventos y tareas locales': 'Local events and tasks', 'Se guarda solo en la tablet.': 'Saved on the tablet only.', 'Guardar también en': 'Also save to', 'Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.': 'If unticked, it stays on the tablet only. The tablet sends it; after that, change or delete it there.', 'Pendiente de enviar a {{name}}': 'Waiting to be sent to {{name}}', 'No se ha podido enviar a {{name}}': 'Could not send it to {{name}}', 'Tipo': 'Type', 'Evento': 'Event', 'Tarea': 'Task', 'Cumpleaños': 'Birthday', 'Fecha': 'Date', 'Hora': 'Time', 'Añadir al calendario': 'Add to calendar', 'Todo el día': 'All day',
   'Reabrir': 'Reopen', 'Completar': 'Complete', 'Cambiar título': 'Change title', 'No hay eventos todavía.': 'There are no events yet.',
   'Alarmas y temporizadores': 'Alarms and timers', 'Nombre': 'Name', 'Alarma': 'Alarm', 'Crear alarma diaria': 'Create daily alarm', 'Activa': 'Enabled', 'Desactivada': 'Disabled', 'Desactivar': 'Disable', 'Activar': 'Enable', 'No hay alarmas.': 'There are no alarms.',
   'Temporizador': 'Timer', 'Minutos': 'Minutes', 'Añadir temporizador': 'Add timer', 'se inicia desde la tablet': 'started from the tablet', 'No hay temporizadores.': 'There are no timers.',
@@ -472,6 +472,35 @@ function isLocalEvent(event) {
   return !event.source || event.source === 'local'
 }
 
+const calendarProviderNames = { google: 'Google', outlook: 'Outlook' }
+
+function connectedCalendarProviders() {
+  const accounts = Array.isArray(dashboard.calendarAccounts) ? dashboard.calendarAccounts : []
+  return Object.keys(calendarProviderNames).filter((provider) => accounts.some((account) => account.provider === provider && account.enabled !== false))
+}
+
+// La tablet guarda una copia por cuenta; en la lista basta con una fila si son iguales.
+function joinCalendarCopies(events) {
+  const instant = (date, time, timeZone) => {
+    const utc = Date.parse(`${date}T${time}:00Z`)
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || tabletTimeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(utc))
+      const value = (type) => parts.find((part) => part.type === type).value
+      return utc * 2 - Date.parse(`${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}:00Z`)
+    } catch { return `${date}T${time} ${timeZone}` }
+  }
+  const key = (event) => JSON.stringify([event.title, event.allDay, event.allDay ? [event.date, event.endDate] : [instant(event.date, event.startTime, event.timeZone), instant(event.endDate || event.date, event.endTime, event.timeZone)]])
+  const outlook = new Map()
+  for (const event of events) if (event.source === 'outlook') outlook.set(key(event), [...(outlook.get(key(event)) ?? []), event])
+  const hidden = new Set()
+  const both = new Set()
+  if (outlook.size) for (const event of events) {
+    const twin = event.source === 'google' ? outlook.get(key(event))?.shift() : null
+    if (twin) { hidden.add(twin.id); both.add(event.id) }
+  }
+  return events.filter((event) => !hidden.has(event.id)).map((event) => both.has(event.id) ? { ...event, inBothCalendars: true } : event)
+}
+
 function calendarToday() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tabletTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
   const value = (type) => parts.find((part) => part.type === type).value
@@ -501,7 +530,8 @@ function reminderFields(reminder) {
 }
 
 function renderCalendar() {
-  const events = [...dashboard.calendarEvents].sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
+  const providers = connectedCalendarProviders()
+  const events = joinCalendarCopies(dashboard.calendarEvents).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
   const today = calendarToday()
   const item = calendarEditing ?? { type: 'event', title: '', date: today, endDate: today, startTime: '09:00', endTime: '10:00', recurrence: 'none', allDay: false, location: '', notes: '', reminders: [], timeZone: tabletTimeZone }
   const options = (values, selected) => values.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}>${tr(label)}</option>`).join('')
@@ -516,10 +546,11 @@ function renderCalendar() {
       <label>${tr('Fecha de fin')}<input name="endDate" type="date" value="${escapeHtml(item.endDate || item.date)}" required /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de inicio')}<input name="startTime" type="time" value="${escapeHtml(item.startTime || '09:00')}" ${item.allDay ? '' : 'required'} /></label>
       <label class="calendar-time-field" ${item.allDay ? 'hidden' : ''}>${tr('Hora de fin')}<input name="endTime" type="time" value="${escapeHtml(item.endTime || '10:00')}" ${item.allDay ? '' : 'required'} /></label>
-      <small class="full muted">${tr('Se guarda solo en la tablet.')} ${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
+      <small class="full muted"><span class="calendar-local-only" ${providers.length && item.type === 'event' ? 'hidden' : ''}>${tr('Se guarda solo en la tablet.')} </span>${escapeHtml(tr(item.timeZone && item.timeZone !== tabletTimeZone ? 'Zona horaria: {{zone}}' : 'Hora de la tablet ({{zone}})', { zone: item.timeZone || tabletTimeZone }))}</small>
       <label class="full">${tr('Lugar')}<input name="location" maxlength="100" value="${escapeHtml(item.location || '')}" /></label>
       <label class="full">${tr('Notas')}<textarea name="notes" maxlength="500">${escapeHtml(item.notes || '')}</textarea></label>
       <fieldset class="full calendar-reminders"><legend>${tr('Recordatorios')}</legend><div id="calendar-reminder-list">${(item.reminders || []).map(reminderFields).join('')}</div><button type="button" class="secondary-button" data-action="add-calendar-reminder">+ ${tr('Añadir aviso')}</button></fieldset>
+      ${providers.length ? `<fieldset class="full calendar-publish" ${item.type === 'event' ? '' : 'hidden'}><legend>${tr('Guardar también en')}</legend><div>${providers.map((provider) => `<label class="toggle"><input name="sendTo" type="checkbox" value="${provider}" ${(item.sendTo ?? []).includes(provider) ? 'checked' : ''} />${calendarProviderNames[provider]}</label>`).join('')}</div><small class="muted">${tr('Sin marcar, se guarda solo en la tablet. Lo envía la tablet y después se cambia o se borra allí.')}</small></fieldset>` : ''}
       <div class="full actions"><button class="primary-button" type="submit">${tr(calendarEditing ? 'Guardar evento' : 'Añadir al calendario')}</button><button type="button" data-action="cancel-calendar-edit">${tr('Cancelar')}</button></div>
     </form>
     <div class="item-list">${events.length ? events.map((event) => {
@@ -528,7 +559,7 @@ function renderCalendar() {
       const dateRange = endDate === event.date ? event.date : `${event.date} → ${endDate}`
       const id = escapeHtml(event.id)
       const local = isLocalEvent(event)
-      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : `${escapeHtml(event.startTime)}–${escapeHtml(event.endTime)}`} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}${!event.allDay && event.timeZone && event.timeZone !== tabletTimeZone ? ` · ${escapeHtml(event.timeZone)}` : ''}</small><br><small>${local ? tr('Calendario local') : `${event.source === 'google' ? 'Google Calendar' : 'Outlook'} · ${tr('Solo lectura · edita en el calendario de origen')}`}${!local && event.syncStatus !== 'synced' ? ` · ${tr('Sincronización pendiente o con error')}` : ''}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div>${local ? `<div class="actions">${event.type === 'task' && (!event.recurrence || event.recurrence === 'none' || event.completed) ? `<button data-action="toggle-event" data-id="${id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}<button data-action="edit-event" data-id="${id}">${tr('Editar evento')}</button><button class="danger" data-action="delete-event" data-id="${id}">${tr('Eliminar')}</button></div>` : ''}</article>`
+      return `<article class="item calendar-item ${timing.ended ? 'is-ended' : ''}"><div class="item-row"><div><strong>${event.completed ? '✓ ' : ''}${escapeHtml(event.title)}</strong><br><small>${escapeHtml(dateRange)} · ${event.allDay ? tr('Todo el día') : `${escapeHtml(event.startTime)}–${escapeHtml(event.endTime)}`} · ${tr(event.type === 'task' ? 'Tarea' : event.type === 'birthday' ? 'Cumpleaños' : 'Evento')}${!event.allDay && event.timeZone && event.timeZone !== tabletTimeZone ? ` · ${escapeHtml(event.timeZone)}` : ''}</small><br><small>${local ? event.sendTo?.length ? tr(event.sendError ? 'No se ha podido enviar a {{name}}' : 'Pendiente de enviar a {{name}}', { name: event.sendTo.map((provider) => calendarProviderNames[provider] ?? '').join(', ') }) : tr('Calendario local') : `${event.inBothCalendars ? 'Google Calendar · Outlook' : event.source === 'google' ? 'Google Calendar' : 'Outlook'} · ${tr('Solo lectura · edita en el calendario de origen')}`}${!local && event.syncStatus !== 'synced' ? ` · ${tr('Sincronización pendiente o con error')}` : ''}</small><span class="calendar-event-status ${timing.ended ? 'is-ended' : timing.status === 'Vencida' ? 'is-overdue' : ''}">${escapeHtml(translateCalendarTiming(timing.durationLabel))} · ${escapeHtml(translateCalendarTiming(timing.status))}</span></div></div>${local ? `<div class="actions">${event.type === 'task' && (!event.recurrence || event.recurrence === 'none' || event.completed) ? `<button data-action="toggle-event" data-id="${id}">${tr(event.completed ? 'Reabrir' : 'Completar')}</button>` : ''}<button data-action="edit-event" data-id="${id}">${tr('Editar evento')}</button><button class="danger" data-action="delete-event" data-id="${id}">${tr('Eliminar')}</button></div>` : ''}</article>`
     }).join('') : `<div class="empty card">${tr('No hay eventos todavía.')}</div>`}</div>`
 }
 
@@ -719,6 +750,10 @@ async function handleSubmit(event) {
     const reminders = [...form.querySelectorAll('[data-reminder-id]')].map((row) => ({ id: row.dataset.reminderId, date: row.querySelector('[name="reminderDate"]').value, time: row.querySelector('[name="reminderTime"]').value }))
     if (reminders.some((reminder) => !reminder.date || !validTime(reminder.time))) return
     const item = { ...(previous || { id: localId(), createdAt: now, color: 'sun' }), source: 'local', accountId: null, calendarId: null, externalId: null, externalVersion: null, syncStatus: 'local', type, recurrence: data.get('recurrence'), completed: type === 'task' && Boolean(previous?.completed), title, date, endDate, startTime, endTime, allDay, timeZone: previous?.timeZone || tabletTimeZone, location: data.get('location'), notes: data.get('notes'), reminders, updatedAt: now }
+    const sendTo = type === 'event' ? data.getAll('sendTo') : []
+    delete item.sendError
+    if (sendTo.length) item.sendTo = sendTo
+    else delete item.sendTo
     const calendarEvents = previous ? dashboard.calendarEvents.map((event) => event.id === previous.id ? item : event) : [...dashboard.calendarEvents, item]
     if (await saveState(tr('Calendario actualizado'), { ...dashboard, calendarEvents })) {
       calendarEditing = null
@@ -1015,6 +1050,11 @@ editorContent.addEventListener('change', (event) => {
     })
     if (event.target.name === 'date' || event.target.name === 'startTime') shiftCalendarReminders(form, event.target)
     if (event.target.name === 'date' && form.elements.endDate.value < event.target.value) form.elements.endDate.value = event.target.value
+    if (event.target.name === 'type' && form.querySelector('.calendar-publish')) {
+      const canPublish = event.target.value === 'event'
+      form.querySelector('.calendar-publish').hidden = !canPublish
+      form.querySelector('.calendar-local-only').hidden = canPublish
+    }
     if (event.target.name === 'type' && event.target.value === 'birthday' && form.elements.recurrence.value === 'none') form.elements.recurrence.value = 'yearly'
   }
   if (event.target.name !== 'nightModeEnabled') return
@@ -1028,7 +1068,7 @@ refreshButton.addEventListener('click', () => {
 document.querySelector('#pair-button').addEventListener('click', () => void beginPairing())
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=20').catch(() => {})
+  if ('serviceWorker' in navigator && location.protocol === 'https:') void navigator.serviceWorker.register('/sw.js?v=21').catch(() => {})
   if (!credential && pairingToken) {
     showOnly('pair')
     setConnection(false, tr('Pendiente de autorización'))

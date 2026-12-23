@@ -3,6 +3,10 @@ import { parseNoteList } from '../noteList'
 import { assistantDateText } from './dateText'
 import type { AssistantCommand } from './contracts'
 import { DEFAULT_ALARM_SOUND } from '../alarmSounds'
+import { joinCalendarCopies } from '../calendarCopies'
+import { withPublishTargets } from '../calendarSync/publish'
+import type { CalendarProviderId } from '../calendarSync/contracts'
+import { providerLabel } from '../calendarSync/repository'
 import { addDaysToDateKey, calendarOccurrenceForDate, eventForOccurrence, toLocalDateKey } from '../calendarRecurrence'
 import type { AlarmWeekday, DashboardPageId, DashboardState, Note } from '../dashboardState'
 import { weatherDescription, type WeatherForecast, type WeatherLocation } from '../weather'
@@ -38,6 +42,8 @@ const unchanged = (state: DashboardState, response: string, openPage?: Dashboard
 
 const formatDateTime = (value: string, language?: SupportedLanguage) => new Intl.DateTimeFormat(activeLocale(language), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 const translateFor = (language?: SupportedLanguage) => (key: TranslationKey, options?: TOptions) => language ? txFor(language, key, options) : appTx(key, options)
+
+export const providerNames = (providers: CalendarProviderId[], language?: SupportedLanguage) => providers.map(providerLabel).join(language === 'en' ? ' and ' : ' y ')
 
 function calendarCaveat(state: DashboardState, language?: SupportedLanguage) {
   const tx = translateFor(language)
@@ -89,7 +95,7 @@ export function executeAssistantCommand(
       return unchanged(state, tx('Hoy es {{date}}.', { date }), 'clock')
     }
     case 'get_daily_summary': {
-      const events = state.calendarEvents.flatMap((event) => {
+      const events = joinCalendarCopies(state.calendarEvents).flatMap((event) => {
         const occurrence = calendarOccurrenceForDate(event, command.args.date)
         return occurrence ? [eventForOccurrence(event, occurrence)] : []
       }).filter((event) => !event.completed && event.syncStatus !== 'pending-delete')
@@ -140,7 +146,7 @@ export function executeAssistantCommand(
       const everyPendingTask = command.args.taskStatus === 'pending'
       const listedSeries = new Set<string>()
       for (let date = from; date <= to; date = addDaysToDateKey(date, 1)) {
-        for (const event of state.calendarEvents) {
+        for (const event of joinCalendarCopies(state.calendarEvents)) {
           if (event.syncStatus === 'pending-delete' || (command.args.type && event.type !== command.args.type) || (command.args.taskStatus === 'completed' ? !event.completed : event.completed)) continue
           const occurrence = calendarOccurrenceForDate(event, date)
           if (!occurrence) continue
@@ -308,7 +314,9 @@ export function executeAssistantCommand(
         startTime: command.args.startTime, endTime: command.args.endTime, allDay: false, timeZone: command.args.timeZone,
         location: '', notes: '', color: 'mint', reminders: [], createdAt: timestamp, updatedAt: timestamp,
       }
-      return { state: { ...state, calendarEvents: [...state.calendarEvents, event] }, response: tx('Evento «{{title}}» creado en el calendario local para {{date}}, de {{start}} a {{end}}.', { title: event.title, date: assistantDateText(event.date, now, event.timeZone, language), start: event.startTime, end: event.endTime }), openPage: 'calendar' }
+      const targets = command.args.sendTo ?? []
+      const created = tx('Evento «{{title}}» creado en el calendario local para {{date}}, de {{start}} a {{end}}.', { title: event.title, date: assistantDateText(event.date, now, event.timeZone, language), start: event.startTime, end: event.endTime })
+      return { state: { ...state, calendarEvents: [...state.calendarEvents, withPublishTargets(event, targets)] }, response: targets.length ? `${created} ${tx('Se enviará a {{name}}.', { name: providerNames(targets, language) })}` : created, openPage: 'calendar' }
     }
     case 'create_task_reminder':
     case 'create_task': {
@@ -389,7 +397,7 @@ export function assistantCommandSummary(command: AssistantCommand, language?: Su
     case 'create_birthday':
       return { title: tx('Crear cumpleaños'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Se repite cada año'), tx('Todo el día · sin aviso'), tx('Destino: calendario local')] }
     case 'create_event':
-      return { title: tx('Crear evento local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Inicio: {{value}}', { value: command.args.startTime }), tx('Fin: {{value}}', { value: command.args.endTime }), tx('Sin aviso'), tx('Destino: calendario local')] }
+      return { title: tx(command.args.sendTo?.length ? 'Crear evento' : 'Crear evento local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Inicio: {{value}}', { value: command.args.startTime }), tx('Fin: {{value}}', { value: command.args.endTime }), tx('Sin aviso'), command.args.sendTo?.length ? tx('Destino: {{name}}', { name: providerNames(command.args.sendTo, language) }) : tx('Destino: calendario local')] }
     case 'create_task_reminder': {
       return { title: tx('Crear tarea local'), details: [tx('Título: {{value}}', { value: command.args.title }), tx('Fecha: {{value}}', { value: assistantDateText(command.args.date, now, command.args.timeZone, language) }), tx('Hora: {{value}}', { value: command.args.time }), tx('Aviso: {{duration}} antes', { duration: formatTimerDuration((command.args.reminderMinutesBefore ?? 60) * 60, language) }), tx('Destino: calendario local')] }
     }

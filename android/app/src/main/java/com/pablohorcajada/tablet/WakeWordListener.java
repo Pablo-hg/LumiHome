@@ -26,8 +26,6 @@ final class WakeWordListener {
 
     private static final String TAG = "WakeWordListener";
     private static final String MODEL = "lumi/hey-lumi.bin";
-    private static final float THRESHOLD = 0.5f;
-    private static final int COOLDOWN_BLOCKS = 25;
     private static final long STOP_TIMEOUT_MILLIS = 1_000;
     private static final long RETRY_MILLIS = 5_000;
 
@@ -125,19 +123,14 @@ final class WakeWordListener {
         private void listen(AudioRecord recorder, WakeWordDetector detector) {
             short[] block = new short[WakeWordDetector.BLOCK_SAMPLES];
             int filled = 0;
-            int cooldown = 0;
+            WakeWordTrigger trigger = new WakeWordTrigger();
             while (active) {
                 int read = recorder.read(block, filled, block.length - filled);
                 if (read < 0) throw new IllegalStateException("El micrófono ha dejado de responder (" + read + ").");
                 filled += read;
                 if (filled < block.length) continue;
                 filled = 0;
-                float score = detector.accept(block);
-                if (cooldown > 0) cooldown--;
-                else if (score >= THRESHOLD && active) {
-                    cooldown = COOLDOWN_BLOCKS;
-                    main.post(() -> detected(this));
-                }
+                if (trigger.accept(detector.accept(block)) && active) main.post(() -> detected(this));
             }
         }
     }

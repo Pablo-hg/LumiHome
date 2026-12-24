@@ -99,7 +99,7 @@ La aplicación está publicada y en uso. Lo que falta o tiene límites conocidos
 
 - **Copias de seguridad:** no hay copia ni restauración de datos.
 - **Google y Outlook:** se pueden consultar los calendarios y elegir a qué cuenta se envía un evento nuevo. Los eventos que ya están en Google u Outlook se modifican o borran desde allí.
-- **«Hey Lumi»:** se ha medido con voces sintéticas; falta medir su acierto con personas y con el micrófono de la tablet.
+- **«Hey Lumi»:** su acierto se ha medido con voces sintéticas; falta medirlo con personas y con el micrófono de la tablet.
 - **Voz sin Internet:** el dictado depende del servicio de voz de Android.
 
 El trabajo pendiente está en las [incidencias abiertas](https://github.com/Pablo-hg/LumiHome/issues) y sus [hitos](https://github.com/Pablo-hg/LumiHome/milestones).
@@ -181,4 +181,4 @@ Proyecto personal de [Pablo Horcajada](https://github.com/Pablo-hg). © Pablo Ho
 - Datos meteorológicos de [Open-Meteo](https://open-meteo.com/) y localidades de [GeoNames](https://www.geonames.org/), con licencia CC BY 4.0.
 - Iconos de [Lucide](https://lucide.dev/), con licencia ISC; algunos proceden de Feather, con licencia MIT.
 - React, Capacitor, i18next, qrcode, Tailwind CSS y daisyUI, con licencia MIT, y NanoHTTPD, con licencia BSD de 3 cláusulas.
-- «Hey Lumi» utiliza la red de representación del habla de Google (Apache 2.0) en la conversión de [openWakeWord](https://github.com/dscripka/openWakeWord). Se entrenó con habla de FLEURS (CC BY 4.0) y voces sintéticas basadas en LibriTTS-R (CC BY 4.0) y Sharvard (CC BY 3.0).
+- «Hey Lumi» utiliza la red de representación del habla de Google (Apache 2.0) en la conversión de [openWakeWord](https://github.com/dscripka/openWakeWord). Se entrenó con habla de FLEURS y Speech Commands (CC BY 4.0) y voces sintéticas basadas en LibriTTS-R y VCTK (CC BY 4.0) y Sharvard (CC BY 3.0), entre otras.

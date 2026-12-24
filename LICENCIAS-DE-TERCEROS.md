@@ -10,9 +10,11 @@ Este archivo acompaña a las versiones publicadas. Al añadir o actualizar una d
 | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com) | Datos del tiempo | CC BY 4.0 |
 | [GeoNames](https://geonames.org) | Búsqueda de localidades | CC BY 4.0 |
-| [FLEURS (Google)](https://huggingface.co/datasets/google/fleurs) | Entrenamiento de «Hey Lumi» | CC BY 4.0 |
+| [FLEURS (Google)](https://huggingface.co/datasets/google/fleurs) | Entrenamiento y pruebas de «Hey Lumi» | CC BY 4.0 |
 | [LibriTTS-R](https://openslr.org/141) | Entrenamiento de «Hey Lumi» | CC BY 4.0 |
 | [Sharvard](https://datashare.ed.ac.uk/handle/10283/574) | Entrenamiento de «Hey Lumi» | CC BY 3.0 |
+| [VCTK](https://datashare.ed.ac.uk/handle/10283/3443) | Entrenamiento de «Hey Lumi» | CC BY 4.0 |
+| [Speech Commands (Google)](https://arxiv.org/abs/1804.03209) | Entrenamiento de «Hey Lumi» | CC BY 4.0 |
 
 `@capacitor/local-notifications` está modificado para que los avisos suenen con la tablet en reposo.
 

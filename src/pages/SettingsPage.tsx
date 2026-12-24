@@ -11,7 +11,6 @@ import { MobileAdminSettings } from '../MobileAdminSettings'
 import { ScreensaverDelaySelect, ScreenTimeoutSelect, SettingsRange, SettingsTextSelect, SettingToggle, TimeSetting } from '../components/settings/SettingsControls'
 import { ThemePicker } from '../components/settings/ThemePicker'
 import { AppUpdateSettings } from '../components/settings/AppUpdateSettings'
-import { LicensesSettings } from '../components/settings/LicensesSettings'
 import { NotificationSettings } from '../components/settings/NotificationSettings'
 import { FactoryResetSetting } from '../components/settings/FactoryResetSetting'
 import type { CalendarAccount } from '../calendarSync/contracts'
@@ -225,7 +224,6 @@ export function SettingsPage({ preferences, widgets, calendarAccounts, onBack, o
         </section>
       </div>
 
-      <LicensesSettings />
     </div>
   )
 }

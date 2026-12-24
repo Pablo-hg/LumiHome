@@ -22,6 +22,7 @@
     <string name="error_storage_value_missing">Falta el valor que se debe guardar.</string>
     <string name="error_storage_write">No se pudieron guardar los datos locales de LumiHome.</string>
     <string name="error_factory_reset">Android no ha permitido borrar los datos. No se ha borrado nada de la tablet.</string>
+    <string name="error_open_android_settings">No se han podido abrir los ajustes de Android.</string>
     <string name="error_storage_remove">No se pudieron eliminar los datos locales solicitados.</string>
     <string name="error_storage_key_invalid">La clave de almacenamiento no es válida.</string>
     <string name="error_voice_microphone_permission">El permiso de micrófono no está concedido.</string>

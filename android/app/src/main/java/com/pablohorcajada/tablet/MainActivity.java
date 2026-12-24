@@ -56,6 +56,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CalendarSecretsPlugin.class);
         registerPlugin(AppLocalePlugin.class);
         registerPlugin(FactoryResetPlugin.class);
+        registerPlugin(SystemPermissionsPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, kioskBackCallback);
         // En DEV se puede salir normalmente con Atrás y cambiar a la app estable.

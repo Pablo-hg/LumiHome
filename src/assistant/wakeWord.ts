@@ -14,11 +14,14 @@ const WakeWord = registerPlugin<WakeWordPlugin>('WakeWord')
 
 export const wakeWordSupported = () => Capacitor.isNativePlatform()
 
+export const checkMicrophonePermission = async () => (await WakeWord.checkPermissions()).microphone
+export const requestMicrophonePermission = async () => (await WakeWord.requestPermissions()).microphone
+
 /** Pide el micrófono al activar el ajuste, para que la escucha pueda empezar sin tocar nada más. */
 export async function requestWakeWordPermission() {
-  let permission = await WakeWord.checkPermissions()
-  if (permission.microphone !== 'granted') permission = await WakeWord.requestPermissions()
-  if (permission.microphone !== 'granted') throw new Error(tx('Activa el permiso de micrófono en Android para que Lumi pueda oírte.'))
+  let microphone = await checkMicrophonePermission()
+  if (microphone !== 'granted') microphone = await requestMicrophonePermission()
+  if (microphone !== 'granted') throw new Error(tx('Activa el permiso de micrófono en Android para que Lumi pueda oírte.'))
 }
 
 export async function setWakeWordEnabled(enabled: boolean) {

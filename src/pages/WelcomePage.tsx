@@ -3,16 +3,17 @@ import { ArrowLeft, Check, MapPin, RefreshCw, Search, Sparkles, WifiOff } from '
 import { CalendarConnectionsPanel } from '../calendarSync/CalendarConnectionsPanel'
 import type { CalendarAccount } from '../calendarSync/contracts'
 import { providerLabel } from '../calendarSync/repository'
-import { NotificationSettings } from '../components/settings/NotificationSettings'
+import { PermissionList } from '../components/settings/PermissionList'
 import { ThemePicker } from '../components/settings/ThemePicker'
 import { MAX_USER_NAME_LENGTH, type DashboardPreferences } from '../dashboardState'
+import { useSystemPermissions } from '../hooks/useSystemPermissions'
 import { useWeatherLocationSearch } from '../hooks/useWeatherLocationSearch'
 import { tx, type SupportedLanguage } from '../i18n'
 import type { TranslationKey } from '../i18n/translations'
 import type { WeatherLocation } from '../weather'
 import './WelcomePage.css'
 
-const STEPS = ['language', 'name', 'location', 'accounts', 'theme', 'alerts', 'done'] as const
+const STEPS = ['language', 'name', 'location', 'accounts', 'theme', 'permissions', 'done'] as const
 type Step = typeof STEPS[number]
 
 const STEP_COPY: Record<Step, { title: TranslationKey; detail: TranslationKey }> = {
@@ -21,7 +22,7 @@ const STEP_COPY: Record<Step, { title: TranslationKey; detail: TranslationKey }>
   location: { title: '¿Dónde vives?', detail: 'Tu ciudad se guarda como Casa y sirve para mostrarte el tiempo.' },
   accounts: { title: '¿Usas Google o Outlook?', detail: 'Conecta tu cuenta para ver aquí sus eventos. Es opcional: el calendario de la tablet funciona sin ninguna.' },
   theme: { title: 'Elige un aspecto', detail: 'Toca un tema para verlo al momento.' },
-  alerts: { title: 'Alarmas y avisos', detail: 'Android necesita tu permiso para que alarmas, temporizadores y recordatorios suenen a su hora.' },
+  permissions: { title: 'Permisos de la tablet', detail: 'Android te preguntará por cada uno. Si alguno abre sus ajustes, actívalo y vuelve atrás.' },
   done: { title: 'Todo listo', detail: 'Las fotos, la voz de Lumi y la conexión con tu móvil te esperan en Ajustes y en sus páginas.' },
 }
 
@@ -54,7 +55,8 @@ export function WelcomePage({ preferences, accounts, homeLocation, onPreferences
   const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine)
   const step = STEPS[index]
   const name = preferences.userName.trim()
-  const answered = step === 'name' ? name !== '' : step === 'location' ? homeLocation !== null : step === 'accounts' ? accounts.length > 0 : true
+  const permissions = useSystemPermissions()
+  const answered = step === 'name' ? name !== '' : step === 'location' ? homeLocation !== null : step === 'accounts' ? accounts.length > 0 : step === 'permissions' ? permissions.missing.length === 0 : true
 
   useEffect(() => {
     if (index > 0) titleRef.current?.focus()
@@ -95,7 +97,7 @@ export function WelcomePage({ preferences, accounts, homeLocation, onPreferences
 
         {step === 'theme' ? <ThemePicker value={preferences.themeId} onChange={(themeId) => onPreferencesChange({ themeId })} /> : null}
 
-        {step === 'alerts' ? <NotificationSettings /> : null}
+        {step === 'permissions' ? <PermissionList {...permissions} /> : null}
 
         {step === 'done' ? <ul className="welcome-summary">
           <li><Check size={18} aria-hidden="true" />{homeLocation ? tx('El tiempo de {{name}}', { name: homeLocation.name }) : tx('Tiempo: sin ubicación por ahora')}</li>

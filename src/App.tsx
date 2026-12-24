@@ -1052,7 +1052,7 @@ function App() {
   }
 
   const wakeWordActive = dashboardReady && dashboardState.preferences.assistantEnabled && dashboardState.preferences.assistantVoiceEnabled
-    && dashboardState.preferences.assistantWakeWordEnabled && !ringingAlert
+    && dashboardState.preferences.assistantWakeWordEnabled && dashboardState.preferences.onboardingCompleted && !ringingAlert
   useWakeWord(wakeWordActive, () => {
     setScreensaverVisible(false)
     registerInteraction()

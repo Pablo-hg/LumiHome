@@ -26,6 +26,7 @@ export interface AssistantPageProps {
   readAloud: boolean
   speechVoice?: string
   assistantLanguage?: SupportedLanguage
+  userName?: string
   now: Date
   /** Hora exacta al enviar la petición; `now` solo avanza por minutos. */
   getNow?: () => Date
@@ -58,11 +59,14 @@ const newMessage = (role: AssistantMessage['role'], text: string, openPage?: Das
   openPage,
 })
 
-export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, getNow, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
+export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', userName = '', now, getNow, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
   const tx = (key: TranslationKey, options?: TOptions) => txFor(assistantLanguage, key, options)
   const inputId = useId()
+  const greeting = () => userName.trim()
+    ? tx('Hola, {{name}}. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.', { name: userName.trim() })
+    : tx('Hola. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.')
   const [messages, setMessages] = useState<AssistantMessage[]>([
-    newMessage('assistant', tx('Hola, Pablo. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.')),
+    newMessage('assistant', greeting()),
   ])
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<{ plan: ValidatedAssistantPlan; sourceText: string } | null>(null)
@@ -520,7 +524,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     noteCandidatesRef.current = []
     setInput('')
     setRequestCount(0)
-    setMessages([newMessage('assistant', tx('Hola, Pablo. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.'))])
+    setMessages([newMessage('assistant', greeting())])
   }
 
   // Without voice, the floating window needs the written controls.
@@ -535,10 +539,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       <button type="button" className="assistant-new-chat" onClick={startNewChat} disabled={processing} title={tx('Nuevo chat')}><MessageSquarePlus size={18} aria-hidden="true" />{tx('Nuevo chat')}</button>
     </div>
     {voiceMode ? <div className={`lumi-voice-indicator ${listening ? 'is-listening' : speaking ? 'is-speaking' : ''}`} role="status" aria-label={listening ? tx('Escuchando') : speaking ? tx('Hablando') : tx('Lumi preparada')}><span aria-hidden="true"><i /><i /><i /><i /><i /></span><small>{listening ? tx('Escuchando') : speaking ? tx('Hablando') : tx('Lumi preparada')}</small></div> : null}
-    {!compact ? <div className="assistant-status" role="status">
-      <span className={enabled ? 'is-ready' : 'is-disabled'}><i />{enabled ? tx('Peticiones locales · voz según el dispositivo') : tx('Desactivado')}</span>
-      <small>{tx('{{count}}/30 peticiones · el chat se conserva al cambiar de página', { count: requestCount })}</small>
-    </div> : null}
+    {!compact && !enabled ? <div className="assistant-status" role="status"><span className="is-disabled"><i />{tx('Desactivado')}</span></div> : null}
 
     <div className="assistant-log" ref={logRef} role="log" aria-live="polite" aria-label={tx('Conversación del Asistente')}>
       {messages.map((message) => <article key={message.id} className={`assistant-message is-${message.role}`}>

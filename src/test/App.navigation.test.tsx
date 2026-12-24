@@ -260,7 +260,7 @@ describe('navegación y flujos principales', () => {
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'Ir a Ajustes' }))
-    const appLanguageSection = screen.getByRole('region', { name: 'Idioma' })
+    const appLanguageSection = screen.getByRole('region', { name: 'Nombre e idioma' })
     await user.selectOptions(within(appLanguageSection).getByRole('combobox'), 'en')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Settings' })).toBeVisible())

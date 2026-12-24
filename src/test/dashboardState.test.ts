@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DASHBOARD_PAGES, DASHBOARD_THEMES, loadDashboardState, saveDashboardState } from '../dashboardState'
 
 describe('migraciones del estado', () => {
@@ -8,6 +8,15 @@ describe('migraciones del estado', () => {
     for (const clockWidgetStyle of [undefined, null, 'unknown', {}, 42]) {
       expect(loadDashboardState(JSON.stringify({ preferences: { clockWidgetStyle } })).preferences.clockWidgetStyle).toBe('digital')
     }
+  })
+
+  it('solo muestra la bienvenida en una instalación nueva y conserva el saludo de quien actualiza', async () => {
+    expect(loadDashboardState(JSON.stringify({ notes: [] })).preferences).toMatchObject({ onboardingCompleted: true, userName: 'Pablo' })
+    expect(loadDashboardState(JSON.stringify({ preferences: { onboardingCompleted: false, userName: '' } })).preferences).toMatchObject({ onboardingCompleted: false, userName: '' })
+    // El módulo sin los valores que fija setup.ts para el resto de pruebas.
+    vi.resetModules()
+    const fresh = await import('../dashboardState')
+    expect(fresh.loadDashboardState().preferences).toMatchObject({ onboardingCompleted: false, userName: '' })
   })
 
   it('migra una nota simple de v1 y habilita las páginas añadidas después', () => {

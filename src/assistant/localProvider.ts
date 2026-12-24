@@ -1,6 +1,6 @@
 import { interpretTaskReminder } from './taskReminder'
 import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenCalendarTargets, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
-import { InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
+import { AssistantNotUnderstood, InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
 import { interpretChangePhrase } from './changePhrases'
 import { interpretEverydayPhrase, rewriteBeforeInterpreting, withoutCourtesy } from './everydayPhrases'
 import type { AssistantProvider } from './provider'
@@ -450,6 +450,6 @@ export class LocalAssistantProvider implements AssistantProvider {
       return proposal({ type: 'get_local_help', args: { topic: request.text.trim().slice(0, 200) } }, tx('Buscar instrucciones incluidas en la aplicación.'))
     }
 
-    throw new InvalidAssistantCommandError(tx('No he entendido la petición en modo local. Prueba una de las sugerencias o abre el módulo manual.'))
+    throw new AssistantNotUnderstood(tx('No he entendido la petición. ¿Puedes escribirla de otra forma?'))
   }
 }

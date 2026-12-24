@@ -138,6 +138,10 @@ export class LocalAssistantProvider implements AssistantProvider {
       return proposal({ type: 'search_tasks', args: { query } }, tx('Buscar tareas por título.'))
     }
 
+    if (/^[¿¡]?(?:(?:sabes|recuerdas|te acuerdas de|dime|do you know|tell me) )?(?:como me llamo(?: yo)?|cual es mi nombre|mi nombre|quien soy(?: yo)?|what(?:'s|’s| is) my name|what my name is|my name|who am i|who i am)\s*[?.!]*$/.test(text)) {
+      return proposal({ type: 'get_user_name', args: {} }, tx('Consultar tu nombre.'))
+    }
+
     if (/\b(?:que hora es|dime la hora|what time is it|what is the time)\b/.test(text)) {
       return proposal({ type: 'get_current_datetime', args: { part: 'time' } }, tx('Consultar la hora del dispositivo.'))
     }

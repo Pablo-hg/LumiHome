@@ -296,6 +296,10 @@ export function executeAssistantCommand(
     }
     case 'get_local_help':
       return unchanged(state, helpForTopic(command.args.topic, language))
+    case 'get_user_name': {
+      const name = state.preferences.userName.trim()
+      return unchanged(state, name ? tx('Te llamas {{name}}.', { name }) : tx('Aún no sé cómo te llamas. Puedes escribir tu nombre en Ajustes, en «Nombre e idioma».'))
+    }
     case 'read_list':
       return unchanged(state, readList(state, command.args.list, language, tx), 'notes')
     case 'delete_calendar_item':

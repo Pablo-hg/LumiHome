@@ -1188,6 +1188,9 @@ const english = {
   'Los permisos se piden en la aplicación Android.': 'Permissions are requested in the Android app.',
   'No se han podido comprobar los permisos.': 'Permissions could not be checked.',
   'No se ha podido pedir el permiso. Inténtalo otra vez.': 'The permission could not be requested. Try again.',
+  'Consultar tu nombre.': 'Check your name.',
+  'Te llamas {{name}}.': 'Your name is {{name}}.',
+  'Aún no sé cómo te llamas. Puedes escribir tu nombre en Ajustes, en «Nombre e idioma».': 'I do not know your name yet. You can enter it in Settings, under “Name and language”.',
 } as const
 
 export type TranslationKey = keyof typeof english

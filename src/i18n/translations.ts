@@ -1174,6 +1174,17 @@ const english = {
   'La credencial de conexión no está disponible. Vuelve a conectar la cuenta.': 'The connection credential is unavailable. Reconnect the account.',
   'No se pudo sincronizar el calendario.': 'The calendar could not be synced.',
   'No se pudo realizar la primera sincronización.': 'The initial sync could not be completed.',
+  'Licencias': 'Licences',
+  'LumiHome incluye programas y datos de otras personas. Aquí están sus autores y sus licencias.': 'LumiHome includes software and data made by other people. Their authors and licences are listed here.',
+  'Ver licencias': 'Show licences',
+  'Ocultar licencias': 'Hide licences',
+  'Datos': 'Data',
+  'Programas': 'Software',
+  'Datos del tiempo': 'Weather data',
+  'Búsqueda de localidades': 'Location search',
+  'Entrenamiento de «Hey Lumi»': '“Hey Lumi” training',
+  'Modificado para que los avisos suenen con la tablet en reposo.': 'Modified so that alerts sound while the tablet is idle.',
+  'Red de voz de «Hey Lumi», convertida a un formato propio y ampliada con un clasificador entrenado para esta frase.': '“Hey Lumi” speech network, converted to a custom format and extended with a classifier trained for this phrase.',
 } as const
 
 export type TranslationKey = keyof typeof english

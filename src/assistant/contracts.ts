@@ -88,6 +88,14 @@ export class InvalidAssistantCommandError extends Error {
   }
 }
 
+/** Lumi no reconoce ninguna acción en la frase, así que conviene pedir que se repita. */
+export class AssistantNotUnderstood extends InvalidAssistantCommandError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AssistantNotUnderstood'
+  }
+}
+
 const WRITE_COMMANDS = new Set<AssistantCommandType>(['request_note_rename', 'rename_local_note', 'request_event_change', 'update_local_event', 'request_task_change', 'update_local_task', 'create_note', 'create_birthday', 'create_event', 'create_task', 'create_task_reminder', 'create_alarm', 'start_timer'])
 const PERIODS = new Set(['now', 'today', 'tomorrow', 'next_week'])
 

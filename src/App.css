@@ -5158,13 +5158,35 @@
 }
 .settings-select-row {
   align-items: center;
-  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-control);
+  border: var(--ui-outline-width, 1px) solid var(--ui-border);
   color: #dce4f5;
   display: flex;
   font-size: 0.86rem;
   justify-content: space-between;
-  margin: 0 4px;
-  padding: 14px 4px;
+  padding: 12px 14px;
+}
+.settings-select-row input {
+  background: var(--ui-panel-solid);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-control, 10px);
+  box-sizing: border-box;
+  color: var(--ui-text);
+  flex: 0 1 260px;
+  font: inherit;
+  min-height: 36px;
+  min-width: 0;
+  padding: 7px 12px;
+}
+.assistant-voice-settings {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 10px;
+}
+.assistant-voice-settings > .settings-select-row {
+  box-sizing: border-box;
+  width: 100%;
 }
 .settings-select-row select {
   appearance: auto;
@@ -6094,9 +6116,6 @@
   .settings-section .settings-icon {
     height: 36px;
     width: 36px;
-  }
-  .settings-select-row {
-    padding: 8px 4px;
   }
   .page-toggle-list {
     gap: 8px;
@@ -8425,13 +8444,6 @@
   gap: 10px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 12px;
-}
-.page-navigation-settings .settings-select-row {
-  background: var(--ui-control);
-  border: var(--ui-outline-width, 1px) solid var(--ui-border);
-  border-radius: var(--ui-radius-control, 16px);
-  margin: 0;
-  padding: 12px 14px;
 }
 .page-navigation-settings .toggle-row {
   grid-column: 1 / -1;

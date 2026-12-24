@@ -109,7 +109,7 @@ import { calendarRelay } from './calendarSync/relayClient'
 import { readCalendarConnectionToken, removeCalendarConnectionToken, writeCalendarConnectionToken } from './calendarSync/secretVault'
 import { CalendarConnectionsPanel } from './calendarSync/CalendarConnectionsPanel'
 import type { CalendarAccount, CalendarOutboxEntry, CalendarProviderId, CalendarSyncResult, SyncedCalendar } from './calendarSync/contracts'
-import { fetchWeatherForecast, isWeatherHourDay, searchWeatherLocations, weatherErrorMessage, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from './weather'
+import { fetchWeatherForecast, isWeatherHourDay, weatherDescription, withoutPastForecast, type WeatherForecast, type WeatherLocation } from './weather'
 import { externalEventForTablet } from './calendarTimeZone'
 import { joinCalendarCopies } from './calendarCopies'
 import { canPublishCalendarEvent, connectedCalendarProviders, pendingPublications, publicationKey, settlePublications, withPublishTargets } from './calendarSync/publish'
@@ -132,6 +132,8 @@ import { AppShell } from './app/AppShell'
 import { SettingsPage } from './pages/SettingsPage'
 import { AssistantPage, type AssistantPageHandle } from './pages/AssistantPage'
 import { PageHeader } from './components/PageHeader'
+import { WelcomePage } from './pages/WelcomePage'
+import { useWeatherLocationSearch } from './hooks/useWeatherLocationSearch'
 import { nativeCalendarEventsForYears } from './nativeCalendarDates'
 import { activeLocale, dateFormatter, setAppLanguage, tx, txFor } from './i18n'
 import type { TranslationKey } from './i18n/translations'
@@ -148,6 +150,7 @@ import './components/ClockStyles.css'
 import './appearanceSystem.css'
 import './calendarEvents.css'
 import './themeConsistency.css'
+import './pageAlignment.css'
 
 type SimulatedAlert = { id: string; title: string; body: string }
 const HANDS_FREE_CLOSE_DELAY_MS = 15_000
@@ -532,7 +535,7 @@ function App() {
 
   useEffect(() => {
     const preferences = dashboardState.preferences
-    if (!preferences.screensaverEnabled || screen !== 'home' || interactionLocked || ringingAlert || simulatedAlert) {
+    if (!preferences.onboardingCompleted || !preferences.screensaverEnabled || screen !== 'home' || interactionLocked || ringingAlert || simulatedAlert) {
       return
     }
     return afterInactivity(() => setScreensaverVisible(true), preferences.screensaverDelaySeconds * 1_000)
@@ -1237,6 +1240,22 @@ function App() {
     return <main className="tablet-shell" data-theme={activeThemeId} aria-busy="true" />
   }
 
+  if (!dashboardState.preferences.onboardingCompleted) {
+    return <AppShell themeId={activeThemeId} nightModeActive={nightModeActive} pageNavigationStyle={dashboardState.preferences.pageNavigationStyle} pageNavigationPosition={dashboardState.preferences.pageNavigationPosition} showPageNavigationLabels={dashboardState.preferences.showPageNavigationLabels}>
+      <WelcomePage
+        preferences={dashboardState.preferences}
+        accounts={dashboardState.calendarAccounts}
+        homeLocation={homeWeatherLocation}
+        onPreferencesChange={updatePreferences}
+        onHomeLocationChange={(location) => setDashboardState((current) => ({ ...current, weatherLocations: [location], homeWeatherLocationId: location.id, selectedWeatherLocationId: location.id }))}
+        onConnectAccount={connectCalendarAccount}
+        onSyncAccount={syncCalendarAccount}
+        onDisconnectAccount={disconnectCalendarAccount}
+        onFinish={() => updatePreferences({ onboardingCompleted: true })}
+      />
+    </AppShell>
+  }
+
   return (
     <AppShell
       themeId={activeThemeId}
@@ -1264,6 +1283,7 @@ function App() {
           readAloud={dashboardState.preferences.assistantReadAloud}
           speechVoice={dashboardState.preferences.assistantVoices[dashboardState.preferences.assistantLanguage]}
           assistantLanguage={dashboardState.preferences.assistantLanguage}
+          userName={dashboardState.preferences.userName}
           now={now}
           getNow={currentTime}
           calendarProviders={connectedCalendarProviders(dashboardState.calendarAccounts)}
@@ -1281,6 +1301,7 @@ function App() {
             time={time}
             date={date}
             widgets={dashboardState.widgets}
+            userName={dashboardState.preferences.userName}
             clockWidgetStyle={dashboardState.preferences.clockWidgetStyle}
             onClockWidgetStyleChange={(clockWidgetStyle) => updatePreferences({ clockWidgetStyle })}
             notes={dashboardState.notes}
@@ -1340,6 +1361,7 @@ function App() {
           />
         ) : screen === 'settings' ? (
           <SettingsPage
+            calendarAccounts={dashboardState.calendarAccounts}
             preferences={dashboardState.preferences}
             widgets={dashboardState.widgets}
             onBack={() => goTo('home')}
@@ -1367,6 +1389,7 @@ function App() {
             readAloud={dashboardState.preferences.assistantReadAloud}
             speechVoice={dashboardState.preferences.assistantVoices[dashboardState.preferences.assistantLanguage]}
             assistantLanguage={dashboardState.preferences.assistantLanguage}
+            userName={dashboardState.preferences.userName}
             visible={assistantPopupOpen}
             compact
             voiceMode={assistantVoiceMode}
@@ -1416,6 +1439,7 @@ function DashboardPage({
   time,
   date,
   widgets,
+  userName,
   clockWidgetStyle,
   onClockWidgetStyleChange,
   notes,
@@ -1478,6 +1502,7 @@ function DashboardPage({
   time: string
   date: string
   widgets: import('./widgetLayout').DashboardWidget[]
+  userName: string
   clockWidgetStyle: ClockWidgetStyle
   onClockWidgetStyleChange: (style: ClockWidgetStyle) => void
   notes: Note[]
@@ -1540,7 +1565,7 @@ function DashboardPage({
   if (page.id === 'gallery') return <GalleryPage photos={galleryPhotos} onAddPhotos={onAddGalleryPhotos} onMoveToTrash={onMoveGalleryPhotoToTrash} onMoveSelectionToTrash={onMoveGalleryPhotosToTrash} onRestore={onRestoreGalleryPhoto} onPermanentlyDelete={onPermanentlyDeleteGalleryPhoto} onEditingChange={onEditingChange} />
   if (page.id === 'weather') return <WeatherPage locations={weatherLocations} homeLocationId={homeWeatherLocationId} selectedLocationId={selectedWeatherLocationId} forecasts={weatherForecasts} loading={weatherLoading} errors={weatherErrors} onAddLocation={onAddWeatherLocation} onRemoveLocation={onRemoveWeatherLocation} onSetHomeLocation={onSetHomeWeatherLocation} onSelectLocation={onSelectWeatherLocation} onRefresh={onRefreshWeather} onEditingChange={onEditingChange} />
   if (page.id === 'notes') return <NotesPage notes={notes} onCreateNote={onCreateNote} onUpdateNote={onUpdateNote} onArchiveNote={onArchiveNote} onRestoreNote={onRestoreNote} onDeleteNote={onDeleteNote} onPreviewNotification={onPreviewNotification} onEditingChange={onEditingChange} />
-  return <GridDashboard clockWidgetStyle={clockWidgetStyle} now={now} time={time} date={date} widgets={widgets} notes={notes} alarms={alarms} calendarEvents={calendarEvents} calendars={externalCalendars} showUpcomingCalendarHolidays={showUpcomingCalendarHolidays} homeWeatherLocation={weatherLocations.find((location) => location.id === homeWeatherLocationId) ?? weatherLocations[0] ?? null} homeWeatherForecast={weatherForecasts[homeWeatherLocationId ?? weatherLocations[0]?.id ?? ''] ?? null} weatherLoading={Boolean(weatherLoading[homeWeatherLocationId ?? weatherLocations[0]?.id ?? ''])} onOpenNotes={onOpenNotes} onOpenWeather={onOpenWeather} onOpenCalendar={onOpenCalendar} onOpenAssistant={onOpenAssistant} onChangeWidgetLayout={onChangeWidgetLayout} onEditingChange={onEditingChange} />
+  return <GridDashboard userName={userName} clockWidgetStyle={clockWidgetStyle} now={now} time={time} date={date} widgets={widgets} notes={notes} alarms={alarms} calendarEvents={calendarEvents} calendars={externalCalendars} showUpcomingCalendarHolidays={showUpcomingCalendarHolidays} homeWeatherLocation={weatherLocations.find((location) => location.id === homeWeatherLocationId) ?? weatherLocations[0] ?? null} homeWeatherForecast={weatherForecasts[homeWeatherLocationId ?? weatherLocations[0]?.id ?? ''] ?? null} weatherLoading={Boolean(weatherLoading[homeWeatherLocationId ?? weatherLocations[0]?.id ?? ''])} onOpenNotes={onOpenNotes} onOpenWeather={onOpenWeather} onOpenCalendar={onOpenCalendar} onOpenAssistant={onOpenAssistant} onChangeWidgetLayout={onChangeWidgetLayout} onEditingChange={onEditingChange} />
 }
 
 function GalleryScreensaver({ photo, now, time, date, calendarEvents, calendars, onDismiss }: { photo: GalleryPhoto | undefined; now: Date; time: string; date: string; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; onDismiss: () => void }) {
@@ -1780,10 +1805,10 @@ function resizeWidgetFromEdge(initial: WidgetPosition, direction: WidgetResizeDi
 
 const greetingFor = (now: Date) => {
   const hour = now.getHours()
-  return hour >= 6 && hour < 14 ? 'Buenos días, Pablo' : hour >= 14 && hour < 21 ? 'Buenas tardes, Pablo' : 'Buenas noches, Pablo'
+  return hour >= 6 && hour < 14 ? 'Buenos días' : hour >= 14 && hour < 21 ? 'Buenas tardes' : 'Buenas noches'
 }
 
-function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alarms, calendarEvents, calendars, showUpcomingCalendarHolidays, homeWeatherLocation, homeWeatherForecast, weatherLoading, onOpenNotes, onOpenWeather, onOpenCalendar, onOpenAssistant, onChangeWidgetLayout, onEditingChange }: { clockWidgetStyle: ClockWidgetStyle; now: Date; time: string; date: string; widgets: import('./widgetLayout').DashboardWidget[]; notes: Note[]; alarms: Alarm[]; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; showUpcomingCalendarHolidays: boolean; homeWeatherLocation: WeatherLocation | null; homeWeatherForecast: WeatherForecast | null; weatherLoading: boolean; onOpenNotes: (noteId?: string) => void; onOpenWeather: () => void; onOpenCalendar: (date?: string) => void; onOpenAssistant: () => void; onChangeWidgetLayout: (widgetId: DashboardWidgetId, orientation: DashboardOrientation, patch: Partial<WidgetPosition>) => void; onEditingChange: (isEditing: boolean) => void }) {
+function GridDashboard({ userName, clockWidgetStyle, now, time, date, widgets, notes, alarms, calendarEvents, calendars, showUpcomingCalendarHolidays, homeWeatherLocation, homeWeatherForecast, weatherLoading, onOpenNotes, onOpenWeather, onOpenCalendar, onOpenAssistant, onChangeWidgetLayout, onEditingChange }: { userName: string; clockWidgetStyle: ClockWidgetStyle; now: Date; time: string; date: string; widgets: import('./widgetLayout').DashboardWidget[]; notes: Note[]; alarms: Alarm[]; calendarEvents: CalendarEvent[]; calendars: SyncedCalendar[]; showUpcomingCalendarHolidays: boolean; homeWeatherLocation: WeatherLocation | null; homeWeatherForecast: WeatherForecast | null; weatherLoading: boolean; onOpenNotes: (noteId?: string) => void; onOpenWeather: () => void; onOpenCalendar: (date?: string) => void; onOpenAssistant: () => void; onChangeWidgetLayout: (widgetId: DashboardWidgetId, orientation: DashboardOrientation, patch: Partial<WidgetPosition>) => void; onEditingChange: (isEditing: boolean) => void }) {
   const orientation = useDashboardOrientation()
   const [isEditing, setIsEditing] = useState(false)
   const [selectedWidgetId, setSelectedWidgetId] = useState<DashboardWidgetId | null>(null)
@@ -2029,7 +2054,7 @@ function GridDashboard({ clockWidgetStyle, now, time, date, widgets, notes, alar
       <header className="dashboard-header">
         <div>
           <p className="eyebrow">LumiHome</p>
-          <p className="welcome">{tx(greetingFor(now))}</p>
+          <p className="welcome">{tx(greetingFor(now))}{userName.trim() ? `, ${userName.trim()}` : ''}</p>
         </div>
       </header>
       {isEditing ? <div className="widget-editor-banner" data-swipe-block><span>{tx('Arrastra para mover · arrastra los bordes para ajustar')}</span><button type="button" onClick={finishEditing}><Check size={17} />{tx('Listo')}</button></div> : null}
@@ -2690,10 +2715,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
   onRefresh: (location: WeatherLocation) => void
   onEditingChange: (isEditing: boolean) => void
 }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<WeatherLocation[]>([])
-  const [isSearching, setIsSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
+  const { query, setQuery, results, isSearching, searchError } = useWeatherLocationSearch()
   const selectedLocation = locations.find((location) => location.id === selectedLocationId) ?? locations.find((location) => location.id === homeLocationId) ?? locations[0] ?? null
   const forecast = selectedLocation ? forecasts[selectedLocation.id] : null
   const isLoading = selectedLocation ? Boolean(loading[selectedLocation.id]) : false
@@ -2701,33 +2723,9 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
   const hourlyForecast = forecast?.hourly.slice(0, 12) ?? []
   const todayForecast = forecast?.daily[0]
 
-  useEffect(() => {
-    const normalizedQuery = query.trim()
-    if (normalizedQuery.length < 2) return
-    const controller = new AbortController()
-    const timeout = window.setTimeout(async () => {
-      setIsSearching(true)
-      setSearchError('')
-      try {
-        setResults(await searchWeatherLocations(normalizedQuery, controller.signal))
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          setSearchError(weatherErrorMessage(error, tx('No se pudo buscar la ubicación.')))
-        }
-      } finally {
-        if (!controller.signal.aborted) setIsSearching(false)
-      }
-    }, 350)
-    return () => {
-      controller.abort()
-      window.clearTimeout(timeout)
-    }
-  }, [query])
-
   const addLocation = (location: WeatherLocation) => {
     onAddLocation(location)
     setQuery('')
-    setResults([])
     onEditingChange(false)
   }
 
@@ -2752,7 +2750,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
           </div>}
           <div className="weather-location-search">
             <Search size={17} />
-            <input value={query} maxLength={100} placeholder={tx('Añadir ciudad o código postal')} aria-label={tx('Buscar una ubicación')} onFocus={() => onEditingChange(true)} onBlur={() => onEditingChange(false)} onChange={(event) => { const value = event.target.value; setQuery(value); if (value.trim().length < 2) { setResults([]); setSearchError(''); setIsSearching(false) } }} />
+            <input value={query} maxLength={100} placeholder={tx('Añadir ciudad o código postal')} aria-label={tx('Buscar una ubicación')} onFocus={() => onEditingChange(true)} onBlur={() => onEditingChange(false)} onChange={(event) => setQuery(event.target.value)} />
             {isSearching ? <RefreshCw className="is-spinning" size={16} /> : null}
           </div>
         </div>
@@ -2798,7 +2796,7 @@ function WeatherPage({ locations, homeLocationId, selectedLocationId, forecasts,
           <div className="daily-forecast">
             {forecast.daily.map((day, index) => <div key={day.date} className="daily-forecast-row"><span className="daily-icon"><WeatherIcon code={day.weatherCode} size={25} /></span><span className="daily-copy"><strong>{index === 0 ? tx('Hoy') : formatWeatherDay(day.date)}</strong><small>{weatherDescription(day.weatherCode)} · {tx('{{value}}% lluvia', { value: Math.round(day.precipitationProbability) })}</small></span><strong>{Math.round(day.temperatureMax)}° / {Math.round(day.temperatureMin)}°</strong></div>)}
           </div>
-          <p className="weather-source-note">{tx('Datos meteorológicos de Open‑Meteo · Actualizado a las {{time}}', { time: dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(new Date(forecast.fetchedAt)) })}</p>
+          <p className="weather-source-note">{tx('Actualizado a las {{time}}', { time: dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(new Date(forecast.fetchedAt)) })}</p>
         </section>
       </div> : null}
     </div>

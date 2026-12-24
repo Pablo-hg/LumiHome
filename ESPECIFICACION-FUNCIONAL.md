@@ -83,6 +83,12 @@ Las actualizaciones y el futuro envío de comentarios utilizan Internet. Ninguna
 - El cliente móvil sube y visualiza las fotografías a través del servidor local de la tablet; no conserva una copia maestra externa.
 - Las decisiones sobre álbumes, deduplicación y transferencia por red siguen planteadas para la siguiente etapa.
 
+### Primera configuración y volver a empezar
+
+- Una instalación nueva muestra una bienvenida: idioma, nombre, ciudad para el tiempo, cuenta de Google u Outlook, tema y permisos de Android (notificaciones, micrófono, alarmas exactas, ajustes de pantalla e instalación de actualizaciones). Cada paso se puede saltar. Quien actualiza con datos guardados no la ve.
+- Ajustes › Sistema › «Dejar la app de cero» borra todos los datos de LumiHome en la tablet tras una confirmación expresa: base de datos, copias de fotos, credenciales, móviles vinculados, alarmas programadas y permisos. Android cierra la app al terminar y al abrirla vuelve la bienvenida.
+- Antes de borrar se retira del servicio de calendarios el acceso de cada cuenta. Los eventos de Google y Outlook no se tocan.
+
 ## 6. Notas y recordatorios
 
 - Las notas admiten contenido editable, colores, fijado y estado archivado.

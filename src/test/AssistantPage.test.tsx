@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AssistantPage } from '../pages/AssistantPage'
+import { AssistantPage, type AssistantPageHandle } from '../pages/AssistantPage'
 import { recognizeAssistantSpeech, speakAssistantText, stopAssistantSpeech } from '../assistant/voice'
 
 vi.mock('../assistant/voice', () => ({
@@ -22,6 +22,8 @@ const executionResult = {
 }
 
 describe('pantalla del asistente', () => {
+  let page: AssistantPageHandle | null = null
+
   it('desplaza la conversación sin animación cuando se solicita movimiento reducido', () => {
     const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')!
     Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: true } as MediaQueryList) })
@@ -131,6 +133,32 @@ describe('pantalla del asistente', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar petición' }))
     await waitFor(() => expect(speakAssistantText).toHaveBeenCalledWith(expect.stringContaining('mañana, viernes, día 13'), '', 'es'))
     expect(recognizeAssistantSpeech).not.toHaveBeenCalled()
+  })
+
+  it('pide repetir una vez lo que no entiende y después ofrece abrir el asistente', async () => {
+    vi.mocked(recognizeAssistantSpeech).mockClear()
+    vi.mocked(recognizeAssistantSpeech).mockResolvedValueOnce('patata azul').mockResolvedValueOnce('patata verde')
+    const onOpenPage = vi.fn()
+    render(<AssistantPage ref={(handle) => { page = handle }} enabled voiceEnabled readAloud={false} compact voiceMode now={new Date('2026-11-12T09:00:00Z')} onExecute={vi.fn()} onOpenPage={onOpenPage} onEditingChange={vi.fn()} />)
+    act(() => page!.startListening())
+    expect(await screen.findByText('No he entendido lo que has dicho. ¿Puedes repetirlo?')).toBeInTheDocument()
+    expect(await screen.findByText(/^Sigo sin entenderlo. Abre el asistente/)).toBeInTheDocument()
+    expect(speakAssistantText).toHaveBeenCalledWith('No he entendido lo que has dicho. ¿Puedes repetirlo?', '', 'es')
+    expect(await screen.findByRole('status', { name: 'Lumi preparada' })).toBeInTheDocument()
+    expect(recognizeAssistantSpeech).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir asistente' }))
+    expect(onOpenPage).toHaveBeenCalledWith('assistant')
+  })
+
+  it('vuelve a mostrar las sugerencias si no entiende dos peticiones escritas', async () => {
+    render(<AssistantPage enabled voiceEnabled={false} readAloud={false} now={new Date('2026-11-12T09:00:00Z')} onExecute={vi.fn()} onOpenPage={vi.fn()} onEditingChange={vi.fn()} />)
+    for (const text of ['patata azul', 'patata verde']) {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar petición' }))
+      await screen.findByText(text === 'patata azul' ? 'No he entendido la petición. ¿Puedes escribirla de otra forma?' : 'Sigo sin entenderlo. Prueba con una de las sugerencias.')
+      await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled())
+    }
+    expect(screen.getByRole('button', { name: '¿Qué tengo hoy?' })).toBeInTheDocument()
   })
 
   it('aclara por voz la hora y el tramo del día antes de proponer el recordatorio', async () => {

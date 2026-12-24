@@ -1,7 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { DEFAULT_DASHBOARD_STATE } from '../dashboardState'
 import { i18n } from '../i18n'
+
+// Las pruebas parten de una app ya configurada; la bienvenida se prueba en WelcomePage.test.tsx.
+DEFAULT_DASHBOARD_STATE.preferences.onboardingCompleted = true
+DEFAULT_DASHBOARD_STATE.preferences.userName = 'Pablo'
 
 afterEach(async () => {
   cleanup()

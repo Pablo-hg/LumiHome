@@ -12,7 +12,7 @@
   --weather-bottom-space: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 .tablet-shell.page-nav-position-bottom .tablet-content.is-weather { padding-bottom: 0; --weather-bottom-space: calc(var(--page-nav-edge-size, 62px) + 16px + env(safe-area-inset-bottom, 0px)); }
-.weather-page { box-sizing: border-box; height: auto; max-width: 1520px; min-height: 100%; min-width: 0; overflow: visible; padding-bottom: var(--weather-bottom-space); width: 100%; }
+.weather-page { box-sizing: border-box; height: auto; min-height: 100%; min-width: 0; overflow: visible; padding-bottom: var(--weather-bottom-space); width: 100%; }
 .weather-page .compact-header, .weather-page .weather-location-manager { flex: 0 0 auto; }
 .weather-page .weather-location-search, .weather-page .weather-location-search input { min-width: 0; }
 .weather-page .weather-location-selector { min-width: 0; }
@@ -133,10 +133,7 @@
 }
 
 @media (max-height: 850px) and (orientation: landscape) {
-  .tablet-shell.page-nav-position-bottom .tablet-content.is-weather { padding-top: 18px; }
-  .weather-page .eyebrow { font-size: .65rem; line-height: 1.2; margin-bottom: 3px; }
-  .weather-page .welcome { font-size: 1.5rem; line-height: 1.15; }
-  .weather-page .compact-header, .weather-page .weather-location-manager { margin-bottom: 10px; }
+  .weather-page .weather-location-manager { margin-bottom: 10px; }
   .weather-page .weather-layout { gap: 12px; }
   .weather-page :is(.weather-current-panel, .weather-hours-panel, .weather-forecast-panel) { padding: 12px 16px; }
   .weather-page .weather-current-main { margin: 6px 0; }

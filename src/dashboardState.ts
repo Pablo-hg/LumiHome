@@ -27,7 +27,13 @@ export interface DashboardPageDefinition {
   label: string
 }
 
+export const MAX_USER_NAME_LENGTH = 40
+
 export interface DashboardPreferences {
+  /** Nombre con el que saluda la app; vacío si no se ha indicado. */
+  userName: string
+  /** Falso solo en una instalación nueva o tras dejar la app de cero. */
+  onboardingCompleted: boolean
   language: SupportedLanguage
   clockWidgetStyle: ClockWidgetStyle
   themeId: DashboardThemeId
@@ -239,6 +245,8 @@ export const DEFAULT_DASHBOARD_STATE: DashboardState = {
   selectedWeatherLocationId: null,
   widgets: DEFAULT_WIDGETS,
   preferences: {
+    userName: '',
+    onboardingCompleted: false,
     language: 'es',
     clockWidgetStyle: 'digital',
     themeId: 'original',
@@ -695,6 +703,9 @@ export function loadDashboardState(serializedState?: string): DashboardState {
       selectedWeatherLocationId,
       widgets,
       preferences: {
+        // Los datos anteriores a la 1.0 no tienen estos campos: conservan el saludo que ya veían y no pasan por la bienvenida.
+        userName: typeof parsedPreferences.userName === 'string' ? parsedPreferences.userName.slice(0, MAX_USER_NAME_LENGTH) : 'Pablo',
+        onboardingCompleted: parsedPreferences.onboardingCompleted !== false,
         language: parsedPreferences.language === 'en' ? 'en' : 'es',
         clockWidgetStyle: readClockWidgetStyle(parsedPreferences.clockWidgetStyle),
         themeId: readThemeId(parsedPreferences.themeId),

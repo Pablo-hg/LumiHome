@@ -78,7 +78,7 @@ Antes de 06, esa lista es la última nota abierta en el módulo. Durante la sesi
 
 ### Respuestas observadas por petición
 
-Respuesta común **R**: «No he entendido la petición en modo local. Prueba una de las sugerencias o abre el módulo manual.»
+Respuesta común **R**: «No he entendido la petición. ¿Puedes escribirla de otra forma?» Por voz, Lumi pide que se repita y vuelve a escuchar una vez.
 
 | Nº | Petición exacta | Respuesta y efecto observado | Resultado |
 |---|---|---|---|

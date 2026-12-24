@@ -1,0 +1,40 @@
+/* Todas las vistas empiezan en el mismo píxel: mismo ancho máximo, mismo título
+   y la misma distancia hasta el primer panel. Se importa la última a propósito. */
+.tablet-shell { --page-heading-gap: 20px; }
+
+.tablet-content :is(.dashboard-page, .fullscreen-page, .settings-page) { max-width: 1320px; }
+.tablet-content .settings-page { padding-top: 0; }
+
+.tablet-content :is(.dashboard-header, .settings-header, .assistant-chat-header) {
+  box-sizing: border-box;
+  margin: 0 0 var(--page-heading-gap);
+}
+.tablet-content .assistant-chat-header { margin-bottom: calc(var(--page-heading-gap) - 12px); }
+.tablet-content .assistant-chat-header .dashboard-header { margin: 0; }
+.tablet-content :is(.dashboard-header .welcome, .settings-header h1) {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+/* Los botones de la cabecera no la hacen más alta: moverían el contenido. */
+.tablet-content :is(.settings-header, .assistant-chat-header) { align-items: center; }
+.tablet-content :is(.settings-header .back-button, .assistant-new-chat) { margin-block: -6px; }
+
+@media (max-height: 720px) and (min-width: 721px) and (orientation: landscape) {
+  .tablet-shell { --page-heading-gap: 12px; }
+}
+
+/* El margen interior solo deja sitio al contorno de la ubicación elegida. */
+.weather-page .weather-saved-locations { margin-left: -2px; }
+
+/* Con el dock inferior, el final del desplazamiento ya deja libre el botón de
+   Lumi: no hace falta estrechar Ajustes y Tiempo respecto al resto. */
+.tablet-shell.page-nav-style-dock.page-nav-position-bottom:has(.assistant-floating-button) :is(.settings-page, .weather-page) { padding-right: 0; }
+
+/* Con la cabecera alineada, la curva cede altura para que quepan todas las horas. */
+@media (min-height: 741px) and (max-height: 850px) and (orientation: landscape) {
+  .weather-page .weather-temperature-trend { flex-basis: 60px; height: 60px; margin-bottom: 12px; min-height: 60px; }
+}
+/* El primer mensaje empieza donde empiezan los paneles de las demás vistas. */
+.tablet-content .assistant-log { padding-left: 0; padding-top: 0; }

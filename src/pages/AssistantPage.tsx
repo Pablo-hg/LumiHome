@@ -3,7 +3,7 @@ import { isSpokenCancellation, isSpokenConfirmation, isSpokenEdit, spokenCalenda
 import { useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import type { TOptions } from 'i18next'
 import { Bot, Check, Edit3, Mic, MicOff, MessageSquarePlus, Send, Volume2, X } from 'lucide-react'
-import { AssistantTimeRequired, type AssistantTimeContext, validateAssistantCommand, type AssistantCommand, type ValidatedAssistantPlan } from '../assistant/contracts'
+import { AssistantNotUnderstood, AssistantTimeRequired, type AssistantTimeContext, validateAssistantCommand, type AssistantCommand, type ValidatedAssistantPlan } from '../assistant/contracts'
 import { addDaysToDateKey, dateKeyToDayNumber } from '../calendarRecurrence'
 import { assistantCommandSummary, formatTimerDuration, providerNames, type AssistantExecutionResult } from '../assistant/executor'
 import { assistantDateText, assistantSpokenDateText } from '../assistant/dateText'
@@ -17,7 +17,7 @@ import type { CalendarProviderId } from '../calendarSync/contracts'
 import { activeLocale, txFor, type SupportedLanguage } from '../i18n'
 import type { TranslationKey } from '../i18n/translations'
 
-type AssistantMessage = { id: string; role: 'assistant' | 'user'; text: string; openPage?: DashboardPageId }
+type AssistantMessage = { id: string; role: 'assistant' | 'user'; text: string; openPage?: DashboardPageId; showSuggestions?: boolean }
 
 export interface AssistantPageProps {
   ref?: Ref<AssistantPageHandle>
@@ -26,6 +26,7 @@ export interface AssistantPageProps {
   readAloud: boolean
   speechVoice?: string
   assistantLanguage?: SupportedLanguage
+  userName?: string
   now: Date
   /** Hora exacta al enviar la petición; `now` solo avanza por minutos. */
   getNow?: () => Date
@@ -58,11 +59,14 @@ const newMessage = (role: AssistantMessage['role'], text: string, openPage?: Das
   openPage,
 })
 
-export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', now, getNow, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
+export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoice = '', assistantLanguage = 'es', userName = '', now, getNow, calendarProviders = [], onPrepare, onExecute, onOpenPage, onEditingChange, visible = true, compact = false, voiceMode = false, onVoiceModeStart, onVoiceResponseReady, onActivityChange }: AssistantPageProps) {
   const tx = (key: TranslationKey, options?: TOptions) => txFor(assistantLanguage, key, options)
   const inputId = useId()
+  const greeting = () => userName.trim()
+    ? tx('Hola, {{name}}. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.', { name: userName.trim() })
+    : tx('Hola. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.')
   const [messages, setMessages] = useState<AssistantMessage[]>([
-    newMessage('assistant', tx('Hola, Pablo. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.')),
+    newMessage('assistant', greeting()),
   ])
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<{ plan: ValidatedAssistantPlan; sourceText: string } | null>(null)
@@ -86,6 +90,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
   const lastTaskStatusRef = useRef<'completed' | 'pending' | undefined>(undefined)
   const noteCandidatesRef = useRef<{ id: string; title: string }[]>([])
   const speechSequenceRef = useRef(0)
+  const misunderstoodRef = useRef(false)
 
   useEffect(() => {
     onEditingChange(visible && (processing || listening || pending !== null || awaitingTime))
@@ -263,6 +268,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
           timeClarification: timeContextRef.current ?? undefined,
         }, controller.signal)
       if (controller.signal.aborted) return
+      misunderstoodRef.current = false
       if (plan.requiresConfirmation) {
         if (plan.command.type.startsWith('request_') && !onPrepare) throw new Error(tx('Primero hay que identificar la tarea.'))
         const prepared = onPrepare ? { ...plan, command: validateAssistantCommand(onPrepare(plan.command)) } : plan
@@ -303,14 +309,25 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
           timeContextRef.current = error.context
           setAwaitingTime(true)
         }
-        const message = error instanceof Error ? error.message : tx('No se ha podido procesar la petición.')
-        setMessages((current) => [...current, newMessage('assistant', message)])
+        const notUnderstood = error instanceof AssistantNotUnderstood
+        // Solo se vuelve a escuchar una vez: con ruido de fondo no debe quedarse preguntando sin fin.
+        const repeated = notUnderstood && misunderstoodRef.current
+        misunderstoodRef.current = notUnderstood && !repeated
+        const message = repeated
+          ? tx(compact ? 'Sigo sin entenderlo. Abre el asistente para ver ejemplos o escribir la petición.' : 'Sigo sin entenderlo. Prueba con una de las sugerencias.')
+          : notUnderstood
+            ? tx(voiceRequest ? 'No he entendido lo que has dicho. ¿Puedes repetirlo?' : 'No he entendido la petición. ¿Puedes escribirla de otra forma?')
+            : error instanceof Error ? error.message : tx('No se ha podido procesar la petición.')
+        setMessages((current) => [...current, {
+          ...newMessage('assistant', message, repeated && compact ? 'assistant' : undefined),
+          showSuggestions: repeated,
+        }])
         let finished = true
         if (voiceRequest) {
           onVoiceResponseReady?.()
           finished = await speakResponse(message)
         } else if (readAloud) void speakResponse(message)
-        if (finished && error instanceof AssistantTimeRequired && voiceRequest && !controller.signal.aborted) {
+        if (finished && (error instanceof AssistantTimeRequired || (notUnderstood && !repeated)) && voiceRequest && !controller.signal.aborted) {
           processingRef.current = false
           setProcessing(false)
           await toggleListening()
@@ -488,6 +505,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         void toggleListening()
         return
       }
+      misunderstoodRef.current = false
       abortRef.current?.abort()
       abortRef.current = null
       processingRef.current = false
@@ -518,9 +536,10 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
     lastCalendarTypeRef.current = undefined
     lastTaskStatusRef.current = undefined
     noteCandidatesRef.current = []
+    misunderstoodRef.current = false
     setInput('')
     setRequestCount(0)
-    setMessages([newMessage('assistant', tx('Hola, Pablo. Puedo consultar tu día, el tiempo, la agenda y tus notas, o preparar una nota, alarma o temporizador.'))])
+    setMessages([newMessage('assistant', greeting())])
   }
 
   // Without voice, the floating window needs the written controls.
@@ -535,10 +554,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       <button type="button" className="assistant-new-chat" onClick={startNewChat} disabled={processing} title={tx('Nuevo chat')}><MessageSquarePlus size={18} aria-hidden="true" />{tx('Nuevo chat')}</button>
     </div>
     {voiceMode ? <div className={`lumi-voice-indicator ${listening ? 'is-listening' : speaking ? 'is-speaking' : ''}`} role="status" aria-label={listening ? tx('Escuchando') : speaking ? tx('Hablando') : tx('Lumi preparada')}><span aria-hidden="true"><i /><i /><i /><i /><i /></span><small>{listening ? tx('Escuchando') : speaking ? tx('Hablando') : tx('Lumi preparada')}</small></div> : null}
-    {!compact ? <div className="assistant-status" role="status">
-      <span className={enabled ? 'is-ready' : 'is-disabled'}><i />{enabled ? tx('Peticiones locales · voz según el dispositivo') : tx('Desactivado')}</span>
-      <small>{tx('{{count}}/30 peticiones · el chat se conserva al cambiar de página', { count: requestCount })}</small>
-    </div> : null}
+    {!compact && !enabled ? <div className="assistant-status" role="status"><span className="is-disabled"><i />{tx('Desactivado')}</span></div> : null}
 
     <div className="assistant-log" ref={logRef} role="log" aria-live="polite" aria-label={tx('Conversación del Asistente')}>
       {messages.map((message) => <article key={message.id} className={`assistant-message is-${message.role}`}>
@@ -546,7 +562,8 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
         <div><p>{message.text}</p>{!compact && message.role === 'assistant' ? <footer>
           <button type="button" onClick={() => void speakResponse(message.text)} aria-label={tx('Leer respuesta')}><Volume2 size={15} />{tx('Leer')}</button>
           {message.openPage ? <button type="button" onClick={() => onOpenPage(message.openPage as DashboardPageId)}>{tx('Abrir módulo')}</button> : null}
-        </footer> : null}</div>
+        </footer> : null}
+        {compact && message.openPage === 'assistant' ? <footer><button type="button" onClick={() => onOpenPage('assistant')}>{tx('Abrir asistente')}</button></footer> : null}</div>
       </article>)}
       {pending && summary ? <section ref={confirmationRef} className="assistant-confirmation" aria-label={tx('Acción pendiente de confirmación')}>
         <header><span><Check size={18} /></span><div><small>{tx('Revisa antes de ejecutar')}</small><h2>{summary.title}</h2></div></header>
@@ -589,7 +606,7 @@ export function AssistantPage({ ref, enabled, voiceEnabled, readAloud, speechVoi
       </section> : null}
     </div>
 
-    {!compact && messages.length <= 1 ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')}>
+    {!compact && (messages.length <= 1 || messages.at(-1)?.showSuggestions) ? <div className="assistant-suggestions" aria-label={tx('Sugerencias')}>
       {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => void submit(tx(suggestion))}>{tx(suggestion)}</button>)}
     </div> : null}
 

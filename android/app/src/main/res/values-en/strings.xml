@@ -21,6 +21,8 @@
     <string name="error_storage_read">LumiHome local data could not be read.</string>
     <string name="error_storage_value_missing">The value to save is missing.</string>
     <string name="error_storage_write">LumiHome local data could not be saved.</string>
+    <string name="error_factory_reset">Android did not allow the data to be erased. Nothing on the tablet was deleted.</string>
+    <string name="error_open_android_settings">Android settings could not be opened.</string>
     <string name="error_storage_remove">The requested local data could not be deleted.</string>
     <string name="error_storage_key_invalid">The storage key is invalid.</string>
     <string name="error_voice_microphone_permission">Microphone permission has not been granted.</string>

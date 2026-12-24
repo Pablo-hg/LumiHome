@@ -32,6 +32,7 @@ export type AssistantCommand =
   | { type: 'create_alarm'; args: { label: string; at: string; repeatDays: number[] } }
   | { type: 'start_timer'; args: { label: string; durationSeconds: number } }
   | { type: 'get_local_help'; args: { topic: string } }
+  | { type: 'get_user_name'; args: Record<string, never> }
 
 export type AssistantCommandType = AssistantCommand['type']
 
@@ -84,6 +85,14 @@ export class InvalidAssistantCommandError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'InvalidAssistantCommandError'
+  }
+}
+
+/** Lumi no reconoce ninguna acción en la frase, así que conviene pedir que se repita. */
+export class AssistantNotUnderstood extends InvalidAssistantCommandError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AssistantNotUnderstood'
   }
 }
 
@@ -226,6 +235,9 @@ export function validateAssistantCommand(value: unknown): AssistantCommand {
     case 'get_local_help':
       if (!hasOnlyKeys(args, ['topic']) || !isNonEmptyText(args.topic, 200)) break
       return { type, args: { topic: args.topic.trim() } }
+    case 'get_user_name':
+      if (!hasOnlyKeys(args, [])) break
+      return { type, args: {} }
   }
 
   throw new InvalidAssistantCommandError(tx('Comando inválido o no permitido: {{type}}.', { type }))

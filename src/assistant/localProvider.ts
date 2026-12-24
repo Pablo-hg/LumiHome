@@ -1,6 +1,6 @@
 import { interpretTaskReminder } from './taskReminder'
 import { expandSpokenDuration, parseSpokenDays, parseSpokenTime, plainText, spokenCalendarTargets, spokenHourIn24h, SPOKEN_TIME_PATTERN } from './spokenText'
-import { InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
+import { AssistantNotUnderstood, InvalidAssistantCommandError, type AssistantProposal, type AssistantRequest } from './contracts'
 import { interpretChangePhrase } from './changePhrases'
 import { interpretEverydayPhrase, rewriteBeforeInterpreting, withoutCourtesy } from './everydayPhrases'
 import type { AssistantProvider } from './provider'
@@ -136,6 +136,10 @@ export class LocalAssistantProvider implements AssistantProvider {
       const query = taskSearch[1].trim()
       if (query.length > 120) throw new InvalidAssistantCommandError(tx('Indica el título de la tarea que quieres buscar.'))
       return proposal({ type: 'search_tasks', args: { query } }, tx('Buscar tareas por título.'))
+    }
+
+    if (/^[¿¡]?(?:(?:sabes|recuerdas|te acuerdas de|dime|do you know|tell me) )?(?:como me llamo(?: yo)?|cual es mi nombre|mi nombre|quien soy(?: yo)?|what(?:'s|’s| is) my name|what my name is|my name|who am i|who i am)\s*[?.!]*$/.test(text)) {
+      return proposal({ type: 'get_user_name', args: {} }, tx('Consultar tu nombre.'))
     }
 
     if (/\b(?:que hora es|dime la hora|what time is it|what is the time)\b/.test(text)) {
@@ -446,6 +450,6 @@ export class LocalAssistantProvider implements AssistantProvider {
       return proposal({ type: 'get_local_help', args: { topic: request.text.trim().slice(0, 200) } }, tx('Buscar instrucciones incluidas en la aplicación.'))
     }
 
-    throw new InvalidAssistantCommandError(tx('No he entendido la petición en modo local. Prueba una de las sugerencias o abre el módulo manual.'))
+    throw new AssistantNotUnderstood(tx('No he entendido la petición. ¿Puedes escribirla de otra forma?'))
   }
 }

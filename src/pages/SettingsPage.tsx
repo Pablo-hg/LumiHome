@@ -3,7 +3,7 @@ import { BellRing, Bot, CalendarDays, Clock3, CloudSun, Ear, FileText, Home, Ima
 import { getAssistantVoices, speakAssistantText } from '../assistant/voice'
 import { assistantVoiceOptions } from '../assistant/voiceNames'
 import { requestWakeWordPermission, wakeWordSupported } from '../assistant/wakeWord'
-import { type DashboardPageId, type DashboardPreferences, type PageNavigationPosition, type PageNavigationStyle } from '../dashboardState'
+import { MAX_USER_NAME_LENGTH, type DashboardPageId, type DashboardPreferences, type PageNavigationPosition, type PageNavigationStyle } from '../dashboardState'
 import type { DashboardWidget, DashboardWidgetId } from '../widgetLayout'
 import { playInteractionSound, previewDeviceVolume } from '../deviceSettings'
 import { exitTabletApp } from '../kioskMode'
@@ -12,12 +12,15 @@ import { ScreensaverDelaySelect, ScreenTimeoutSelect, SettingsRange, SettingsTex
 import { ThemePicker } from '../components/settings/ThemePicker'
 import { AppUpdateSettings } from '../components/settings/AppUpdateSettings'
 import { NotificationSettings } from '../components/settings/NotificationSettings'
+import { FactoryResetSetting } from '../components/settings/FactoryResetSetting'
+import type { CalendarAccount } from '../calendarSync/contracts'
 import { tx, type SupportedLanguage } from '../i18n'
 import type { TranslationKey } from '../i18n/translations'
 
 export interface SettingsPageProps {
   preferences: DashboardPreferences
   widgets: DashboardWidget[]
+  calendarAccounts: CalendarAccount[]
   onBack: () => void
   onPreferencesChange: (patch: Partial<DashboardPreferences>) => void
   onTogglePage: (pageId: DashboardPageId) => void
@@ -50,7 +53,7 @@ function dashboardIcon(id: DashboardWidgetId | DashboardPageId) {
   return <FileText size={20} />
 }
 
-export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange, onTogglePage, nightModeActive, onWidgetVisibilityChange }: SettingsPageProps) {
+export function SettingsPage({ preferences, widgets, calendarAccounts, onBack, onPreferencesChange, onTogglePage, nightModeActive, onWidgetVisibilityChange }: SettingsPageProps) {
   return (
     <div className="settings-page page-enter">
       <header className="settings-header">
@@ -60,9 +63,13 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
 
       <section className="settings-section settings-list" aria-labelledby="language-settings-title">
         <div className="section-heading">
-          <div><p className="eyebrow">{tx('Personalización')}</p><h2 id="language-settings-title">{tx('Idioma')}</h2></div>
+          <div><p className="eyebrow">{tx('Personalización')}</p><h2 id="language-settings-title">{tx('Nombre e idioma')}</h2></div>
           <Languages size={22} />
         </div>
+        <label className="settings-select-row">
+          <span className="settings-copy"><strong>{tx('Tu nombre')}</strong><small>{tx('Aparece en el saludo de Inicio y de Lumi.')}</small></span>
+          <input type="text" value={preferences.userName} maxLength={MAX_USER_NAME_LENGTH} autoComplete="off" autoCapitalize="words" onChange={(event) => onPreferencesChange({ userName: event.target.value })} />
+        </label>
         <SettingsTextSelect<SupportedLanguage>
           label={tx('Idioma')}
           detail={tx('Elige el idioma de toda la aplicación y de la administración móvil.')}
@@ -213,8 +220,10 @@ export function SettingsPage({ preferences, widgets, onBack, onPreferencesChange
             <span className="settings-icon"><LogOut size={20} /></span>
             <span className="settings-copy"><strong>{tx('Salir de la app')}</strong><small>{tx('Desbloquear Android y cerrar LumiHome')}</small></span>
           </button>
+          <FactoryResetSetting accounts={calendarAccounts} />
         </section>
       </div>
+
     </div>
   )
 }

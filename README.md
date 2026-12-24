@@ -176,7 +176,7 @@ El trabajo se hace en ramas `feat/<incidencia>-<descripcion>` o `fix/<incidencia
 
 ## Autoría y créditos
 
-Proyecto personal de [Pablo Horcajada](https://github.com/Pablo-hg). © Pablo Horcajada. Todos los derechos reservados; los componentes de terceros conservan su licencia.
+Proyecto personal de [Pablo Horcajada](https://github.com/Pablo-hg). © Pablo Horcajada. Todos los derechos reservados; los componentes de terceros conservan [su licencia](LICENCIAS-DE-TERCEROS.md).
 
 - Datos meteorológicos de [Open-Meteo](https://open-meteo.com/) y localidades de [GeoNames](https://www.geonames.org/), con licencia CC BY 4.0.
 - Iconos de [Lucide](https://lucide.dev/), con licencia ISC; algunos proceden de Feather, con licencia MIT.
